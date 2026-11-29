@@ -470,9 +470,12 @@ public class FeedFragment extends BaseFeedFragment {
         mHandler.post(new Runnable() {
             @Override
             public void run() {
-                mPosts.add(hasTopItem ? 1 : 0, post);
+                // Below the polls pinned at the top, and tell the adapter that same spot
+                int index = 0;
+                while (index < mPosts.size() && mPosts.get(index) instanceof Poll) index++;
+                mPosts.add(index, post);
                 if (mFeedAdapter != null) {
-                    mFeedAdapter.notifyItemInserted(0);
+                    mFeedAdapter.notifyItemInserted(index);
                 }
             }
         });
