@@ -11,6 +11,7 @@ import android.os.Handler;
 import android.preference.PreferenceManager;
 import android.provider.MediaStore;
 import androidx.annotation.NonNull;
+import androidx.annotation.VisibleForTesting;
 import com.google.android.material.snackbar.Snackbar;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
@@ -1148,9 +1149,7 @@ public class FeedDetailPage extends BaseFragment implements QueryTokenReceiver, 
 
         JSONObject emit = new JSONObject();
         try {
-            emit.put("hide", !isHidden);
-            emit.put("room", mFeedDetail.getPostId());
-            mTaptSocket.emit(API_Methods.VERSION + ":posts:hide", emit);
+            mTaptSocket.emit(putHide(mFeedDetail, !isHidden, emit), emit);
             Toast.makeText(activity,
                     isHidden ? "Post unhidden" : "Post hidden",
                     Toast.LENGTH_SHORT).show();
@@ -1158,6 +1157,22 @@ public class FeedDetailPage extends BaseFragment implements QueryTokenReceiver, 
             Utils.showServerErrorToast(activity);
             e.printStackTrace();
         }
+    }
+
+
+    /**
+     * Fills in the payload that hides or unhides this item and returns the socket event to send it on.
+     */
+    @VisibleForTesting
+    static String putHide(BaseFeedDetail detail, boolean hide, JSONObject emit) throws JSONException {
+        emit.put("hide", hide);
+        if (detail instanceof PollFeedDetail) {
+            // A poll keeps its comments on a post of its own. Hiding that post leaves the poll in the feed.
+            emit.put("poll", detail.getFeedItem().getId());
+            return API_Methods.VERSION + ":polls:hide";
+        }
+        emit.put("room", detail.getPostId());
+        return API_Methods.VERSION + ":posts:hide";
     }
 
 
