@@ -5,6 +5,7 @@ import static org.junit.Assert.assertArrayEquals;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.linute.linute.MainContent.DiscoverFragment.Poll;
+import com.linute.linute.MainContent.DiscoverFragment.Post;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -13,7 +14,7 @@ import org.junit.runner.RunWith;
 
 /**
  * "Block User" cast the poll to a post and closed the app. A poll has no author, so its options
- * leave that item out.
+ * leave that item out. A post keeps it.
  */
 @RunWith(AndroidJUnit4.class)
 public class PollOptionsTest {
@@ -23,6 +24,14 @@ public class PollOptionsTest {
         PollFeedDetail detail = new PollFeedDetail(new Poll(pollJson()));
 
         assertArrayEquals(new String[]{"Mute post", "Hide post", "Report post"},
+                FeedDetailPage.otherPeoplesPostOptions(detail));
+    }
+
+    @Test
+    public void postOptionsKeepBlockUser() {
+        PostFeedDetail detail = new PostFeedDetail(new Post("5f0c1d2e3a4b5c6d7e8f9014"));
+
+        assertArrayEquals(new String[]{"Mute post", "Hide post", "Report post", "Block User"},
                 FeedDetailPage.otherPeoplesPostOptions(detail));
     }
 
