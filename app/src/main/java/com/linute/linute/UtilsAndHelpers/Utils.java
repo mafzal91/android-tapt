@@ -254,6 +254,8 @@ public class Utils {
     }
 
     public static String getArticleImageUrl(String media) {
+        // GET /articles sends image and gif blocks as full URLs
+        if (media.startsWith("http")) return media;
         return MEDIA_URL + "articles/original/" + media;
     }
 
