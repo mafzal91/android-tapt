@@ -13,6 +13,7 @@ import android.widget.TextView;
 
 import com.bumptech.glide.RequestManager;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
+import com.linute.linute.MainContent.Global.Articles.Article;
 import com.linute.linute.R;
 import com.linute.linute.UtilsAndHelpers.Utils;
 
@@ -120,14 +121,24 @@ public class GlobalChoicesAdapter extends RecyclerView.Adapter<RecyclerView.View
             vTitle.setText(item.title);
             mGlobalChoiceItem = item;
 
+            String image = item.imageUrl;
             mRequestManager
-                    .load(Utils.getTrendsImageURL(item.imageUrl))
+                    .load(image != null && image.startsWith("http") ? image : Utils.getTrendsImageURL(image))
                     .dontAnimate()
                     .centerCrop()
                     .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
                     .placeholder(R.color.seperator_color)
                     .into(vImage);
 
+            // The layout's sample text showed when these weren't set
+            if (item instanceof Article) {
+                Article article = (Article) item;
+                vViews.setText(String.valueOf(article.getNumberOfViews()));
+                vSource.setText(article.source);
+            } else {
+                vViews.setText("");
+                vSource.setText("");
+            }
         }
 
         @Override
