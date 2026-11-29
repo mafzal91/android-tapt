@@ -25,6 +25,7 @@ public class Article extends GlobalChoiceItem{
 
     public final String author;
     public final String date;
+    public final String source;
 //    public final String publisher;
     public final ArrayList<ArticleElement> elements = new ArrayList<>();
 
@@ -36,7 +37,7 @@ public class Article extends GlobalChoiceItem{
     private int mNumberOfShares;
 
     public Article(JSONObject json) throws JSONException{
-        super(json.getString("title"), json.getString("description"), (json.has("images") && json.getJSONArray("images").length() > 0 ? json.getJSONArray("images").getString(0) : null ), json.getString("id"), TYPE_ARTICLE);
+        super(json.getString("title"), json.getString("description"), coverImage(json), json.getString("id"), TYPE_ARTICLE);
 //        Log.d(TAG, json.toString(4));
 
         JSONArray elementsJson = json.getJSONArray("content");
@@ -66,6 +67,14 @@ public class Article extends GlobalChoiceItem{
             e.printStackTrace();
         }
         date = tDate;
+        source = json.optString("source");
+    }
+
+    // GET /articles sends the cover as a full URL in "image"
+    private static String coverImage(JSONObject json) throws JSONException {
+        String image = json.optString("image");
+        if (!image.isEmpty()) return image;
+        return json.has("images") && json.getJSONArray("images").length() > 0 ? json.getJSONArray("images").getString(0) : null;
     }
 
     public Post getPost(){
@@ -94,6 +103,7 @@ public class Article extends GlobalChoiceItem{
         in.readList(elements, ArticleElement.class.getClassLoader());
         author = in.readString();
         date = in.readString();
+        source = in.readString();
     }
 
     @Override
@@ -103,6 +113,7 @@ public class Article extends GlobalChoiceItem{
         dest.writeList(elements);
         dest.writeString(author);
         dest.writeString(date);
+        dest.writeString(source);
     }
 
     public int getNumberOfComments() {
