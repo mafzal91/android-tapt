@@ -11,7 +11,6 @@ import android.net.Uri;
 import android.os.Parcel;
 import android.os.Parcelable;
 import androidx.annotation.NonNull;
-import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.ImageView;
@@ -194,8 +193,10 @@ public class Post extends BaseFeedItem implements Parcelable {
         if(jsonObject.has("preloaders") && jsonObject.getJSONArray("preloaders").length() > 0)
             imageBase64 = jsonObject.getJSONArray("preloaders").getString(0);
 
-        JSONArray comments = jsonObject.getJSONArray("comments");
-        Log.d(TAG, comments.toString(4));
+        // Only the feeds send the latest comments. Updates (activities) and the live
+        // "new post" event don't, and requiring them dropped those posts.
+        JSONArray comments = jsonObject.optJSONArray("comments");
+        if (comments == null) return;
         for (int i = 0; i < comments.length(); i++) {
             try {
                 mComments.add(new Comment(comments.getJSONObject(i)));
