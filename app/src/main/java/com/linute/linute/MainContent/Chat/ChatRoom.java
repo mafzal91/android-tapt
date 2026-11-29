@@ -33,6 +33,17 @@ public class ChatRoom implements Parcelable{
     public static final int ROOM_TYPE_GROUP = 1;
 
 
+    // unMuteAt is a time in epoch millis, or "null" when the room isn't muted. Anything
+    // else (the server currently sends an ISO date) used to crash the chat; treat it as 0.
+    public static long parseMutedUntil(String unMuteAt) {
+        if (unMuteAt == null || unMuteAt.equals("null")) return 0;
+        try {
+            return Long.parseLong(unMuteAt);
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
     public ChatRoom(String roomId,
                     int roomType,
                     String roomName,

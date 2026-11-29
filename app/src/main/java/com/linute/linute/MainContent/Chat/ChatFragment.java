@@ -1101,7 +1101,7 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
                                     //date == null ? 0 : ~date.getTime(),
                                     0,
                                     object.getBoolean("isMuted"),
-                                    unMuteAtString.equals("null") ? 0 : Long.parseLong(unMuteAtString)
+                                    ChatRoom.parseMutedUntil(unMuteAtString)
                             );
 
                             mChatAdapter.setIsDM(mChatRoom.isDM());
@@ -1286,7 +1286,7 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
                                         //date == null ? 0 : ~date.getTime(),
                                         0,
                                         room.getBoolean("isMuted"),
-                                        unMuteAtString.equals("null") ? 0 : Long.parseLong(unMuteAtString)
+                                        ChatRoom.parseMutedUntil(unMuteAtString)
                                 );
 
                                 mChatAdapter.setIsDM(mChatRoom.isDM());
