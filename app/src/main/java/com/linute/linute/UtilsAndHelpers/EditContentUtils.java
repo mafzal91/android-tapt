@@ -3,6 +3,8 @@ package com.linute.linute.UtilsAndHelpers;
 import android.content.Context;
 import android.os.Environment;
 
+import androidx.annotation.VisibleForTesting;
+
 import com.bumptech.glide.Glide;
 
 import org.json.JSONArray;
@@ -21,6 +23,13 @@ import java.util.concurrent.ExecutionException;
 
 public class EditContentUtils {
 
+    // The cached file name is what a post sends in "memes"/"filters". The server
+    // drops the extension and reads the rest as the meme or filter id.
+    @VisibleForTesting
+    static String cacheFileName(JSONObject item) throws JSONException {
+        return item.getString("id") + ".png";
+    }
+
     public static void saveStickers(Context context, JSONObject body) throws JSONException {
         JSONArray memes = body.getJSONArray("memes");
 
@@ -32,7 +41,7 @@ public class EditContentUtils {
 
         for (File f : memeDir.listFiles()) {
             for (int i = 0; i < memes.length(); i++) {
-                String fileName = memes.getJSONObject(i).getString("name")+".png";
+                String fileName = cacheFileName(memes.getJSONObject(i));
                 if (fileName.equals(f.getName())) break;
                 if (i == memes.length() - 1)
                     f.delete();
@@ -41,7 +50,7 @@ public class EditContentUtils {
 
         for (int i = 0; i < memes.length(); i++) {
             final JSONObject meme = memes.getJSONObject(i);
-            final String fileName = meme.getString("name")+".png";
+            final String fileName = cacheFileName(meme);
             final String imageUrl = meme.getString("image");
             final File file = new File(memeDir, fileName);
             if (!file.exists()) {
@@ -78,7 +87,7 @@ public class EditContentUtils {
 
         for (File f : filtersDir.listFiles()) {
             for (int i = 0; i < filters.length(); i++) {
-                String fileName = filters.getJSONObject(i).getString("name")+".png";
+                String fileName = cacheFileName(filters.getJSONObject(i));
                 if (fileName.equals(f.getName())) break;
                 if (i == filters.length() - 1)
                     f.delete();
@@ -87,7 +96,7 @@ public class EditContentUtils {
 
         for (int i = 0; i < filters.length(); i++) {
             final JSONObject filter = filters.getJSONObject(i);
-            String fileName = filter.getString("name")+".png";
+            String fileName = cacheFileName(filter);
             String imageUrl = filter.getString("image");
 
             final File file = new File(filtersDir, fileName);
