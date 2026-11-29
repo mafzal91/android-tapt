@@ -1608,7 +1608,8 @@ public class FeedDetailPage extends BaseFragment implements QueryTokenReceiver, 
                 }
             }
 
-            comment.put("userMentions", mentions);
+            comment.put("userMentions", mentions); // shown as links
+            comment.put("mentions", mentions); // the server notifies these users
             mSendButton.setVisibility(View.GONE);
             mProgressbar.setVisibility(View.VISIBLE);
             mCommentEditText.setText("");
