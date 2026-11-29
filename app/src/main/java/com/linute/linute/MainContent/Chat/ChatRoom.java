@@ -33,6 +33,19 @@ public class ChatRoom implements Parcelable{
     public static final int ROOM_TYPE_GROUP = 1;
 
 
+    // mutedUntil for a chat that stays muted until the user unmutes it.
+    public static final long MUTED_UNTIL_UNMUTED = Long.MAX_VALUE;
+
+    // The server sends isMuted, and unMuteAt in epoch ms: when a timed mute ends, 0 for a mute
+    // that lasts until the user unmutes, or null when the chat isn't muted. The app reads a
+    // mutedUntil of 0 as "not muted", so a mute with no end time maps to MUTED_UNTIL_UNMUTED.
+    public static long mutedUntil(boolean isMuted, String unMuteAt) {
+        if (!isMuted) return 0;
+        if (unMuteAt == null || unMuteAt.equals("null")) return MUTED_UNTIL_UNMUTED;
+        long until = Long.parseLong(unMuteAt);
+        return until == 0 ? MUTED_UNTIL_UNMUTED : until;
+    }
+
     public ChatRoom(String roomId,
                     int roomType,
                     String roomName,

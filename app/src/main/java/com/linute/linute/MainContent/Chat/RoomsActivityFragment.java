@@ -366,15 +366,7 @@ public class RoomsActivityFragment extends BaseFragment implements RoomsAdapter.
 
                             //Log.i(TAG, "onResponse: "+name + " "+isMuted);
 
-                            long mutedUntil = 0;
-                            Object unMuteAt = room.get("unMuteAt");
-
-                            if (unMuteAt != null) {
-                                try {
-                                    mutedUntil = Long.getLong(unMuteAt.toString());
-                                } catch (NumberFormatException | NullPointerException e) {
-                                }
-                            }
+                            long mutedUntil = ChatRoom.mutedUntil(isMuted, room.optString("unMuteAt", null));
 
 
                             usersJson = room.getJSONArray("users");
@@ -641,15 +633,7 @@ public class RoomsActivityFragment extends BaseFragment implements RoomsAdapter.
 
                             isMuted = room.getBoolean("isMuted");
 
-                            long mutedUntil = 0;
-                            Object unMuteAt = room.get("unMuteAt");
-
-                            if (unMuteAt != null) {
-                                try {
-                                    mutedUntil = Long.getLong(unMuteAt.toString());
-                                } catch (NumberFormatException | NullPointerException e) {
-                                }
-                            }
+                            long mutedUntil = ChatRoom.mutedUntil(isMuted, room.optString("unMuteAt", null));
 
                             users = room.getJSONArray("users");
 
