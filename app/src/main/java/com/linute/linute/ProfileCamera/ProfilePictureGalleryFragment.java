@@ -5,15 +5,21 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.widget.Toolbar;
 import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 
+import com.bumptech.glide.Glide;
+import com.bumptech.glide.load.engine.DiskCacheStrategy;
+import com.bumptech.glide.load.resource.bitmap.DownsampleStrategy;
 import com.linute.linute.R;
 import com.linute.linute.UtilsAndHelpers.BaseFragment;
 import com.linute.linute.UtilsAndHelpers.ImageUtils;
+import com.lyft.android.scissors.BitmapLoader;
 import com.lyft.android.scissors.CropView;
 
 import java.io.File;
@@ -35,6 +41,24 @@ public class ProfilePictureGalleryFragment extends BaseFragment{
     public static final String TAG = ProfilePictureGalleryFragment.class.getSimpleName();
 
     private static final int REQUEST_PICK = 123;
+
+    // Loads the picked image at about the crop viewport's size, like scissors' own loader.
+    private static final BitmapLoader GLIDE_LOADER = new BitmapLoader() {
+        @Override
+        public void load(@Nullable Object model, ImageView view) {
+            CropView cropView = (CropView) view;
+            Glide.with(cropView)
+                    .asBitmap()
+                    .load(model)
+                    .skipMemoryCache(true)
+                    .diskCacheStrategy(DiskCacheStrategy.NONE)
+                    .downsample(DownsampleStrategy.CENTER_OUTSIDE)
+                    .override(cropView.getViewportWidth(), cropView.getViewportHeight())
+                    .dontTransform()
+                    .into(cropView);
+        }
+    };
+
     private CropView vCropView;
     private Disposable mSubscription;
 
@@ -82,13 +106,20 @@ public class ProfilePictureGalleryFragment extends BaseFragment{
     public void onActivityResult(int requestCode, int resultCode, Intent data) {
         if (requestCode == REQUEST_PICK) {
             if (resultCode == Activity.RESULT_OK) {
-                vCropView.setImageURI(data.getData());
+                showPicked(vCropView, data.getData());
             } else {
                 if (getActivity() != null) getActivity().finish();
             }
         } else {
             super.onActivityResult(requestCode, resultCode, data);
         }
+    }
+
+    @VisibleForTesting
+    static void showPicked(CropView cropView, Uri uri) {
+        // Not setImageURI: scissors then picks its own Glide loader, which is built
+        // for Glide 3 and crashes (NoSuchMethodError) on the Glide version we use.
+        cropView.extensions().using(GLIDE_LOADER).load(uri);
     }
 
     private void cropView() {
