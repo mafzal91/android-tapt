@@ -65,7 +65,10 @@ public class ArticleFragment extends Fragment implements View.OnClickListener, A
     private ToggleImageView vLikeIcon;
     private Toolbar mToolbar;
 
+    // Whether the current view shows the article. A view rebuilt after the back stack pops
+    // (for example on coming back from comments) starts empty and needs binding again.
     private boolean mIsArticleLoaded = false;
+    private boolean mImpressionSent = false;
 
     public static ArticleFragment newInstance(Article article) {
         Bundle args = new Bundle();
@@ -249,7 +252,16 @@ public class ArticleFragment extends Fragment implements View.OnClickListener, A
         mAdapter = new ArticleElementAdapter(article);
         mAdapter.setArticleActions(this);
         mRecyclerView.setAdapter(mAdapter);
-        ImpressionHelper.sendImpressionsAsync(null, mUserId, article.getPostId());
+        if (!mImpressionSent) {
+            mImpressionSent = true;
+            ImpressionHelper.sendImpressionsAsync(null, mUserId, article.getPostId());
+        }
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        mIsArticleLoaded = false;
     }
 
     private void loadArticle(String id){
