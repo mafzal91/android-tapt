@@ -125,7 +125,12 @@ public class ArticleFragment extends Fragment implements View.OnClickListener, A
         mToolbar.setNavigationOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                getActivity().getSupportFragmentManager().popBackStack();
+                // A deep-linked article is the first screen of ArticleActivity, with nothing to pop.
+                if (getActivity() instanceof ArticleActivity) {
+                    getActivity().finish();
+                } else {
+                    getActivity().getSupportFragmentManager().popBackStack();
+                }
             }
         });
 
