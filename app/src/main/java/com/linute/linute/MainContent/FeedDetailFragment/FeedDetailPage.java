@@ -11,6 +11,7 @@ import android.os.Handler;
 import android.preference.PreferenceManager;
 import android.provider.MediaStore;
 import androidx.annotation.NonNull;
+import androidx.annotation.VisibleForTesting;
 import com.google.android.material.snackbar.Snackbar;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
@@ -899,12 +900,7 @@ public class FeedDetailPage extends BaseFragment implements QueryTokenReceiver, 
                         }
                     }).show();
         } else {
-            String[] ops = new String[]{
-                    mFeedDetail.isMuted() ? "Unmute post" : "Mute post",
-                    mFeedDetail.isHidden() ? "Unhide post" : "Hide post",
-                    "Report post",
-                    "Block User"
-            };
+            String[] ops = otherPeoplesPostOptions(mFeedDetail);
             mAlertDialog = new AlertDialog.Builder(getActivity())
                     .setItems(ops, new DialogInterface.OnClickListener() {
                         @Override
@@ -926,6 +922,18 @@ public class FeedDetailPage extends BaseFragment implements QueryTokenReceiver, 
                         }
                     }).show();
         }
+    }
+
+
+    @VisibleForTesting
+    static String[] otherPeoplesPostOptions(BaseFeedDetail detail) {
+        String mute = detail.isMuted() ? "Unmute post" : "Mute post";
+        String hide = detail.isHidden() ? "Unhide post" : "Hide post";
+        // A poll has no author to block.
+        if (!(detail.getFeedItem() instanceof Post)) {
+            return new String[]{mute, hide, "Report post"};
+        }
+        return new String[]{mute, hide, "Report post", "Block User"};
     }
 
 
