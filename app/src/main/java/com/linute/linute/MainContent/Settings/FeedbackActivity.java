@@ -55,7 +55,7 @@ public class FeedbackActivity extends AppCompatActivity {
 
 
     public void sendFeedback() {
-        String feedback = "User Deactivated Their Account \n" + mFeedBackET.getText();
+        String feedback = mFeedBackET.getText().toString();
 
         final LSDKUser lsdkUser = new LSDKUser(this);
         lsdkUser.sendFeedback(feedback, new Callback() {
