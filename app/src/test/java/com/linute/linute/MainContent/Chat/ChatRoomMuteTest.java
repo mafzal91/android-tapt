@@ -7,19 +7,25 @@ import org.junit.Test;
 public class ChatRoomMuteTest {
 
     @Test
-    public void epochMillisAreRead() {
-        assertEquals(1795922994651L, ChatRoom.parseMutedUntil("1795922994651"));
-    }
-
-    @Test
     public void notMuted() {
-        assertEquals(0, ChatRoom.parseMutedUntil("null"));
-        assertEquals(0, ChatRoom.parseMutedUntil(null));
+        assertEquals(0, ChatRoom.mutedUntil(false, "null"));
+        assertEquals(0, ChatRoom.mutedUntil(false, null));
     }
 
-    // What the server sends for a 1, 8 or 24 hour mute today
     @Test
-    public void isoDateDoesNotThrow() {
-        assertEquals(0, ChatRoom.parseMutedUntil("2026-11-29T04:29:54.651Z"));
+    public void timedMuteKeepsItsEndTime() {
+        assertEquals(1795922994651L, ChatRoom.mutedUntil(true, "1795922994651"));
+    }
+
+    // "Until I Unmute" is stored as 0, which the app would otherwise read as not muted.
+    @Test
+    public void muteUntilUnmutedIsNotZero() {
+        assertEquals(ChatRoom.MUTED_UNTIL_UNMUTED, ChatRoom.mutedUntil(true, "0"));
+    }
+
+    @Test
+    public void mutedWithNoEndTimeIsMutedUntilUnmuted() {
+        assertEquals(ChatRoom.MUTED_UNTIL_UNMUTED, ChatRoom.mutedUntil(true, "null"));
+        assertEquals(ChatRoom.MUTED_UNTIL_UNMUTED, ChatRoom.mutedUntil(true, null));
     }
 }

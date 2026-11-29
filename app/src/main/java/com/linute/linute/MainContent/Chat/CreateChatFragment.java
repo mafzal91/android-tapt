@@ -182,9 +182,7 @@ public class CreateChatFragment extends SelectUsersFragment {
                                 ));
                             }
 
-                            long unMuteAt = 0;
-                            if (!roomJson.isNull("unMuteAt"))
-                                unMuteAt = roomJson.getLong("unMuteAt");
+                            long unMuteAt = ChatRoom.mutedUntil(roomJson.getBoolean("isMuted"), roomJson.optString("unMuteAt", null));
                             tempRoomList.add(new ChatRoom(
                                     roomJson.getString("id"),
                                     1,
