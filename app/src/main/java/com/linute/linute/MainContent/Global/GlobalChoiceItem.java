@@ -3,10 +3,6 @@ package com.linute.linute.MainContent.Global;
 import android.os.Parcel;
 import android.os.Parcelable;
 
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.List;
-
 /**
  * Created by QiFeng on 5/14/16.
  */
@@ -109,22 +105,6 @@ public class GlobalChoiceItem implements Parcelable {
         dest.writeInt(unread);
         dest.writeString(description);
         dest.writeInt(type);
-    }
-
-
-    public static void sort(List<GlobalChoiceItem> itemList) {
-        Collections.sort(itemList, new Comparator<GlobalChoiceItem>() {
-            @Override
-            public int compare(GlobalChoiceItem lhs, GlobalChoiceItem rhs) {
-                if (lhs.unread < rhs.unread)
-                    return 1;
-                else if (lhs.unread > rhs.unread)
-                    return -1;
-                else
-                    return 0;
-
-            }
-        });
     }
 
 
