@@ -14,7 +14,10 @@ public class SignUpInfo implements Parcelable{
     private String mFirstName;
     private String mLastName;
     private String mEmail;
+    // The college picked on the college step. That step only shows when the invite has none.
     private College mCollege;
+    // The invite's college, from the sign-up PIN check. Null when the invite has none.
+    private College mAssignedCollege;
     private Uri mImage;
     private String mPassword;
 
@@ -22,6 +25,7 @@ public class SignUpInfo implements Parcelable{
         mFirstName = "";
         mLastName = "";
         mCollege = null;
+        mAssignedCollege = null;
         mEmail = "";
         mImage = null;
         mPassword = "";
@@ -32,6 +36,7 @@ public class SignUpInfo implements Parcelable{
         mLastName = in.readString();
         mEmail = in.readString();
         mCollege = in.readParcelable(College.class.getClassLoader());
+        mAssignedCollege = in.readParcelable(College.class.getClassLoader());
         mImage = in.readParcelable(Uri.class.getClassLoader());
         mPassword = in.readString();
     }
@@ -88,6 +93,28 @@ public class SignUpInfo implements Parcelable{
         mCollege = college;
     }
 
+    public College getAssignedCollege() {
+        return mAssignedCollege;
+    }
+
+    public void setAssignedCollege(College college) {
+        mAssignedCollege = college;
+    }
+
+    // Both colleges belong to the address whose PIN was checked. Forget them before the PIN is
+    // checked again, so a changed address or a changed invite can't use an old answer.
+    public void clearColleges() {
+        mAssignedCollege = null;
+        mCollege = null;
+    }
+
+    // The college to send when creating the account, or null to send none. With an invite's
+    // college the server uses that one, so the app sends none.
+    public String collegeIdToSend() {
+        if (mAssignedCollege != null || mCollege == null) return null;
+        return mCollege.getCollegeId();
+    }
+
     public String getPassword() {
         return mPassword;
     }
@@ -107,6 +134,7 @@ public class SignUpInfo implements Parcelable{
         dest.writeString(mLastName);
         dest.writeString(mEmail);
         dest.writeParcelable(mCollege, 0);
+        dest.writeParcelable(mAssignedCollege, 0);
         dest.writeParcelable(mImage, 0);
         dest.writeString(mPassword);
     }

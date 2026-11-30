@@ -1,6 +1,5 @@
 package com.linute.linute.LoginAndSignup.SignUpFragments;
 
-import android.content.Context;
 import android.content.DialogInterface;
 import android.os.Bundle;
 import androidx.annotation.Nullable;
@@ -10,21 +9,15 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
-import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
 
 import com.linute.linute.API.LSDKUser;
-import com.linute.linute.LoginAndSignup.College;
 import com.linute.linute.R;
 import com.linute.linute.UtilsAndHelpers.Utils;
 
-import org.json.JSONException;
-import org.json.JSONObject;
-
 import java.io.IOException;
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 import okhttp3.Call;
 import okhttp3.Callback;
@@ -36,42 +29,18 @@ import okhttp3.Response;
 public class SignUpEmailFragment extends BaseSignUpFragment {
 
     public static final String TAG = SignUpEmailFragment.class.getSimpleName();
-    public static final String COLLEGE_KEY = "email_frag_college_key";
 
     private EditText vEmail;
     private EditText vPassword;
     private Button vButton;
     private View vProgress;
 
-    private College mCollege;
-
     private SignUpInfo mSignUpInfo;
-
-    public static SignUpEmailFragment newInstance(College college) {
-        SignUpEmailFragment fragment = new SignUpEmailFragment();
-        Bundle args = new Bundle();
-        args.putParcelable(COLLEGE_KEY, college);
-        fragment.setArguments(args);
-        return fragment;
-    }
-
-
-    public SignUpEmailFragment() {
-    }
-
-    @Override
-    public void onCreate(@Nullable Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        if (getArguments() != null)
-            mCollege = getArguments().getParcelable(COLLEGE_KEY);
-
-    }
 
     @Nullable
     @Override
     public View onCreateView(LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         View root = inflater.inflate(R.layout.fragment_sign_up_email, container, false);
-        View vSuggestionsText = root.findViewById(R.id.suggestions);
 
         mSignUpInfo = ((SignUpParentFragment) getParentFragment()).getSignUpInfo();
 
@@ -87,19 +56,6 @@ public class SignUpEmailFragment extends BaseSignUpFragment {
         vPassword.addTextChangedListener(this);
         vEmail.setImeOptions(EditorInfo.IME_ACTION_NEXT);
 
-        if (mCollege.getIncludedEmails().isEmpty()) {
-            vSuggestionsText.setVisibility(View.GONE);
-        } else {
-            vSuggestionsText.setVisibility(View.VISIBLE);
-            vSuggestionsText.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    showEmailOptions();
-                }
-            });
-            vEmail.setHint(mCollege.getIncludedEmails().get(0));
-        }
-
         vButton = (Button) root.findViewById(R.id.button);
         vButton.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -112,15 +68,6 @@ public class SignUpEmailFragment extends BaseSignUpFragment {
                     vEmail.setError(getString(R.string.error_invalid_email));
                     vEmail.requestFocus();
                     return;
-                }
-
-
-                for (String suf : mCollege.getExcludedEmails()) {
-                    if (email.endsWith(suf.toLowerCase())) {
-                        vEmail.setError("This email is blocked");
-                        vEmail.requestFocus();
-                        return;
-                    }
                 }
 
                 String password = vPassword.getText().toString();
@@ -154,7 +101,7 @@ public class SignUpEmailFragment extends BaseSignUpFragment {
 
     @Override
     public String getButtonText(boolean buttonActive) {
-        return buttonActive ? "Next" : "3 of 4";
+        return buttonActive ? "Next" : "2 of 4";
     }
 
     @Override
@@ -173,38 +120,6 @@ public class SignUpEmailFragment extends BaseSignUpFragment {
     }
 
 
-    private void showEmailOptions() {
-        if (getContext() == null) return;
-
-        if (vEmail.hasFocus()) {
-            InputMethodManager imm = (InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
-            imm.hideSoftInputFromWindow(vEmail.getWindowToken(), 0);
-        }
-
-        new AlertDialog.Builder(getContext())
-                .setTitle("Suggested Emails")
-                .setItems(mCollege.getIncludedEmails().toArray(new String[mCollege.getIncludedEmails().size()]),
-                        new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface dialog, int which) {
-                                emailSelected(mCollege.getIncludedEmails().get(which));
-                            }
-                        })
-                .show();
-    }
-
-
-    private void emailSelected(String email) {
-        String text = vEmail.getText().toString().trim();
-
-        if (text.contains("@"))
-            text = text.split("@")[0];
-
-        text += email;
-        vEmail.setText(text);
-    }
-
-
     private void showConfirm(final String email, final String password) {
         if (getActivity() != null) {
             new AlertDialog.Builder(getActivity())
@@ -220,7 +135,6 @@ public class SignUpEmailFragment extends BaseSignUpFragment {
                         @Override
                         public void onClick(DialogInterface dialog, int which) {
                             checkEmail(email, password);
-                            //goToNext(email, password);
                         }
                     }).show();
         }
@@ -347,18 +261,5 @@ public class SignUpEmailFragment extends BaseSignUpFragment {
             vProgress.setVisibility(View.GONE);
         }
     }
-
-
-//    //test code
-//
-//    private void goToNext(String email, String password) {
-//        mSignUpInfo.setEmail(email);
-//        mSignUpInfo.setPassword(password);
-//
-//        SignUpParentFragment frag = (SignUpParentFragment) getParentFragment();
-//        if (frag != null) {
-//            frag.addFragment(SignUpPinFragment.newInstance("1234"), SignUpPinFragment.TAG);
-//        }
-//    }
 
 }

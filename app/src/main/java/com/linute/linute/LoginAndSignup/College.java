@@ -31,6 +31,10 @@ public class College implements Parcelable {
         }
     }
 
+    public College(String name, String id, String address){
+        this(name, id, address, new ArrayList<String>(), new ArrayList<String>());
+    }
+
     public College(String name,
                    String id,
                    String address,
