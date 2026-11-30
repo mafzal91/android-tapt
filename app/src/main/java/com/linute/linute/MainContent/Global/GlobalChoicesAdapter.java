@@ -102,6 +102,7 @@ public class GlobalChoicesAdapter extends RecyclerView.Adapter<RecyclerView.View
         private TextView vViews;
         private TextView vLength;
         private TextView vSource;
+        private View vArticleDetails;
 
         private GlobalChoiceItem mGlobalChoiceItem;
 
@@ -113,6 +114,7 @@ public class GlobalChoicesAdapter extends RecyclerView.Adapter<RecyclerView.View
             vViews = (TextView) itemView.findViewById(R.id.views);
             vSource = (TextView) itemView.findViewById(R.id.source);
             vLength = (TextView) itemView.findViewById(R.id.length);
+            vArticleDetails = itemView.findViewById(R.id.article_details);
             itemView.setOnClickListener(this);
         }
 
@@ -121,23 +123,24 @@ public class GlobalChoicesAdapter extends RecyclerView.Adapter<RecyclerView.View
             vTitle.setText(item.title);
             mGlobalChoiceItem = item;
 
+            // Articles send a full URL, trends a file name, and a trend without an image null
             String image = item.imageUrl;
             mRequestManager
-                    .load(image != null && image.startsWith("http") ? image : Utils.getTrendsImageURL(image))
+                    .load(image == null || image.startsWith("http") ? image : Utils.getTrendsImageURL(image))
                     .dontAnimate()
                     .centerCrop()
                     .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
                     .placeholder(R.color.seperator_color)
                     .into(vImage);
 
-            // The layout's sample text showed when these weren't set
-            if (item instanceof Article) {
+            // The view count, source and play icon are an article's. A trend card shows its name.
+            boolean isArticle = item instanceof Article;
+            vArticleDetails.setVisibility(isArticle ? View.VISIBLE : View.GONE);
+            vLength.setVisibility(isArticle ? View.VISIBLE : View.GONE);
+            if (isArticle) {
                 Article article = (Article) item;
                 vViews.setText(String.valueOf(article.getNumberOfViews()));
                 vSource.setText(article.source);
-            } else {
-                vViews.setText("");
-                vSource.setText("");
             }
         }
 
