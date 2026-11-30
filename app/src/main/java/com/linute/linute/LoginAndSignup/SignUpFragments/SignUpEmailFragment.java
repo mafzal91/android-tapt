@@ -64,8 +64,10 @@ public class SignUpEmailFragment extends BaseSignUpFragment {
                 vPassword.setError(null);
                 String email = vEmail.getText().toString().trim().toLowerCase();
 
-                if (!Utils.VALID_EMAIL_ADDRESS_REGEX.matcher(email).matches()) {
-                    vEmail.setError(getString(R.string.error_invalid_email));
+                // The server decides which addresses can sign up, and is-unique-email and
+                // confirm-email answer with the reason when one can't.
+                if (email.isEmpty()) {
+                    vEmail.setError("Required field");
                     vEmail.requestFocus();
                     return;
                 }
