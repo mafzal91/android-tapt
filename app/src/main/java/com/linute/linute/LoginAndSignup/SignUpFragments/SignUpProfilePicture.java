@@ -150,7 +150,8 @@ public class SignUpProfilePicture extends Fragment implements DialogInterface.On
         info.put("firstName", mSignUpInfo.getFirstName());
         info.put("lastName", mSignUpInfo.getLastName());
         info.put("timeZone", Utils.getTimeZone());
-        info.put("college", mSignUpInfo.getCollege().getCollegeId());
+        String college = mSignUpInfo.collegeIdToSend();
+        if (college != null) info.put("college", college);
 
         try {
             if (mSignUpInfo.getImage() != null) {

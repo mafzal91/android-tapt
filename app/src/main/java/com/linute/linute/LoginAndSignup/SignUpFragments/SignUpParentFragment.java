@@ -39,17 +39,15 @@ public class SignUpParentFragment extends Fragment {
         outState.putParcelable(INFO, mSignUpInfo);
     }
 
-
-    @Override
-    public void onViewStateRestored(@Nullable Bundle savedInstanceState) {
-        super.onViewStateRestored(savedInstanceState);
-        if (savedInstanceState != null)
-            mSignUpInfo = savedInstanceState.getParcelable(INFO);
-    }
-
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // Restore here, before the steps' views take this object in onCreateView. Restoring in
+        // onViewStateRestored left the shown step holding an empty one after the app was
+        // recreated.
+        if (savedInstanceState != null)
+            mSignUpInfo = savedInstanceState.getParcelable(INFO);
 
         if (mSignUpInfo == null) {
             if (getArguments() != null) {

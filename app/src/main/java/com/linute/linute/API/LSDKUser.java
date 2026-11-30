@@ -186,6 +186,16 @@ public class LSDKUser {
         return API_Methods.post("users/confirm-pincode", API_Methods.getMainHeader(mToken), params, callback);
     }
 
+    // Sign-up's PIN check. With signUp set, a correct code's response also has assignedCollege:
+    // the invite's college as {id, name}, or null when the invite has none.
+    public Call checkSignUpPincode(String email, String pin, Callback callback){
+        Map<String, Object> params = new HashMap<>();
+        params.put("email", email);
+        params.put("pinCode", pin);
+        params.put("signUp", true);
+        return API_Methods.post("users/confirm-pincode", API_Methods.getMainHeader(mToken), params, callback);
+    }
+
     public Call checkPhonePincode(String phone, String pin, Callback callback){
         Map<String, Object> params = new HashMap<>();
         params.put("phone", phone);

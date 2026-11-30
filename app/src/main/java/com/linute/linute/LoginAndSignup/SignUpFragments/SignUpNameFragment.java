@@ -76,7 +76,7 @@ public class SignUpNameFragment extends BaseSignUpFragment implements View.OnCli
         mSignUpInfo.setFirstName(first);
         mSignUpInfo.setLastName(last);
 
-        ((SignUpParentFragment) getParentFragment()).addFragment(new SignUpCollegeFragment(), SignUpCollegeFragment.TAG);
+        ((SignUpParentFragment) getParentFragment()).addFragment(new SignUpEmailFragment(), SignUpEmailFragment.TAG);
     }
 
 

@@ -4,6 +4,7 @@ import android.content.Context;
 import android.os.Bundle;
 import android.os.CountDownTimer;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import androidx.fragment.app.Fragment;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -20,6 +21,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.linute.linute.API.LSDKUser;
+import com.linute.linute.LoginAndSignup.College;
 import com.linute.linute.R;
 import com.linute.linute.UtilsAndHelpers.Utils;
 
@@ -68,6 +70,9 @@ public class SignUpPinFragment extends Fragment {
         View root = inflater.inflate(R.layout.fragment_sign_up_pin_code, container, false);
 
         mSignUpInfo = ((SignUpParentFragment) getParentFragment()).getSignUpInfo();
+        // Coming here from the email step or back from a later step. The next correct code
+        // decides the college again.
+        mSignUpInfo.clearColleges();
         vResend = (Button) root.findViewById(R.id.resend);
 
         vConfirm = (Button) root.findViewById(R.id.confirm);
@@ -150,7 +155,7 @@ public class SignUpPinFragment extends Fragment {
         vPinCode.setError(null);
         showProgress(true);
 
-        new LSDKUser(getContext()).checkPincode(mSignUpInfo.getEmail(), vPinCode.getText().toString(), new Callback() {
+        new LSDKUser(getContext()).checkSignUpPincode(mSignUpInfo.getEmail(), vPinCode.getText().toString(), new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
                 if (getActivity() != null) {
@@ -169,17 +174,26 @@ public class SignUpPinFragment extends Fragment {
             public void onResponse(Call call, Response response) throws IOException {
                 if (response.isSuccessful()) {
                     try {
-                        boolean valid = new JSONObject(response.body().string()).getBoolean("confirm");
+                        JSONObject body = new JSONObject(response.body().string());
+                        boolean valid = body.getBoolean("confirm");
 
                         if (valid) {
+                            final College assigned = assignedCollege(body);
                             if (getActivity() != null) {
                                 getActivity().runOnUiThread(new Runnable() {
                                     @Override
                                     public void run() {
+                                        // Left this screen while the check was running.
+                                        if (!isAdded()) return;
                                         showProgress(false);
+                                        mSignUpInfo.setAssignedCollege(assigned);
                                         SignUpParentFragment frag = (SignUpParentFragment) getParentFragment();
                                         if (frag != null) {
-                                            frag.addFragment(new SignUpProfilePicture(), SignUpProfilePicture.TAG);
+                                            if (assigned != null) {
+                                                frag.addFragment(new SignUpProfilePicture(), SignUpProfilePicture.TAG);
+                                            } else {
+                                                frag.addFragment(new SignUpCollegeFragment(), SignUpCollegeFragment.TAG);
+                                            }
                                         }
                                     }
                                 });
@@ -221,6 +235,21 @@ public class SignUpPinFragment extends Fragment {
                 }
             }
         });
+    }
+
+
+    // The invite's college from a correct code's response, or null when the invite has none.
+    // A server that doesn't send assignedCollege also gets null, so the college step shows.
+    @VisibleForTesting
+    static College assignedCollege(JSONObject response) {
+        JSONObject college = response.optJSONObject("assignedCollege");
+        if (college == null || college.isNull("id")) return null;
+
+        String id = college.optString("id");
+        if (id.isEmpty()) return null;
+
+        String name = college.isNull("name") ? "" : college.optString("name");
+        return new College(name, id, "");
     }
 
 

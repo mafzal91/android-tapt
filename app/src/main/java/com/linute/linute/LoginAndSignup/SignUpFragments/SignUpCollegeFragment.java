@@ -71,7 +71,7 @@ public class SignUpCollegeFragment extends BaseSignUpFragment implements Locatio
             public void onClick(View v) {
                 vEditText.setError(null);
                 if (mSignUpInfo.getCollege() != null) {
-                    collegeSelected(mSignUpInfo.getCollege());
+                    collegeSelected();
                 } else {
                     vEditText.setError("Please select your college");
                 }
@@ -188,10 +188,10 @@ public class SignUpCollegeFragment extends BaseSignUpFragment implements Locatio
         }
     }
 
-    private void collegeSelected(final College college) {
+    private void collegeSelected() {
         SignUpParentFragment fragment = (SignUpParentFragment) getParentFragment();
         if (fragment != null) {
-            fragment.addFragment(SignUpEmailFragment.newInstance(college), SignUpEmailFragment.TAG);
+            fragment.addFragment(new SignUpProfilePicture(), SignUpProfilePicture.TAG);
         }
     }
 
@@ -267,7 +267,7 @@ public class SignUpCollegeFragment extends BaseSignUpFragment implements Locatio
 
     @Override
     public String getButtonText(boolean buttonActive) {
-        return buttonActive ? "Next" : "2 of 4";
+        return buttonActive ? "Next" : "3 of 4";
     }
 
     @Override

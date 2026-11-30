@@ -4,7 +4,6 @@ import android.content.Context;
 import android.os.Bundle;
 import android.os.Handler;
 import androidx.annotation.Nullable;
-import androidx.annotation.VisibleForTesting;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -218,8 +217,6 @@ public class SignUpCollegeSearch extends Fragment {
                         //Log.i(TAG, "onResponse: "+obj.toString(4));
                         JSONObject college;
                         String address;
-                        ArrayList<String> excludeList;
-                        ArrayList<String> includeList;
 
                         for (int i = 0; i < obj.length(); i++) {
                             try {
@@ -227,16 +224,11 @@ public class SignUpCollegeSearch extends Fragment {
                                 address = "";
                                 address += college.getString("address") + ", " + college.getString("city") + ", " + college.getString("state") + " " + college.getString("zip");
 
-                                excludeList = emailList(college, "excludedEmails");
-                                includeList = emailList(college, "includedEmails");
-
                                 tempColleges.add(
                                         new College(
                                                 college.getString("name"),
                                                 college.getString("id"),
-                                                address,
-                                                includeList,
-                                                excludeList
+                                                address
                                         )
                                 );
                             } catch (JSONException e) {
@@ -327,8 +319,6 @@ public class SignUpCollegeSearch extends Fragment {
                         //Log.i(TAG, "onResponse: "+obj.toString(4));
                         JSONObject college;
                         String address;
-                        ArrayList<String> excludeList;
-                        ArrayList<String> includeList;
 
                         for (int i = 0; i < obj.length(); i++) {
                             try {
@@ -336,16 +326,11 @@ public class SignUpCollegeSearch extends Fragment {
                                 address = "";
                                 address += college.getString("address") + ", " + college.getString("city") + ", " + college.getString("state") + " " + college.getString("zip");
 
-                                excludeList = emailList(college, "excludedEmails");
-                                includeList = emailList(college, "includedEmails");
-
                                 tempColleges.add(
                                         new College(
                                                 college.getString("name"),
                                                 college.getString("id"),
-                                                address,
-                                                includeList,
-                                                excludeList
+                                                address
                                         )
                                 );
                             } catch (JSONException e) {
@@ -436,8 +421,6 @@ public class SignUpCollegeSearch extends Fragment {
                         //Log.i(TAG, "onResponse: "+obj.toString(4));
                         JSONObject college;
                         String address;
-                        ArrayList<String> excludeList;
-                        ArrayList<String> includeList;
 
                         for (int i = 0; i < obj.length(); i++) {
                             try {
@@ -445,16 +428,11 @@ public class SignUpCollegeSearch extends Fragment {
                                 address = "";
                                 address += college.getString("address") + ", " + college.getString("city") + ", " + college.getString("state") + " " + college.getString("zip");
 
-                                excludeList = emailList(college, "excludedEmails");
-                                includeList = emailList(college, "includedEmails");
-
                                 tempColleges.add(
                                         new College(
                                                 college.getString("name"),
                                                 college.getString("id"),
-                                                address,
-                                                includeList,
-                                                excludeList
+                                                address
                                         )
                                 );
                             } catch (JSONException e) {
@@ -523,20 +501,6 @@ public class SignUpCollegeSearch extends Fragment {
         vRecyclerView.setVisibility(View.VISIBLE);
         vEmpty.setVisibility(View.GONE);
         vProgress.setVisibility(View.GONE);
-    }
-
-
-    // The server enforces invites and email rules, and the public college list may leave these
-    // lists out. A missing list is empty, which only drops the email hint and picker.
-    @VisibleForTesting
-    static ArrayList<String> emailList(JSONObject college, String key) throws JSONException {
-        ArrayList<String> emailList = new ArrayList<>();
-        JSONArray emails = college.optJSONArray(key);
-        if (emails == null) return emailList;
-        for (int i = 0; i < emails.length(); i++)
-            emailList.add(emails.getString(i));
-
-        return emailList;
     }
 
     public void setCollegeSelected(CollegeSelected collegeSelected) {
