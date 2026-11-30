@@ -2,7 +2,6 @@ package com.linute.linute.MainContent.Global;
 
 import android.content.Context;
 import android.os.Bundle;
-import android.os.Handler;
 import androidx.annotation.Nullable;
 import com.google.android.material.appbar.AppBarLayout;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
@@ -36,8 +35,8 @@ import org.json.JSONObject;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.LinkedList;
+import java.util.List;
 
 import okhttp3.Call;
 import okhttp3.Callback;
@@ -68,7 +67,6 @@ public class GlobalFragment extends BaseFragment implements GlobalChoicesAdapter
     private GlobalChoicesAdapter mGlobalChoicesAdapter;
     private LinkedList<GlobalChoiceItem> mGlobalChoiceItems = new LinkedList<>();
     private Toolbar vToolbar;
-    private Handler mHandler;
     private AppBarLayout vAppBarLayout;
 
     private View vNotificationIndicator;
@@ -79,11 +77,12 @@ public class GlobalFragment extends BaseFragment implements GlobalChoicesAdapter
 
     private View vEmpty;
 
-    @Override
-    public void onCreate(@Nullable Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        mHandler = new Handler();
-    }
+    // News and Trends load separately and each fills its own section, so a trends
+    // failure leaves News and the Hottest and Friends shortcuts alone
+    private List<GlobalChoiceItem> mArticles = new ArrayList<>();
+    private List<GlobalChoiceItem> mTrends = new ArrayList<>();
+    private boolean mLoadingArticles;
+    private boolean mLoadingTrends;
 
     @Nullable
     @Override
@@ -169,8 +168,7 @@ public class GlobalFragment extends BaseFragment implements GlobalChoicesAdapter
         vSwipe.setOnRefreshListener(new SwipeRefreshLayout.OnRefreshListener() {
             @Override
             public void onRefresh() {
-                mGlobalChoiceItems.clear();
-                getArticles();
+                loadSections();
             }
         });
 
@@ -189,8 +187,7 @@ public class GlobalFragment extends BaseFragment implements GlobalChoicesAdapter
                     vSwipe.setRefreshing(true);
                 }
             });
-            //mGlobalChoiceItems.clear();
-            getArticles();
+            loadSections();
         } else if (mGlobalChoiceItems.isEmpty()) {
             vEmpty.setVisibility(View.VISIBLE);
         }
@@ -250,11 +247,17 @@ public class GlobalFragment extends BaseFragment implements GlobalChoicesAdapter
                 }
             });
 
-        getArticles();
+        loadSections();
     }
 
-    public void getArticles() {
+    private void loadSections() {
+        getArticles();
+        getTrends();
+    }
+
+    private void getArticles() {
         setFragmentState(FragmentState.LOADING_DATA);
+        mLoadingArticles = true;
 
         new LSDKGlobal(getContext()).getArticles(new Callback() {
             @Override
@@ -263,7 +266,8 @@ public class GlobalFragment extends BaseFragment implements GlobalChoicesAdapter
                     getActivity().runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
-                            if (isViewLoaded()) vSwipe.setRefreshing(false);
+                            mLoadingArticles = false;
+                            stopRefreshingWhenLoaded();
                             Utils.showBadConnectionToast(getActivity());
                         }
                     });
@@ -278,57 +282,24 @@ public class GlobalFragment extends BaseFragment implements GlobalChoicesAdapter
                         JSONArray articles = new JSONObject(response.body().string()).getJSONArray("articles");
 
                         //Log.d(TAG, "onResponse: " + articles.toString(4));
-                        final LinkedList<GlobalChoiceItem> tempList = new LinkedList<>();
-                        addHotAndFriends(tempList);
-                        JSONObject article;
-                        GlobalChoiceItem item;
+                        final List<GlobalChoiceItem> tempList = new ArrayList<>();
 
                         for (int i = 0; i < articles.length(); i++) {
                             try {
-
-                                article = articles.getJSONObject(i);
-
-                                // TODO: 11/18/16 remove logs
-                                Iterator<String> keys = article.keys();
-                                while (keys.hasNext()) {
-                                    Log.d(TAG, "onResponse: " + keys.next());
-                                }
-                                // end
-
-
-                                item = new Article(
-                                        article
-                                );
-                                tempList.add(item);
-
+                                tempList.add(new Article(articles.getJSONObject(i)));
                             } catch (JSONException e) {
                                 e.printStackTrace();
                             }
                         }
 
-//                        GlobalChoiceItem.sort(tempList);
-
-
                         if (getActivity() != null) {
                             getActivity().runOnUiThread(new Runnable() {
                                 @Override
                                 public void run() {
-                                    if (isViewLoaded()) {
-                                        vSwipe.setRefreshing(false);
-                                    }
-                                    mHandler.removeCallbacksAndMessages(null);
-                                    mHandler.post(new Runnable() {
-                                        @Override
-                                        public void run() {
-                                            mGlobalChoiceItems.clear();
-                                            mGlobalChoiceItems.addAll(tempList);
-                                            if (isViewLoaded()) {
-                                                mGlobalChoicesAdapter.notifyDataSetChanged();
-                                                vEmpty.setVisibility(mGlobalChoiceItems.isEmpty() ? View.VISIBLE : View.GONE);
-                                            }
-                                        }
-                                    });
-
+                                    mLoadingArticles = false;
+                                    stopRefreshingWhenLoaded();
+                                    mArticles = tempList;
+                                    showSections();
                                     setFragmentState(FragmentState.NEEDS_UPDATING);
                                 }
                             });
@@ -339,9 +310,9 @@ public class GlobalFragment extends BaseFragment implements GlobalChoicesAdapter
                             getActivity().runOnUiThread(new Runnable() {
                                 @Override
                                 public void run() {
+                                    mLoadingArticles = false;
+                                    stopRefreshingWhenLoaded();
                                     Utils.showServerErrorToast(getActivity());
-                                    if (vSwipe != null)
-                                        vSwipe.setRefreshing(false);
                                 }
                             });
                         }
@@ -351,15 +322,74 @@ public class GlobalFragment extends BaseFragment implements GlobalChoicesAdapter
                         getActivity().runOnUiThread(new Runnable() {
                             @Override
                             public void run() {
+                                mLoadingArticles = false;
+                                stopRefreshingWhenLoaded();
                                 Utils.showServerErrorToast(getActivity());
-                                if (vSwipe != null)
-                                    vSwipe.setRefreshing(false);
                             }
                         });
                     }
                 }
             }
         });
+    }
+
+    // A failed load keeps the trends already shown, or none the first time. It shows no
+    // toast: News already reports a bad connection, and Global works without trends.
+    private void getTrends() {
+        mLoadingTrends = true;
+
+        new LSDKGlobal(getContext()).getTrending(new Callback() {
+            @Override
+            public void onFailure(Call call, IOException e) {
+                Log.w(TAG, "Couldn't load trends", e);
+                showTrends(null);
+            }
+
+            @Override
+            public void onResponse(Call call, Response response) throws IOException {
+                List<GlobalChoiceItem> trends = null;
+                if (response.isSuccessful()) {
+                    try {
+                        trends = GlobalSections.trendsFrom(new JSONObject(response.body().string()));
+                    } catch (JSONException e) {
+                        Log.w(TAG, "Couldn't read trends", e);
+                    }
+                } else {
+                    Log.w(TAG, "Couldn't load trends: HTTP " + response.code());
+                    response.close();
+                }
+                showTrends(trends);
+            }
+        });
+    }
+
+    // trends is null when they didn't load
+    private void showTrends(@Nullable final List<GlobalChoiceItem> trends) {
+        if (getActivity() == null) return;
+        getActivity().runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                mLoadingTrends = false;
+                stopRefreshingWhenLoaded();
+                if (trends != null) {
+                    mTrends = trends;
+                    showSections();
+                }
+            }
+        });
+    }
+
+    private void showSections() {
+        mGlobalChoiceItems.clear();
+        mGlobalChoiceItems.addAll(GlobalSections.build(mTrends, mArticles));
+        if (isViewLoaded()) {
+            mGlobalChoicesAdapter.notifyDataSetChanged();
+            vEmpty.setVisibility(mGlobalChoiceItems.isEmpty() ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private void stopRefreshingWhenLoaded() {
+        if (isViewLoaded() && !mLoadingArticles && !mLoadingTrends) vSwipe.setRefreshing(false);
     }
 
     private boolean isViewLoaded() {
@@ -406,12 +436,6 @@ public class GlobalFragment extends BaseFragment implements GlobalChoicesAdapter
             else
                 activity.addFragmentToContainer(TrendingPostsFragment.newInstance(item), "TREND");
         }
-    }
-
-    private void addHotAndFriends(LinkedList<GlobalChoiceItem> items) {
-        items.addFirst(new GlobalChoiceItem("News", null, GlobalChoiceItem.TYPE_SECTION_TEXT));
-        items.addFirst(new GlobalChoiceItem("Friends", null, GlobalChoiceItem.TYPE_HEADER_FRIEND));
-        items.addFirst(new GlobalChoiceItem("Hottest", null, GlobalChoiceItem.TYPE_HEADER_HOT));
     }
 
     private void addTestArticle(ArrayList<GlobalChoiceItem> items) {
