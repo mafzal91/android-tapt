@@ -49,5 +49,11 @@ out
 gen
 # Created by .ignore support plugin (hsz.mobi)
 
-# Firebase config for the owner's project; see SETUP.md
-app/google-services.json
+# Firebase and local release files (see docs/DISTRIBUTION.md)
+google-services.json
+/keystore.properties
+*.jks
+*.keystore
+*.p12
+*.pfx
+/release-notes.txt
