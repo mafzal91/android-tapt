@@ -1,8 +1,25 @@
 apply plugin: 'com.android.application'
 
-// The backend's MEDIA_URL: the R2 bucket's public domain. Override with
-// tapt.mediaUrl in ~/.gradle/gradle.properties or -Ptapt.mediaUrl=...
-def mediaUrl = (findProperty('tapt.mediaUrl') ?: 'https://media.tapt.mafz.al').toString().replaceAll('/+$', '')
+def hasFirebaseConfig = file('google-services.json').isFile()
+if (hasFirebaseConfig) {
+    apply plugin: 'com.google.gms.google-services'
+} else {
+    logger.warn('app/google-services.json is missing; push notifications are disabled.')
+}
+apply plugin: 'com.google.firebase.appdistribution'
+
+def signingFile = rootProject.file('keystore.properties')
+def signingProperties = new Properties()
+if (signingFile.isFile()) {
+    signingFile.withInputStream { signingProperties.load(it) }
+}
+def missingSigningProperties = ['storeFile', 'storePassword', 'keyAlias', 'keyPassword'].findAll {
+    !signingProperties.getProperty(it)?.trim()
+}
+def notesFile = rootProject.file('release-notes.txt')
+def productionApiHost = 'api.tapt.mafz.al'
+def productionApiVersion = 'v1.4.8'
+def productionMediaUrl = 'https://media.tapt.mafz.al'
 
 android {
     // The Java package stays com.linute.linute; only the installed app id is new.
@@ -13,29 +30,53 @@ android {
         applicationId "al.mafz.tapt"
         minSdk 24
         targetSdk 35
-        versionCode 43
-        versionName "1.7.7.1"
+        // Bump both values for every new distribution (see docs/DISTRIBUTION.md).
+        versionCode 44
+        versionName "1.7.7.2"
         multiDexEnabled true
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         buildConfigField "long", "TIMESTAMP", System.currentTimeMillis() + "L"
 
-        // Backend. Override any of these in ~/.gradle/gradle.properties or with
-        // -Ptapt.apiHost=... to point a build at a local server.
-        buildConfigField "String", "API_SCHEME", "\"${findProperty('tapt.apiScheme') ?: 'https'}\""
-        buildConfigField "String", "API_HOST_LIVE", "\"${findProperty('tapt.apiHost') ?: 'api.tapt.mafz.al'}\""
-        buildConfigField "String", "API_HOST_DEV", "\"${findProperty('tapt.apiHostDev') ?: findProperty('tapt.apiHost') ?: 'api.tapt.mafz.al'}\""
-        buildConfigField "String", "API_VERSION", "\"${findProperty('tapt.apiVersion') ?: 'v1.4.8'}\""
-        // Base of every media URL (the backend's MEDIA_URL), no trailing slash.
-        buildConfigField "String", "MEDIA_URL", "\"${mediaUrl}\""
+        buildConfigField "String", "API_SCHEME", '"https"'
+        buildConfigField "String", "API_HOST_LIVE", "\"${productionApiHost}\""
+        buildConfigField "String", "API_HOST_DEV", "\"${productionApiHost}\""
+        buildConfigField "String", "API_VERSION", "\"${productionApiVersion}\""
+        buildConfigField "String", "MEDIA_URL", "\"${productionMediaUrl}\""
     }
     buildFeatures {
         buildConfig true
     }
-    buildTypes {
+    signingConfigs {
         release {
-            minifyEnabled true
-            proguardFiles getDefaultProguardFile('proguard-android.txt'),
-                    'proguard-rules.pro'
+            if (missingSigningProperties.isEmpty()) {
+                storeFile rootProject.file(signingProperties.getProperty('storeFile'))
+                storePassword signingProperties.getProperty('storePassword')
+                keyAlias signingProperties.getProperty('keyAlias')
+                keyPassword signingProperties.getProperty('keyPassword')
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            def debugApiHost = findProperty('tapt.apiHost') ?: productionApiHost
+            def debugMediaUrl = (findProperty('tapt.mediaUrl') ?: productionMediaUrl).toString().replaceAll('/+$', '')
+            buildConfigField "String", "API_SCHEME", "\"${findProperty('tapt.apiScheme') ?: 'https'}\""
+            buildConfigField "String", "API_HOST_LIVE", "\"${debugApiHost}\""
+            buildConfigField "String", "API_HOST_DEV", "\"${findProperty('tapt.apiHostDev') ?: debugApiHost}\""
+            buildConfigField "String", "API_VERSION", "\"${findProperty('tapt.apiVersion') ?: productionApiVersion}\""
+            buildConfigField "String", "MEDIA_URL", "\"${debugMediaUrl}\""
+        }
+        release {
+            signingConfig signingConfigs.release
+            // The legacy dependencies' R8 rules have not been verified in a signed build.
+            minifyEnabled false
+            firebaseAppDistribution {
+                artifactType = 'APK'
+                groups = 'friends'
+                if (notesFile.isFile()) {
+                    releaseNotesFile = notesFile.absolutePath
+                }
+            }
         }
     }
     compileOptions {
@@ -47,7 +88,30 @@ android {
     }
 }
 
-
+def checkReleaseSigning = tasks.register('checkReleaseSigning') {
+    doLast {
+        if (!signingFile.isFile()) {
+            throw new GradleException('Release signing requires keystore.properties at the repo root. See docs/DISTRIBUTION.md.')
+        }
+        if (!missingSigningProperties.isEmpty()) {
+            throw new GradleException("keystore.properties is missing ${missingSigningProperties.join(', ')}. See docs/DISTRIBUTION.md.")
+        }
+    }
+}
+tasks.matching { it.name in ['packageRelease', 'signReleaseBundle'] }.configureEach {
+    dependsOn checkReleaseSigning
+}
+tasks.matching { it.name == 'preReleaseBuild' }.configureEach {
+    mustRunAfter checkReleaseSigning
+}
+tasks.matching { it.name == 'appDistributionUploadRelease' }.configureEach {
+    dependsOn 'assembleRelease'
+    doFirst {
+        if (!hasFirebaseConfig) {
+            throw new GradleException('App Distribution requires app/google-services.json. See docs/DISTRIBUTION.md.')
+        }
+    }
+}
 
 dependencies {
     implementation fileTree(include: ['*.jar'], dir: 'libs')
@@ -101,12 +165,3 @@ dependencies {
     implementation 'androidx.camera:camera-video:1.5.3'
     implementation 'androidx.camera:camera-view:1.5.3'
 }
-
-// app/google-services.json is not committed (see SETUP.md). Without it the
-// build still works, Firebase is never initialised and push is disabled.
-if (file('google-services.json').exists()) {
-    apply plugin: 'com.google.gms.google-services'
-} else {
-    logger.warn("app/google-services.json is missing; push notifications are disabled.")
-}
-

@@ -34,7 +34,10 @@ Nothing secret is committed. Set these outside the repo.
 |---|---|---|
 | `tapt.mediaUrl` | `~/.gradle/gradle.properties` or `-Ptapt.mediaUrl=...` | Default: `https://media.tapt.mafz.al`. |
 | `app/google-services.json` | Download from the Firebase console (gitignored) | Build warns. Push is off; everything else works. |
-| `tapt.apiHost`, `tapt.apiHostDev`, `tapt.apiScheme`, `tapt.apiVersion` | Same as `tapt.mediaUrl` | Defaults: `https`, `api.tapt.mafz.al`, `v1.4.8`. |
+| `tapt.apiHost`, `tapt.apiHostDev`, `tapt.apiScheme`, `tapt.apiVersion` | Same as `tapt.mediaUrl` | Debug defaults: `https`, `api.tapt.mafz.al`, `v1.4.8`. |
+
+Endpoint overrides apply to debug builds. For signed release APKs and Firebase
+App Distribution, see [Distribute Tapt to friends](docs/DISTRIBUTION.md).
 
 ### `tapt.mediaUrl`
 
@@ -55,11 +58,11 @@ so the bucket only needs whatever the server's data refers to.
 
 ### Firebase (push)
 
-1. Create a Firebase project and add an Android app with package name
+1. In the existing Tapt Firebase project used by the backend, add or select the
+   Android app with package name
    **`al.mafz.tapt`**. That is the applicationId. The Java package is still
    `com.linute.linute`, which Firebase doesn't care about.
 2. Download `google-services.json` into `app/`. Don't commit it.
-3. Give the backend a service account for that project (see Backend requests).
 
 The app receives FCM data-only messages in
 `API/MyFirebaseMessagingService.java`. It sends its FCM token to the server as
