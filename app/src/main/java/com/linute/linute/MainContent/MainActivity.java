@@ -212,7 +212,7 @@ public class MainActivity extends BaseTaptActivity {
             checkIntent(intent);
         }
 
-        new FiveStarsDialog(this, "support@tapt.mafz.al")
+        new FiveStarsDialog(this, "mafzal91@gmail.com")
                 .setRateText("How are we doing?")
                 .setRateText("Wasup! We see you come here often, how are you liking it so far?")
                 .setUpperBound(4)
