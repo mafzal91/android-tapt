@@ -19,7 +19,6 @@ import com.linute.linute.R;
 import com.linute.linute.UtilsAndHelpers.Utils;
 
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Created by QiFeng on 5/14/16.
@@ -183,8 +182,9 @@ public class GlobalChoicesAdapter extends RecyclerView.Adapter<RecyclerView.View
             );
 
             vTitle.setText(item.title);
-            String text = String.format(Locale.US, "%d %s", item.getUnread(), item.getUnread() == 1 ? "new post" : "new posts");
-            vNewPosts.setText(text);
+            String newPosts = item.newPostsText();
+            vNewPosts.setText(newPosts);
+            vNewPosts.setVisibility(newPosts == null ? View.GONE : View.VISIBLE);
         }
 
         @Override
