@@ -22,6 +22,9 @@ public class GlobalChoiceItem implements Parcelable {
     public static final int TYPE_ARTICLE = 3;
     public static final int TYPE_SECTION_TEXT = 4;
 
+    // The Hottest and Friends tiles start here: no new-post count has come from the server
+    static final int UNREAD_UNKNOWN = Integer.MAX_VALUE;
+
     public GlobalChoiceItem(String title,
                             String description,
                             String imageUrl,
@@ -53,7 +56,7 @@ public class GlobalChoiceItem implements Parcelable {
         this.imageUrl = null;
         this.title = title;
         this.key = key;
-        this.unread = Integer.MAX_VALUE;
+        this.unread = UNREAD_UNKNOWN;
         this.type = type;
         this.description = null;
     }
@@ -90,6 +93,15 @@ public class GlobalChoiceItem implements Parcelable {
 
     public int getUnread(){
         return unread;
+    }
+
+    /**
+     * "1 new post" or "5 new posts" for a Hottest or Friends tile, or null when
+     * there's no count to show: nothing new, or the count isn't known.
+     */
+    public String newPostsText() {
+        if (unread <= 0 || unread == UNREAD_UNKNOWN) return null;
+        return unread + (unread == 1 ? " new post" : " new posts");
     }
 
     @Override

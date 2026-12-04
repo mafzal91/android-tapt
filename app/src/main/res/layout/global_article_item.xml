@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A News card. The title sits bottom-left over a dark scrim so it doesn't run
+     into text printed on the cover; the view count is a badge in the top corner. -->
+<FrameLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="128dp"
+    android:layout_margin="4dp"
+    android:background="@drawable/global_item_background"
+    android:clickable="true"
+    android:elevation="4dp"
+    android:foreground="?android:attr/selectableItemBackground">
+
+    <com.makeramen.roundedimageview.RoundedImageView
+        android:id="@+id/background"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="centerCrop"
+        app:riv_corner_radius="8dp"
+        tools:src="@color/seperator_color"/>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:background="@drawable/global_article_scrim"
+        android:orientation="vertical"
+        android:paddingBottom="10dp"
+        android:paddingEnd="@dimen/activity_horizontal_margin"
+        android:paddingStart="@dimen/activity_horizontal_margin"
+        android:paddingTop="32dp">
+
+        <TextView
+            android:id="@+id/text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:gravity="start"
+            android:maxLines="2"
+            android:shadowColor="#59000000"
+            android:shadowDy="2"
+            android:shadowRadius="1"
+            android:textAlignment="viewStart"
+            android:textAllCaps="true"
+            android:textColor="@color/pure_white"
+            android:textSize="26sp"
+            android:textStyle="bold"
+            tools:text="Tapt audit article"/>
+
+        <TextView
+            android:id="@+id/source"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textAlignment="viewStart"
+            android:textColor="@color/pure_white"
+            android:textSize="14sp"
+            tools:text="bloomberg"/>
+
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/article_details"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|start"
+        android:layout_margin="@dimen/half_margin"
+        android:background="@drawable/global_article_badge"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingBottom="2dp"
+        android:paddingEnd="8dp"
+        android:paddingStart="8dp"
+        android:paddingTop="2dp">
+
+        <ImageView
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:layout_marginEnd="6dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_book"/>
+
+        <TextView
+            android:id="@+id/views"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/pure_white"
+            android:textSize="14sp"
+            tools:text="214"/>
+
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/length"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="end|top"
+        android:layout_marginEnd="@dimen/half_margin"
+        android:drawableStart="@drawable/ic_action_av_play_arrow"
+        android:gravity="center_vertical"
+        android:textColor="@color/pure_white"
+        android:textSize="14sp"
+        tools:text="2:32"/>
+
+</FrameLayout>

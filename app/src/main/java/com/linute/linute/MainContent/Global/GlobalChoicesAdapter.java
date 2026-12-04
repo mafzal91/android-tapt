@@ -3,6 +3,7 @@ package com.linute.linute.MainContent.Global;
 import android.content.Context;
 import android.graphics.PorterDuff;
 import android.graphics.Typeface;
+import android.text.TextUtils;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 import android.view.LayoutInflater;
@@ -18,7 +19,6 @@ import com.linute.linute.R;
 import com.linute.linute.UtilsAndHelpers.Utils;
 
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Created by QiFeng on 5/14/16.
@@ -53,10 +53,13 @@ public class GlobalChoicesAdapter extends RecyclerView.Adapter<RecyclerView.View
     public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
         switch (viewType) {
             case GlobalChoiceItem.TYPE_TREND:
-            case GlobalChoiceItem.TYPE_ARTICLE:
                 return new TrendingChoiceViewHolder(
                         LayoutInflater.from(parent.getContext())
                                 .inflate(R.layout.global_item, parent, false));
+            case GlobalChoiceItem.TYPE_ARTICLE:
+                return new TrendingChoiceViewHolder(
+                        LayoutInflater.from(parent.getContext())
+                                .inflate(R.layout.global_article_item, parent, false));
             case GlobalChoiceItem.TYPE_HEADER_FRIEND:
             case GlobalChoiceItem.TYPE_HEADER_HOT:
                 return new HeaderViewHolder(
@@ -141,6 +144,7 @@ public class GlobalChoicesAdapter extends RecyclerView.Adapter<RecyclerView.View
                 Article article = (Article) item;
                 vViews.setText(String.valueOf(article.getNumberOfViews()));
                 vSource.setText(article.source);
+                vSource.setVisibility(TextUtils.isEmpty(article.source) ? View.GONE : View.VISIBLE);
             }
         }
 
@@ -178,8 +182,9 @@ public class GlobalChoicesAdapter extends RecyclerView.Adapter<RecyclerView.View
             );
 
             vTitle.setText(item.title);
-            String text = String.format(Locale.US, "%d %s", item.getUnread(), item.getUnread() == 1 ? "new post" : "new posts");
-            vNewPosts.setText(text);
+            String newPosts = item.newPostsText();
+            vNewPosts.setText(newPosts);
+            vNewPosts.setVisibility(newPosts == null ? View.GONE : View.VISIBLE);
         }
 
         @Override
