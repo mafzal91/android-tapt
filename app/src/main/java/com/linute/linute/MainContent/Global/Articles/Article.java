@@ -77,6 +77,12 @@ public class Article extends GlobalChoiceItem{
         return json.has("images") && json.getJSONArray("images").length() > 0 ? json.getJSONArray("images").getString(0) : null;
     }
 
+    // A News card shows the source under its title, not the description
+    @Override
+    public String cardSubtitle() {
+        return blankToNull(source);
+    }
+
     public Post getPost(){
         return mPost;
     }

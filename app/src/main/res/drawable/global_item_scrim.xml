@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Darkens the bottom of an article card's cover so the title reads over any image.
+<!-- Darkens the bottom of a Trends or News card so the title reads over any image.
      Dark at the bottom, still dark at the title's first line, clear at the top. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
     <gradient
