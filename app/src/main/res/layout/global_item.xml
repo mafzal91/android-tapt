@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- A Trends or News card. The title sits bottom-left over a dark scrim so it doesn't run
+     into text printed on the cover. Under it is a trend's description or an article's
+     source. The view count badge and the play time are an article's only. -->
 <FrameLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -15,73 +18,89 @@
         android:id="@+id/background"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_gravity="center"
         android:scaleType="centerCrop"
         app:riv_corner_radius="8dp"
-        tools:src="@color/seperator_color"/>
-
-
-    <TextView
-        android:id="@+id/text"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:layout_marginEnd="@dimen/activity_horizontal_margin"
-        android:layout_marginStart="@dimen/activity_horizontal_margin"
-        android:ellipsize="end"
-        android:maxLines="2"
-        android:shadowColor="#59000000"
-        android:shadowDy="2"
-        android:shadowRadius="1"
-        android:textAllCaps="true"
-        android:textColor="@color/pure_white"
-        android:textSize="26sp"
-        android:textStyle="bold"
-        tools:text="BACK TO SCHOOL"
-    />
-
+        tools:src="@color/darkPrimary"/>
 
     <LinearLayout
-        android:id="@+id/article_details"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
+        android:background="@drawable/global_item_scrim"
+        android:orientation="vertical"
+        android:paddingBottom="10dp"
+        android:paddingEnd="@dimen/activity_horizontal_margin"
+        android:paddingStart="@dimen/activity_horizontal_margin">
+
+        <!-- The scrim's fade above the text, 32dp. A two-line title over a two-line
+             description is taller than the card has room for; then this weighted space
+             is the one that shrinks, so no line of text is cut off. -->
+        <Space
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:minHeight="32dp"/>
+
+        <TextView
+            android:id="@+id/text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:gravity="start"
+            android:maxLines="2"
+            android:shadowColor="#59000000"
+            android:shadowDy="2"
+            android:shadowRadius="1"
+            android:textAlignment="viewStart"
+            android:textAllCaps="true"
+            android:textColor="@color/pure_white"
+            android:textSize="26sp"
+            android:textStyle="bold"
+            tools:text="Back to school"/>
+
+        <!-- At most one line for a source, two for a description (set when bound) -->
+        <TextView
+            android:id="@+id/subtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:textAlignment="viewStart"
+            android:textColor="@color/pure_white"
+            android:textSize="14sp"
+            tools:text="Show us how you are spending your first week back on campus"/>
+
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/article_details"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|start"
         android:layout_margin="@dimen/half_margin"
+        android:background="@drawable/global_article_badge"
+        android:gravity="center_vertical"
         android:orientation="horizontal"
-    >
+        android:paddingBottom="2dp"
+        android:paddingEnd="8dp"
+        android:paddingStart="8dp"
+        android:paddingTop="2dp"
+        tools:visibility="gone">
 
         <ImageView
             android:layout_width="16dp"
             android:layout_height="16dp"
-            android:layout_gravity="center_vertical"
-            android:layout_marginEnd="8dp"
-            android:src="@drawable/ic_book"
-        />
+            android:layout_marginEnd="6dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_book"/>
 
         <TextView
             android:id="@+id/views"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="center_vertical"
-            android:text="214"
-            android:textColor="@color/pure_white"
-            android:textSize="14sp"/>
-
-
-        <Space
-            android:layout_width="0px"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"/>
-
-        <TextView
-            android:id="@+id/source"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_vertical"
-            android:text="bloomberg"
             android:textColor="@color/pure_white"
             android:textSize="14sp"
-        />
+            tools:text="214"/>
 
     </LinearLayout>
 
@@ -96,7 +115,6 @@
         android:textColor="@color/pure_white"
         android:textSize="14sp"
         tools:text="2:32"
-    />
-
+        tools:visibility="gone"/>
 
 </FrameLayout>

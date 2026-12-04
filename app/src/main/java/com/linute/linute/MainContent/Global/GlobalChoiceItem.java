@@ -104,6 +104,19 @@ public class GlobalChoiceItem implements Parcelable {
         return unread + (unread == 1 ? " new post" : " new posts");
     }
 
+    /**
+     * The smaller line under a Trends card's title: the trend's description, or null when
+     * it has none. A News card shows the article's source there instead (see Article).
+     */
+    public String cardSubtitle() {
+        return blankToNull(description);
+    }
+
+    // null for a missing or blank line, so the card hides it
+    protected static String blankToNull(String text) {
+        return text == null || text.trim().isEmpty() ? null : text;
+    }
+
     @Override
     public int describeContents() {
         return 0;

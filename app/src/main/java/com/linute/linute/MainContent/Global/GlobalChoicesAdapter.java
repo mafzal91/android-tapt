@@ -3,7 +3,6 @@ package com.linute.linute.MainContent.Global;
 import android.content.Context;
 import android.graphics.PorterDuff;
 import android.graphics.Typeface;
-import android.text.TextUtils;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 import android.view.LayoutInflater;
@@ -53,13 +52,10 @@ public class GlobalChoicesAdapter extends RecyclerView.Adapter<RecyclerView.View
     public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
         switch (viewType) {
             case GlobalChoiceItem.TYPE_TREND:
-                return new TrendingChoiceViewHolder(
-                        LayoutInflater.from(parent.getContext())
-                                .inflate(R.layout.global_item, parent, false));
             case GlobalChoiceItem.TYPE_ARTICLE:
                 return new TrendingChoiceViewHolder(
                         LayoutInflater.from(parent.getContext())
-                                .inflate(R.layout.global_article_item, parent, false));
+                                .inflate(R.layout.global_item, parent, false));
             case GlobalChoiceItem.TYPE_HEADER_FRIEND:
             case GlobalChoiceItem.TYPE_HEADER_HOT:
                 return new HeaderViewHolder(
@@ -104,7 +100,7 @@ public class GlobalChoicesAdapter extends RecyclerView.Adapter<RecyclerView.View
         private ImageView vImage;
         private TextView vViews;
         private TextView vLength;
-        private TextView vSource;
+        private TextView vSubtitle;
         private View vArticleDetails;
 
         private GlobalChoiceItem mGlobalChoiceItem;
@@ -115,7 +111,7 @@ public class GlobalChoicesAdapter extends RecyclerView.Adapter<RecyclerView.View
             vTitle.setTypeface(Typeface.createFromAsset(mContext.getAssets(), "AbadiMTCondensedExtraBold.ttf"));
             vImage = (ImageView) itemView.findViewById(R.id.background);
             vViews = (TextView) itemView.findViewById(R.id.views);
-            vSource = (TextView) itemView.findViewById(R.id.source);
+            vSubtitle = (TextView) itemView.findViewById(R.id.subtitle);
             vLength = (TextView) itemView.findViewById(R.id.length);
             vArticleDetails = itemView.findViewById(R.id.article_details);
             itemView.setOnClickListener(this);
@@ -125,26 +121,30 @@ public class GlobalChoicesAdapter extends RecyclerView.Adapter<RecyclerView.View
         public void bindView(GlobalChoiceItem item) {
             vTitle.setText(item.title);
             mGlobalChoiceItem = item;
+            boolean isArticle = item instanceof Article;
 
-            // Articles send a full URL, trends a file name, and a trend without an image null
+            // Articles send a full URL, trends a file name, and a trend without an image null.
+            // A trend with no image is a dark card, as on iOS.
             String image = item.imageUrl;
             mRequestManager
                     .load(image == null || image.startsWith("http") ? image : Utils.getTrendsImageURL(image))
                     .dontAnimate()
                     .centerCrop()
                     .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
-                    .placeholder(R.color.seperator_color)
+                    .placeholder(isArticle ? R.color.seperator_color : R.color.darkPrimary)
                     .into(vImage);
 
-            // The view count, source and play icon are an article's. A trend card shows its name.
-            boolean isArticle = item instanceof Article;
+            // A source fits on one line; a description gets two
+            String subtitle = item.cardSubtitle();
+            vSubtitle.setText(subtitle);
+            vSubtitle.setVisibility(subtitle == null ? View.GONE : View.VISIBLE);
+            vSubtitle.setMaxLines(isArticle ? 1 : 2);
+
+            // The view count and play icon are an article's
             vArticleDetails.setVisibility(isArticle ? View.VISIBLE : View.GONE);
             vLength.setVisibility(isArticle ? View.VISIBLE : View.GONE);
             if (isArticle) {
-                Article article = (Article) item;
-                vViews.setText(String.valueOf(article.getNumberOfViews()));
-                vSource.setText(article.source);
-                vSource.setVisibility(TextUtils.isEmpty(article.source) ? View.GONE : View.VISIBLE);
+                vViews.setText(String.valueOf(((Article) item).getNumberOfViews()));
             }
         }
 
