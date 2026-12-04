@@ -150,7 +150,7 @@ they need an emulator. Run those before merging.
 - `media.tapt.mafz.al` for media
 - `https://www.tapt.mafz.al/terms-of-service` and `/privacy-policy`, served by
   the backend's www app
-- `support@tapt.mafz.al`, the backend's `config.email.support`, for the
+- `mafzal91@gmail.com` for the
   feedback, help and account-deletion emails
 
 Kept on purpose:
