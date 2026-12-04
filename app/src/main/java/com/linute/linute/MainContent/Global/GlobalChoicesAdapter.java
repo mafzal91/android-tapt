@@ -3,6 +3,7 @@ package com.linute.linute.MainContent.Global;
 import android.content.Context;
 import android.graphics.PorterDuff;
 import android.graphics.Typeface;
+import android.text.TextUtils;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 import android.view.LayoutInflater;
@@ -53,10 +54,13 @@ public class GlobalChoicesAdapter extends RecyclerView.Adapter<RecyclerView.View
     public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
         switch (viewType) {
             case GlobalChoiceItem.TYPE_TREND:
-            case GlobalChoiceItem.TYPE_ARTICLE:
                 return new TrendingChoiceViewHolder(
                         LayoutInflater.from(parent.getContext())
                                 .inflate(R.layout.global_item, parent, false));
+            case GlobalChoiceItem.TYPE_ARTICLE:
+                return new TrendingChoiceViewHolder(
+                        LayoutInflater.from(parent.getContext())
+                                .inflate(R.layout.global_article_item, parent, false));
             case GlobalChoiceItem.TYPE_HEADER_FRIEND:
             case GlobalChoiceItem.TYPE_HEADER_HOT:
                 return new HeaderViewHolder(
@@ -141,6 +145,7 @@ public class GlobalChoicesAdapter extends RecyclerView.Adapter<RecyclerView.View
                 Article article = (Article) item;
                 vViews.setText(String.valueOf(article.getNumberOfViews()));
                 vSource.setText(article.source);
+                vSource.setVisibility(TextUtils.isEmpty(article.source) ? View.GONE : View.VISIBLE);
             }
         }
 

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Darkens the bottom of an article card's cover so the title reads over any image.
+     Dark at the bottom, still dark at the title's first line, clear at the top. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient
+        android:angle="90"
+        android:centerY="0.6"
+        android:startColor="#B3000000"
+        android:centerColor="#99000000"
+        android:endColor="@android:color/transparent"/>
+    <corners
+        android:bottomLeftRadius="8dp"
+        android:bottomRightRadius="8dp"/>
+</shape>
