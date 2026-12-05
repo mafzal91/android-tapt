@@ -72,8 +72,9 @@ public class CameraFragment extends Fragment {
 
     public static final String TAG = CameraFragment.class.getSimpleName();
 
-    private static final long MAX_VIDEO_MILLIS = 15000;
-    private static final long MAX_VIDEO_BYTES = 50000000;
+    private static final long MAX_VIDEO_MILLIS = 30000;
+    // Leave room for base64 expansion within the server upload limit.
+    private static final long MAX_VIDEO_BYTES = 300000000;
     //anything shorter becomes a photo
     private static final long MIN_VIDEO_MILLIS = 2000;
 
