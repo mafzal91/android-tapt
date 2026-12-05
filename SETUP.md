@@ -115,7 +115,7 @@ they need an emulator. Run those before merging.
 - **Large uploads run out of memory.** A post is sent as one JSON string with
   the video in base64, so the app needs about seven times the file's size. On
   a 192MB heap a 20MB video works and a 30MB one fails with "Tap to retry".
-  Videos are capped at 15 seconds, so this should be rare.
+  Videos are capped at 30 seconds, so larger recordings can hit this limit.
 - **Open-source attributions.** One license string in `values/strings.xml` is
   longer than aapt2 allows, so it shows as `STRING_TOO_LARGE`.
 - **Barely tested against production.** There is no production account
