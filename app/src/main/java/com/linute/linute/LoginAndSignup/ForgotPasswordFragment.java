@@ -24,7 +24,11 @@ import com.linute.linute.API.LSDKUser;
 import com.linute.linute.R;
 import com.linute.linute.UtilsAndHelpers.Utils;
 
+import org.json.JSONException;
+import org.json.JSONObject;
+
 import java.io.IOException;
+import java.util.Locale;
 
 import okhttp3.Call;
 import okhttp3.Callback;
@@ -108,7 +112,6 @@ public class ForgotPasswordFragment extends Fragment {
             }
         });
 
-        //attempt to sign up when button pressed
         mChangePassButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -311,7 +314,7 @@ public class ForgotPasswordFragment extends Fragment {
 
     private void checkEmailAndGetPinCode() {
 
-        final String email = mEmailView.getText().toString().trim();
+        final String email = normalizeResetEmail(mEmailView.getText().toString());
 
         if (checkEmail(email)) {
 
@@ -330,30 +333,25 @@ public class ForgotPasswordFragment extends Fragment {
                 }
 
                 @Override
-                public void onResponse(Call call, Response response) throws IOException {
-                    if (response.isSuccessful()) {
-                        response.body().close();
-                        if (getActivity() != null) {
-                            getActivity().runOnUiThread(new Runnable() {
-                                @Override
-                                public void run() {
-                                    mViewFlipper.showNext();
-                                    mCurrentViewFlipperIndex++;
-                                    showProgress(false, 0);
-                                }
-                            });
-                        }
-                    } else {
-                        Log.i(TAG, "onResponse: "+response.body().string());
-                        if (getActivity() != null) {
-                            getActivity().runOnUiThread(new Runnable() {
-                                @Override
-                                public void run() {
-                                    mEmailView.setError("No account with this email");
-                                    showProgress(false, 0);
-                                }
-                            });
-                        }
+                public void onResponse(Call call, Response response) {
+                    final int error;
+                    try (Response ignored = response) {
+                        error = resetEmailError(response.code(), response.body().string());
+                    } catch (IOException e) {
+                        failedConnectionWithCurrentView(0);
+                        return;
+                    }
+
+                    if (getActivity() != null) {
+                        getActivity().runOnUiThread(() -> {
+                            showProgress(false, 0);
+                            if (error == 0) {
+                                mViewFlipper.showNext();
+                                mCurrentViewFlipperIndex++;
+                            } else {
+                                mEmailView.setError(getString(error));
+                            }
+                        });
                     }
                 }
             });
@@ -362,6 +360,37 @@ public class ForgotPasswordFragment extends Fragment {
         }
     }
 
+
+    static String normalizeResetEmail(String email) {
+        return email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    static int resetEmailError(int status, String responseBody) {
+        if (status == 200 || status == 404) {
+            try {
+                Object reset = new JSONObject(responseBody).opt("reset");
+                if (status == 200 && Boolean.TRUE.equals(reset)) {
+                    return 0;
+                }
+                if (Boolean.FALSE.equals(reset)) {
+                    return status == 404 ? R.string.forgot_password_unknown_email
+                            : R.string.forgot_password_external_account;
+                }
+            } catch (JSONException ignored) {
+                // An unexpected body cannot confirm that a code was sent.
+            }
+        }
+        switch (status) {
+            case 400:
+                return R.string.forgot_password_invalid_request;
+            case 429:
+                return R.string.forgot_password_rate_limited;
+            case 500:
+                return R.string.forgot_password_send_failed;
+            default:
+                return R.string.error_communicating_server;
+        }
+    }
 
     private boolean checkEmail(String emailString) {
         //if empty return false
