@@ -14,6 +14,11 @@
     <string name="action_sign_in_short">Sign in</string>
     <string name="action_sign_up_short">Sign up</string>
     <string name="error_invalid_email">Invalid email</string>
+    <string name="forgot_password_unknown_email">No account with this email</string>
+    <string name="forgot_password_external_account">Use your original sign-in method for this account.</string>
+    <string name="forgot_password_invalid_request">Check your email address and try again.</string>
+    <string name="forgot_password_rate_limited">Too many reset requests. Please try again later.</string>
+    <string name="forgot_password_send_failed">Could not send a reset code. Please try again later.</string>
     <string name="error_invalid_password">This password is too short</string>
     <string name="error_incorrect_password">This password is incorrect</string>
     <string name="error_nonmatching_passwords">This password is incorrect</string>
