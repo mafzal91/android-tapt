@@ -987,4 +987,12 @@ limitations under the License.\n\n
         If you had a change of heart, you can view users previously blocked and unblock them.
         This will start showing you their content and profile immediately.
     </string>
+
+    <!-- Share → Tapt from other apps -->
+    <string name="share_first_only">One at a time! We grabbed the first one for your post 📸</string>
+    <string name="share_unsupported">Hmm, Tapt can only post photos and videos</string>
+    <string name="share_unreadable">Oops, we couldn\'t open that one. Try another?</string>
+    <string name="share_video_length">Whoa there! Videos need to be between 2 and 30 seconds</string>
+    <string name="share_sign_in_first">Sign in and we\'ll get your post ready 🙌</string>
+    <string name="share_banned">You have been banned from posting</string>
 </resources>

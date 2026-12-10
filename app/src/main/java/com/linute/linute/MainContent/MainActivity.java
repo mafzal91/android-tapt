@@ -28,6 +28,7 @@ import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import com.bumptech.glide.Glide;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
@@ -60,7 +61,11 @@ import com.linute.linute.MainContent.UpdateFragment.Update;
 import com.linute.linute.MainContent.UpdateFragment.UpdatesFragment;
 import com.linute.linute.MainContent.Uploading.PendingUploadPost;
 import com.linute.linute.MainContent.Uploading.UploadWorker;
+import com.linute.linute.MainContent.CreateContent.Gallery.GalleryActivity;
+import com.linute.linute.MainContent.CreateContent.Share.SharedMedia;
+import com.linute.linute.MainContent.EditScreen.PostOptions;
 import com.linute.linute.ModesDisabled;
+import com.linute.linute.SquareCamera.CameraActivity;
 import com.linute.linute.R;
 import com.linute.linute.Socket.TaptSocket;
 import com.linute.linute.UtilsAndHelpers.BaseFragment;
@@ -947,6 +952,26 @@ public class MainActivity extends BaseTaptActivity {
     }
 
 
+    /** Share → Tapt: opens the composer with media shared from another app (see ShareActivity). */
+    private void openPendingShare() {
+        SharedMedia.Pending pending = SharedMedia.takePending(this);
+        if (pending == null) return;
+
+        ModesDisabled modes = ModesDisabled.getInstance();
+        if (modes.anonPosts() && modes.realPosts()) {
+            Toast.makeText(this, R.string.share_banned, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        Intent i = new Intent(this, GalleryActivity.class);
+        i.putExtra(GalleryActivity.ARG_RETURN_TYPE, CameraActivity.SEND_POST);
+        i.putExtra(GalleryActivity.ARG_POST_OPTIONS,
+                new PostOptions(PostOptions.ContentType.None, PostOptions.ContentSubType.Post, null));
+        i.putExtra(GalleryActivity.ARG_SHARED_PATH, pending.path);
+        i.putExtra(GalleryActivity.ARG_SHARED_KIND, pending.kind.name());
+        startActivityForResult(i, PHOTO_STATUS_POSTED);
+    }
+
     //when notification is pressed, takes you to updates fragment
     @Override
     protected void onNewIntent(Intent intent) {
@@ -956,6 +981,8 @@ public class MainActivity extends BaseTaptActivity {
 
 
     private void checkIntent(Intent intent) {
+        openPendingShare();
+
         Uri uri = intent.getData();
         if(uri != null){
             Log.d(TAG, "MainActivity opened with Uri: "+uri);
