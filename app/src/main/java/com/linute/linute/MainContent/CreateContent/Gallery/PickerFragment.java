@@ -30,6 +30,7 @@ import com.bumptech.glide.Glide;
 import com.linute.linute.MainContent.EditScreen.Dimens;
 import com.linute.linute.MainContent.EditScreen.EditFragment;
 import com.linute.linute.MainContent.EditScreen.PostOptions;
+import com.linute.linute.MainContent.CreateContent.Share.ShareRules;
 import com.linute.linute.R;
 import com.linute.linute.UtilsAndHelpers.GridSpacingItemDecoration;
 
@@ -286,14 +287,9 @@ public class PickerFragment extends Fragment implements LoaderManager.LoaderCall
 //                        Log.i(TAG, "onActivityResult: bitrate "+info.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE));
 //                        Log.i(TAG, "onActivityResult: frame "+ info.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CAPTURE_FRAMERATE));
 
-            if (length > 1750 && length < 30500) {
+            if (ShareRules.isVideoLengthOk(length)) {
 //                mContentSubType = EditFragment.ContentSubType.None;
-                Dimens dim = new Dimens(
-                        Integer.parseInt(info.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)),
-                        Integer.parseInt(info.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)));
-
-                dim.setRotation(Integer.parseInt(info.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)));
-                dim.setNeedsCropping(dim.getRotation());
+                Dimens dim = videoDimens(info);
 
                 mPostOptions.type = PostOptions.ContentType.UploadedVideo;
 
@@ -321,14 +317,26 @@ public class PickerFragment extends Fragment implements LoaderManager.LoaderCall
         }
     }
 
-    private void goToImageEdit(GalleryItem item) {
+    /** Size and rotation of a video, as the composer needs them. Shared with Share → Tapt. */
+    public static Dimens videoDimens(MediaMetadataRetriever info) {
+        Dimens dim = new Dimens(
+                Integer.parseInt(info.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)),
+                Integer.parseInt(info.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)));
+
+        dim.setRotation(Integer.parseInt(info.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)));
+        dim.setNeedsCropping(dim.getRotation());
+        return dim;
+    }
+
+    /** Size and EXIF rotation of an image file, as the composer needs them. Shared with Share → Tapt. */
+    public static Dimens imageDimens(String path) {
         BitmapFactory.Options options = new BitmapFactory.Options();
         options.inJustDecodeBounds = true;
-        BitmapFactory.decodeFile(item.path, options);
+        BitmapFactory.decodeFile(path, options);
 
         int rotation = 0;
         try {
-            ExifInterface exif = new ExifInterface(item.path);
+            ExifInterface exif = new ExifInterface(path);
             rotation = getRotation(exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL));
         } catch (IOException e) {
             e.printStackTrace();
@@ -336,6 +344,11 @@ public class PickerFragment extends Fragment implements LoaderManager.LoaderCall
 
         Dimens dimens = new Dimens(options.outWidth, options.outHeight);
         dimens.setRotation(rotation);
+        return dimens;
+    }
+
+    private void goToImageEdit(GalleryItem item) {
+        Dimens dimens = imageDimens(item.path);
         if(mPostOptions == null){
             mPostOptions = new PostOptions();
         }
@@ -347,7 +360,7 @@ public class PickerFragment extends Fragment implements LoaderManager.LoaderCall
         );
     }
 
-    private int getRotation(int exif){
+    private static int getRotation(int exif){
         switch (exif){
             case ExifInterface.ORIENTATION_NORMAL:
                 return 0;
