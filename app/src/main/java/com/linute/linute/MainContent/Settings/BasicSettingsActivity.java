@@ -137,6 +137,10 @@ public class BasicSettingsActivity extends BaseSocketActivity {
             t = (SwitchPreference) findPreference("notif_message");
             t.setOnPreferenceChangeListener(this);
             mSettings.put("message", t.isChecked());
+
+            t = (SwitchPreference) findPreference("notif_campusPosts");
+            t.setOnPreferenceChangeListener(this);
+            mSettings.put("campusPosts", t.isChecked());
         }
 
         @Override
@@ -144,15 +148,12 @@ public class BasicSettingsActivity extends BaseSocketActivity {
             BasicSettingsActivity activity = (BasicSettingsActivity) getActivity();
             if (activity != null) {
                 try {
-                    JSONObject object = new JSONObject();
-
-                    mSettings.put(getKey(preference.getKey()), (Boolean)newValue);
-
-                    for (HashMap.Entry<String, Boolean> entry : mSettings.entrySet()){
-                        object.put(entry.getKey(), entry.getValue());
-                    }
+                    String key = getKey(preference.getKey());
+                    JSONObject object = new JSONObject(mSettings);
+                    object.put(key, (Boolean) newValue);
 
                     if (activity.emitSocket(API_Methods.VERSION + ":users:notification settings", object)) {
+                        mSettings.put(key, (Boolean) newValue);
                         return true;
                     }
                 } catch (JSONException e) {

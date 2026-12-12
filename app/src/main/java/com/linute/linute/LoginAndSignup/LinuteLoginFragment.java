@@ -391,6 +391,7 @@ public class LinuteLoginFragment extends Fragment {
             sharedPreferences.putBoolean("notif_alsoComment", getBooleanFromJSONObj("alsoComment", settings));
             sharedPreferences.putBoolean("notif_comment", getBooleanFromJSONObj("comment", settings));
             sharedPreferences.putBoolean("notif_like", getBooleanFromJSONObj("like", settings));
+            sharedPreferences.putBoolean("notif_campusPosts", settings.optBoolean("campusPosts", false));
         } catch (JSONException e) {
             e.printStackTrace();
             sharedPreferences.putBoolean("notif_follow", true);
@@ -399,6 +400,7 @@ public class LinuteLoginFragment extends Fragment {
             sharedPreferences.putBoolean("notif_alsoComment", true);
             sharedPreferences.putBoolean("notif_comment", true);
             sharedPreferences.putBoolean("notif_like", true);
+            sharedPreferences.putBoolean("notif_campusPosts", false);
         }
 
 
