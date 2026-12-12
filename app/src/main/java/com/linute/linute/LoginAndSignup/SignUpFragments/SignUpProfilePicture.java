@@ -268,6 +268,7 @@ public class SignUpProfilePicture extends Fragment implements DialogInterface.On
         sharedPreferences.putBoolean("notif_alsoComment", true);
         sharedPreferences.putBoolean("notif_comment", true);
         sharedPreferences.putBoolean("notif_like", true);
+        sharedPreferences.putBoolean("notif_campusPosts", false);
         sharedPreferences.apply();
     }
 

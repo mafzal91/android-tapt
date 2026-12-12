@@ -299,7 +299,7 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
             return intent;
         }
 
-        int type = gettNotificationType(data.getString("action"));
+        int type = getNotificationType(action);
         if (type == LinuteConstants.MISC) {
             intent = new Intent(this, LaunchActivity.class);
             intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -376,7 +376,7 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
     }
 
 
-    private int gettNotificationType(String action) {
+    static int getNotificationType(String action) {
         switch (action) {
             case "commented status":
                 return LinuteConstants.FEED_DETAIL;

@@ -22,4 +22,8 @@
         />
     </PreferenceCategory>
 
+    <SwitchPreference android:defaultValue="false"
+                      android:key="notif_campusPosts"
+                      android:title="@string/pref_title_campus_posts"/>
+
 </PreferenceScreen>
