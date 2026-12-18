@@ -1,5 +1,6 @@
 package com.linute.linute.MainContent.Global.Articles;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Bundle;
@@ -268,7 +269,16 @@ public class ArticleFragment extends Fragment implements View.OnClickListener, A
         new LSDKGlobal(getContext()).getArticle(id, new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
-                Utils.showServerErrorToast(getContext());
+                // OkHttp thread: toasts must be shown on the UI thread
+                final Activity activity = getActivity();
+                if (activity == null || !isAdded()) return;
+                activity.runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!isAdded()) return;
+                        Utils.showServerErrorToast(activity);
+                    }
+                });
             }
 
             @Override
