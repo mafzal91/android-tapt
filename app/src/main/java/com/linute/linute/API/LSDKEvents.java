@@ -93,7 +93,7 @@ public class LSDKEvents {
         Map<String, Object> params = new HashMap<>();
         params.put("owner", userId);
         params.put("comment", commentId);
-        params.put("reason", 2);
+        // No reason: the app doesn't ask for one, and the server stores none (backend PR 85)
 
         return API_Methods.post("reports", header, params, callback);
     }
