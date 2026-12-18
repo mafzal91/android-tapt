@@ -63,6 +63,8 @@ public class TrendingPostsFragment extends BaseFeedFragment {
     private GlobalChoiceItem mGlobalItem;
 
     private View mProgressBar;
+    // true once a load has finished without error, so an empty list means "no posts"
+    private boolean mLoadSucceeded = false;
     private AppBarLayout vAppBarLayout;
     private FloatingActionsMenu mFloatingActionsMenu;
 
@@ -225,8 +227,12 @@ public class TrendingPostsFragment extends BaseFeedFragment {
             getPosts();
         } else {
             if (mPostList.isEmpty()) {
-                vEmptyView.setVisibility(View.VISIBLE);
                 mProgressBar.setVisibility(View.GONE);
+                if (mLoadSucceeded) {
+                    showNoPostsView();
+                } else {
+                    vEmptyView.setVisibility(View.VISIBLE);
+                }
             }
         }
     }
@@ -364,6 +370,16 @@ public class TrendingPostsFragment extends BaseFeedFragment {
         };
     }
 
+    // A load worked but found nothing: friends feed asks you to follow people,
+    // a trend says nobody has posted yet. Errors keep the tap-to-retry view.
+    private void showNoPostsView() {
+        View root = getView();
+        if (root == null) return;
+        int id = mGlobalItem.type == GlobalChoiceItem.TYPE_HEADER_FRIEND
+                ? R.id.no_friends : R.id.no_posts;
+        root.findViewById(id).setVisibility(View.VISIBLE);
+    }
+
     private Callback getPostsCallback() {
         return new Callback() {
             @Override
@@ -455,10 +471,10 @@ public class TrendingPostsFragment extends BaseFeedFragment {
                                     });
 
                                     mProgressBar.setVisibility(View.GONE);
+                                    mLoadSucceeded = true;
 
-                                    if (mGlobalItem.type == GlobalChoiceItem.TYPE_HEADER_FRIEND &&
-                                            refreshedPosts.isEmpty() && getView() != null) {
-                                        getView().findViewById(R.id.no_friends).setVisibility(View.VISIBLE);
+                                    if (refreshedPosts.isEmpty()) {
+                                        showNoPostsView();
                                     }
                                 }
                             }

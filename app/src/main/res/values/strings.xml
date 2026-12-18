@@ -981,6 +981,7 @@ limitations under the License.\n\n
     <string name="reactivvate_acount_message">Welcome back to Tapt, we’re excited to have your here
         again!
     </string>
+    <string name="empty_text_trend">Crickets&#8230; nobody has posted here yet</string>
     <string name="empty_text_trend_friend">Follow friends from any college to see their posts here
     </string>
 
