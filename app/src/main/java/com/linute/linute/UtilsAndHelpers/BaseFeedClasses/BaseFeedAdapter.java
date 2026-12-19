@@ -34,6 +34,23 @@ public abstract class BaseFeedAdapter extends RecyclerView.Adapter<RecyclerView.
     }
 
 
+    /**
+     * How many rows to tell the adapter were removed after taking a post out of its list.
+     * A feed shows no rows at all once it has no posts, but while it has some it also shows
+     * the load-more footer. So removing the last post removes the footer with it, and
+     * announcing only the post leaves RecyclerView expecting a row that's gone.
+     *
+     * @param postsLeft how many posts remain after the removal
+     */
+    public static int removedRowCount(int postsLeft) {
+        return postsLeft == 0 ? 2 : 1;
+    }
+
+    /** Call after removing the post that was at position from the adapter's list. */
+    public void notifyPostRemoved(int position, int postsLeft) {
+        notifyItemRangeRemoved(position, removedRowCount(postsLeft));
+    }
+
     public void setPostAction(PostAction action){
         mPostAction = action;
     }
