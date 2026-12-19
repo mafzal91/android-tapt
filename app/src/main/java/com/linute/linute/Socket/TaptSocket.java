@@ -74,7 +74,7 @@ public class TaptSocket {
             // up in proxy logs. The client sends this map on every (re)connect.
             Map<String, String> auth = new HashMap<>();
             auth.put("token", token);
-            auth.put("deviceToken", nullToEmpty(device.getDeviceToken()));
+            putDeviceToken(auth, device.getDeviceToken());
             op.auth = auth;
 
             op.query = "udid=" + encode(device.getUdid()) +
@@ -96,10 +96,6 @@ public class TaptSocket {
             e.printStackTrace();
             throw new RuntimeException(e);
         }
-    }
-
-    private static String nullToEmpty(String value) {
-        return value == null ? "" : value;
     }
 
     // Query values such as the device model ("Pixel 8") and geo ("[40.7,-74.0]")
@@ -157,7 +153,22 @@ public class TaptSocket {
         if (mSocket == null) return;
         // The socket keeps this map and sends it again on every (re)connect, so
         // change it in place rather than replacing it.
-        mOptions.auth.put("deviceToken", nullToEmpty(deviceToken));
+        putDeviceToken(mOptions.auth, deviceToken);
+    }
+
+    /**
+     * Sets the push token the handshake sends, or leaves it out when there isn't one yet
+     * (after a log out has deleted it, or in a build without Firebase). The server saves
+     * whatever token the handshake carries, including an empty one, over the token PUT
+     * /devices registered, but it keeps the stored token when none is sent.
+     */
+    @VisibleForTesting
+    static void putDeviceToken(Map<String, String> auth, String deviceToken) {
+        if (deviceToken == null || deviceToken.isEmpty()) {
+            auth.remove("deviceToken");
+        } else {
+            auth.put("deviceToken", deviceToken);
+        }
     }
 
     @VisibleForTesting
