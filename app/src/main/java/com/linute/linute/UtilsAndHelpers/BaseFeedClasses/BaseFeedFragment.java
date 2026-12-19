@@ -272,7 +272,7 @@ public abstract class BaseFeedFragment extends BaseFragment {
 
                                     if (position >= 0) {
                                         getFeedArray().remove(position);
-                                        mFeedAdapter.notifyItemRemoved(position);
+                                        mFeedAdapter.notifyPostRemoved(position, getFeedArray().size());
                                     }
                                 }
                             });
@@ -524,7 +524,7 @@ public abstract class BaseFeedFragment extends BaseFragment {
                     if(item instanceof Poll && pos1 == 0){
                         hasTopItem = false;
                     }
-                    mFeedAdapter.notifyItemRemoved(pos1);
+                    mFeedAdapter.notifyPostRemoved(pos1, getFeedArray().size());
                 }
             });
         }
