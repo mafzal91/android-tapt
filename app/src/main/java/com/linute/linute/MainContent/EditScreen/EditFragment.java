@@ -909,7 +909,8 @@ public class EditFragment extends BaseFragment {
                         }
                     });
         } else {
-            mSubscription = Observable.just(Optional.ofNullable(ImageUtility.savePicture(getActivity(), bitmap)))
+            mSubscription = Observable.just(Optional.ofNullable(
+                    ImageUtility.savePostPicture(getActivity(), bitmap, mPostOptions.type)))
                     .subscribeOn(io())
                     .observeOn(mainThread())
                     .subscribe(new Consumer<Optional<Uri>>() {
