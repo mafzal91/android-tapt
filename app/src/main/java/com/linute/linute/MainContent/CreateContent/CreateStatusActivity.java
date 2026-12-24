@@ -183,45 +183,60 @@ public class CreateStatusActivity extends BaseSocketActivity implements View.OnC
 
         makeRoomForKeyboard();
 
-        mPostEditText.addTextChangedListener(new TextWatcher() {
-            String beforeText;
-            int cursorPos;
+        mPostEditText.addTextChangedListener(new RejectOverflowWatcher(new RejectOverflowWatcher.Field() {
             int width = -1;
 
             @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
-                beforeText = s.toString();
-                cursorPos = mPostEditText.getSelectionStart() - 1; //cursorPos
-                if (width <= 0){
+            public int getSelectionStart() {
+                return mPostEditText.getSelectionStart();
+            }
+
+            @Override
+            public int getSelectionEnd() {
+                return mPostEditText.getSelectionEnd();
+            }
+
+            @Override
+            public void setSelection(int start, int end) {
+                mPostEditText.setSelection(start, end);
+            }
+
+            @Override
+            public void replace(int start, int end, CharSequence text) {
+                mPostEditText.getText().replace(start, end, text);
+            }
+
+            @Override
+            public boolean hasTooManyLines() {
+                return mPostEditText.getLineCount() > mPostEditText.getMaxLines();
+            }
+
+            @Override
+            public boolean isCursorLineTooWide() {
+                if (width <= 0) {
                     width = mPostEditText.getWidth() - 2 * mPostEditText.getPaddingTop();
                 }
+                Layout layout = mPostEditText.getLayout();
+                if (layout == null) return false;
+                int line = layout.getLineForOffset(mPostEditText.getSelectionStart());
+                return layout.getLineWidth(line) > width;
+            }
+
+            @Override
+            public void onRejected() {
+                // The keyboard still holds what was taken back, so have it read the field again
+                InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                imm.restartInput(mPostEditText);
+            }
+        }));
+
+        mPostEditText.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
             }
 
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
-
-                if (mPostEditText.getLineCount() > mPostEditText.getMaxLines()) {
-                    mPostEditText.setText(beforeText);
-                }
-
-                //check if new char is a space
-                //no need to look if deleting char
-                //// TODO: 11/18/16 :
-                // maybe better idea, find last char added (when someone adds to middle) and check
-                // if it is ' '. then do replace all multi white spaces with ' '
-                else if (before <= count && s.charAt(s.length() - 1) == ' '){
-                    Layout layout = mPostEditText.getLayout();
-                    int line = layout.getLineForOffset(mPostEditText.getSelectionStart());
-
-                    //goes over limit ? then set to text before
-                    if (line >= 0 && layout.getLineWidth(line) > width) {
-                        mPostEditText.setText(beforeText.trim());
-                        int len = mPostEditText.getText().length();
-
-                        //move cursor back to where it was
-                        mPostEditText.setSelection(cursorPos < 0 || cursorPos > len ? len : cursorPos);
-                    }
-                }
             }
 
             @Override
