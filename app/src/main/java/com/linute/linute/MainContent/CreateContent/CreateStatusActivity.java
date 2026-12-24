@@ -322,8 +322,9 @@ public class CreateStatusActivity extends BaseSocketActivity implements View.OnC
     }
 
     /**
-     * A fullscreen window doesn't resize for the keyboard; Android slides it up instead, taking
-     * the toolbar and its POST button with it. Ending the layout above the keyboard prevents that.
+     * Before Android 11 a fullscreen window doesn't resize for the keyboard; Android slides it up
+     * instead, taking the toolbar and its POST button with it. Ending the layout above the keyboard
+     * prevents that. Newer versions resize the layout themselves, which leaves nothing to add.
      */
     private void makeRoomForKeyboard() {
         final View root = findViewById(R.id.create_status_root);
@@ -332,10 +333,10 @@ public class CreateStatusActivity extends BaseSocketActivity implements View.OnC
             @Override
             public void onGlobalLayout() {
                 root.getWindowVisibleDisplayFrame(visible);
-                int windowHeight = root.getRootView().getHeight();
-                int hidden = windowHeight - visible.height();
-                // Less than a quarter of the window is system bars or a cutout, not a keyboard
-                int padding = hidden > windowHeight / 4 ? hidden : 0;
+                // The layout's own height, so a keyboard Android already made room for isn't counted
+                int hidden = root.getHeight() - visible.height();
+                // Less than a quarter of the screen is system bars or a cutout, not a keyboard
+                int padding = hidden > root.getHeight() / 4 ? hidden : 0;
                 if (padding == root.getPaddingBottom()) return;
 
                 root.setPadding(0, 0, 0, padding);
