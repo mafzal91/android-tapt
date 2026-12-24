@@ -157,7 +157,8 @@
         <activity
             android:name=".MainContent.CreateContent.CreateStatusActivity"
             android:screenOrientation="portrait"
-            android:theme="@style/AppTheme.FullScreen" />
+            android:theme="@style/AppTheme.FullScreen"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".MainContent.Settings.AttributionsActivity"

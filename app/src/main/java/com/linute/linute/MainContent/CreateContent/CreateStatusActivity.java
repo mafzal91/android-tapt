@@ -9,6 +9,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.PorterDuff;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
@@ -24,6 +25,7 @@ import android.text.TextWatcher;
 import android.util.Log;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.CompoundButton;
@@ -114,8 +116,11 @@ public class CreateStatusActivity extends BaseSocketActivity implements View.OnC
                 if (mPostEditText.hasFocus()) {
                     hideKeyboard();
                     mPostEditText.clearFocus();
-                    if (!mPostEditText.getText().toString().isEmpty())
+                    if (!mPostEditText.getText().toString().isEmpty()) {
                         showTextView();
+                        // Runs once the text view is laid out, which the picture is taken of
+                        mTextFrame.post(CreateStatusActivity.this::postContent);
+                    }
                 } else {
                     postContent();
                 }
@@ -176,13 +181,7 @@ public class CreateStatusActivity extends BaseSocketActivity implements View.OnC
             }
         });
 
-        mPostEditText.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-            @Override
-            public void onFocusChange(View v, boolean hasFocus) {
-                toolbar.setVisibility(hasFocus ? View.GONE : View.VISIBLE);
-            }
-        });
-
+        makeRoomForKeyboard();
 
         mPostEditText.addTextChangedListener(new TextWatcher() {
             String beforeText;
@@ -320,6 +319,36 @@ public class CreateStatusActivity extends BaseSocketActivity implements View.OnC
 
         selectStyle((int) (Math.random() * mPostColorSelectorViews.length));
 
+    }
+
+    /**
+     * Before Android 11 a fullscreen window doesn't resize for the keyboard; Android slides it up
+     * instead, taking the toolbar and its POST button with it. Ending the layout above the keyboard
+     * prevents that. Newer versions resize the layout themselves, which leaves nothing to add.
+     */
+    private void makeRoomForKeyboard() {
+        final View root = findViewById(R.id.create_status_root);
+        final Rect visible = new Rect();
+        root.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
+            @Override
+            public void onGlobalLayout() {
+                root.getWindowVisibleDisplayFrame(visible);
+                // The layout's own height, so a keyboard Android already made room for isn't counted
+                int hidden = root.getHeight() - visible.height();
+                // Less than a quarter of the screen is system bars or a cutout, not a keyboard
+                int padding = hidden > root.getHeight() / 4 ? hidden : 0;
+                if (padding == root.getPaddingBottom()) return;
+
+                root.setPadding(0, 0, 0, padding);
+                // Scroll to the line being typed, once there is less room
+                root.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        mPostEditText.bringPointIntoView(mPostEditText.getSelectionStart());
+                    }
+                });
+            }
+        });
     }
 
     private void setItem(int res, int index, SharedPreferences preferences, Typeface typeface) {
