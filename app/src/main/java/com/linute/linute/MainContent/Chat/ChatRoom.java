@@ -46,6 +46,16 @@ public class ChatRoom implements Parcelable{
         return until == 0 ? MUTED_UNTIL_UNMUTED : until;
     }
 
+    // When a mute picked now ends. 0 minutes is "Until I Unmute".
+    public static long muteEnd(int minutes, long now) {
+        return minutes == 0 ? MUTED_UNTIL_UNMUTED : now + minutes * 60_000L;
+    }
+
+    // A timed mute can end while the app still holds its end time.
+    public static boolean isMuteActive(long mutedUntil, long now) {
+        return mutedUntil > now;
+    }
+
     public ChatRoom(String roomId,
                     int roomType,
                     String roomName,

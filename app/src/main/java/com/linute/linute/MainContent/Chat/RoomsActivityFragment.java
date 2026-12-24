@@ -889,7 +889,7 @@ public class RoomsActivityFragment extends BaseFragment implements RoomsAdapter.
 //                                            mMuteRelease = System.currentTimeMillis() + item * 60 /*sec*/ * 1000 /*milli*/;
 //                                            updateNotificationView();
                                             //Log.i(TAG, "onDurationSelected: "+room.getRoomName());
-                                            room.setMute(true, System.currentTimeMillis() + item * 60 /*sec*/ * 1000 /*milli*/);
+                                            room.setMute(true, ChatRoom.muteEnd(item, System.currentTimeMillis()));
                                             mRoomsAdapter.notifyItemChanged(position);
                                         } catch (JSONException e) {
                                             e.printStackTrace();

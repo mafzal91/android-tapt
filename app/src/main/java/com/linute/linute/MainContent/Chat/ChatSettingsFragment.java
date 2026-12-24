@@ -77,7 +77,6 @@ public class ChatSettingsFragment extends BaseFragment {
     private static final String ARG_ROOM_ID = "roomId";
     public static final String ARG_USER = "userId";
     public static final int MENU_USER_DELETE = 0;
-    public static final int NO_MUTE = 0;
     public static final int REQUEST_PHOTO = 1;
     public static final int REQUEST_PERMISSION_STORAGE = 5;
 
@@ -281,7 +280,7 @@ room: id of room
             @Override
             public void onClick(final View view) {
 
-                if (mChatRoom.mutedUntil == NO_MUTE) {
+                if (!ChatRoom.isMuteActive(mChatRoom.mutedUntil, System.currentTimeMillis())) {
                     new RadioButtonDialog<>(view.getContext(), MUTE_OPTIONS_TEXT, MUTE_OPTIONS_VALUES)
                             .setDurationSelectedListener(new RadioButtonDialog.DurationSelectedListener<Integer>() {
                                 @Override
@@ -294,7 +293,7 @@ room: id of room
                                             jsonParams.put("room", mChatRoom.roomId);
                                             jsonParams.put("time", item);
                                             mSocket.emit(API_Methods.VERSION + ":rooms:mute", jsonParams);
-                                            mChatRoom.setMute(true, System.currentTimeMillis() + item * 60 /*sec*/ * 1000 /*milli*/);
+                                            mChatRoom.setMute(true, ChatRoom.muteEnd(item, System.currentTimeMillis()));
                                             updateNotificationView();
 
                                         } catch (JSONException e) {
@@ -613,7 +612,8 @@ room: id of room
 
     private void updateNotificationView() {
         if (mNotificationSettingsIndicatorView == null) return;
-        mNotificationSettingsIndicatorView.setText(mChatRoom.mutedUntil == NO_MUTE ? "On" : "Off");
+        mNotificationSettingsIndicatorView.setText(
+                ChatRoom.isMuteActive(mChatRoom.mutedUntil, System.currentTimeMillis()) ? "Off" : "On");
     }
 
     private void leaveGroup() throws JSONException {
@@ -651,7 +651,8 @@ room: id of room
         mSocket.on("add users", onAddUsers);
         mSocket.on("delete users", onDeleteUsers);
 
-
+        // A timed mute may have ended while the app was in the background
+        if (mChatRoom != null) updateNotificationView();
     }
 
     @Override
