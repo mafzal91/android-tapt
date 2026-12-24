@@ -1,6 +1,7 @@
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/create_status_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/darkPrimary"
@@ -42,223 +43,237 @@
 
     </androidx.appcompat.widget.Toolbar>
 
-
-    <com.linute.linute.UtilsAndHelpers.SquareFrameLayout
-        android:id="@+id/post_create_frame"
+    <!-- Scrolls when the keyboard leaves too little room. The toolbar stays put. -->
+    <ScrollView
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="#FFFFFF"
-        android:focusableInTouchMode="true">
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
 
-        <com.linute.linute.UtilsAndHelpers.CustomBackPressedEditText
-            android:id="@+id/post_create_text"
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:layout_marginStart="@dimen/activity_horizontal_margin"
-            android:layout_marginEnd="@dimen/activity_horizontal_margin"
-            android:background="@null"
-            android:imeOptions="actionDone"
-            android:inputType="textMultiLine|textCapSentences"
-            android:paddingBottom="@dimen/activity_horizontal_margin"
-            android:paddingTop="@dimen/activity_horizontal_margin"
-            android:textAlignment="center"
-            android:textColor="#000000"
-            android:textSize="32sp"
-        />
-        <!--edit text still shows red underline on some phones-->
-        <com.linute.linute.UtilsAndHelpers.NoSuggestionsTextView
-            android:id="@+id/textView"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:gravity="center"
-            android:padding="@dimen/activity_horizontal_margin"
-            android:textAlignment="center"
-            android:textColor="#000000"
-            android:textSize="32sp"
-            android:visibility="gone"
-        />
-
-        <TextView
-            android:id="@+id/text_empty"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:layout_marginBottom="16dp"
-            android:layout_marginEnd="16dp"
-            android:layout_marginStart="16dp"
-            android:layout_marginTop="16dp"
-            android:gravity="center"
-            android:hint="WHAT WOULD YOU SAY TO YOUR ENTIRE CAMPUS?"
-            android:textAlignment="center"
-            android:textSize="32sp"
-            android:visibility="visible"
-        />
-
-    </com.linute.linute.UtilsAndHelpers.SquareFrameLayout>
-
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginEnd="@dimen/activity_horizontal_margin"
-        android:layout_marginStart="@dimen/activity_horizontal_margin"
-        android:layout_marginTop="@dimen/half_margin"
-        android:baselineAligned="false"
-        android:gravity="center"
-        android:weightSum="6"
-    >
-
-        <com.linute.linute.UtilsAndHelpers.SquareFrameLayout
-            android:id="@+id/post_create_0"
-            android:layout_width="0px"
             android:layout_height="wrap_content"
-            android:layout_margin="@dimen/post_create_button_space"
-            android:layout_weight="1"
-            android:clickable="true"
-            android:foreground="?android:attr/selectableItemBackground"
-            tools:background="@drawable/post_background">
+            android:orientation="vertical">
 
-            <View
-                android:id="@+id/selector_text0"
+            <com.linute.linute.UtilsAndHelpers.SquareFrameLayout
+                android:id="@+id/post_create_frame"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="#FFFFFF"
+                android:focusableInTouchMode="true">
+
+                <com.linute.linute.UtilsAndHelpers.CustomBackPressedEditText
+                    android:id="@+id/post_create_text"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="@dimen/activity_horizontal_margin"
+                    android:layout_marginEnd="@dimen/activity_horizontal_margin"
+                    android:background="@null"
+                    android:imeOptions="actionDone"
+                    android:inputType="textMultiLine|textCapSentences"
+                    android:paddingBottom="@dimen/activity_horizontal_margin"
+                    android:paddingTop="@dimen/activity_horizontal_margin"
+                    android:textAlignment="center"
+                    android:textColor="#000000"
+                    android:textSize="32sp"
+                />
+                <!--edit text still shows red underline on some phones-->
+                <com.linute.linute.UtilsAndHelpers.NoSuggestionsTextView
+                    android:id="@+id/textView"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:padding="@dimen/activity_horizontal_margin"
+                    android:textAlignment="center"
+                    android:textColor="#000000"
+                    android:textSize="32sp"
+                    android:visibility="gone"
+                />
+
+                <TextView
+                    android:id="@+id/text_empty"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:layout_marginBottom="16dp"
+                    android:layout_marginEnd="16dp"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginTop="16dp"
+                    android:gravity="center"
+                    android:hint="WHAT WOULD YOU SAY TO YOUR ENTIRE CAMPUS?"
+                    android:textAlignment="center"
+                    android:textSize="32sp"
+                    android:visibility="visible"
+                />
+
+            </com.linute.linute.UtilsAndHelpers.SquareFrameLayout>
+
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="@dimen/activity_horizontal_margin"
+                android:layout_marginStart="@dimen/activity_horizontal_margin"
+                android:layout_marginTop="@dimen/half_margin"
+                android:baselineAligned="false"
+                android:gravity="center"
+                android:weightSum="6"
+            >
+
+                <com.linute.linute.UtilsAndHelpers.SquareFrameLayout
+                    android:id="@+id/post_create_0"
+                    android:layout_width="0px"
+                    android:layout_height="wrap_content"
+                    android:layout_margin="@dimen/post_create_button_space"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:foreground="?android:attr/selectableItemBackground"
+                    tools:background="@drawable/post_background">
+
+                    <View
+                        android:id="@+id/selector_text0"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:layout_gravity="center"
+                        android:layout_margin="3dp"
+                        android:background="@drawable/post_color"
+                        android:gravity="center"
+                    />
+
+                </com.linute.linute.UtilsAndHelpers.SquareFrameLayout>
+
+                <com.linute.linute.UtilsAndHelpers.SquareFrameLayout
+                    android:id="@+id/post_create_1"
+                    android:layout_width="0px"
+                    android:layout_height="wrap_content"
+                    android:layout_margin="@dimen/post_create_button_space"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:foreground="?android:attr/selectableItemBackground"
+                >
+                    <View
+                        android:id="@+id/selector_text1"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:layout_gravity="center"
+                        android:layout_margin="3dp"
+                        android:background="@drawable/post_color"
+                        android:gravity="center"
+                    />
+                </com.linute.linute.UtilsAndHelpers.SquareFrameLayout>
+
+                <com.linute.linute.UtilsAndHelpers.SquareFrameLayout
+                    android:id="@+id/post_create_2"
+                    android:layout_width="0px"
+                    android:layout_height="wrap_content"
+                    android:layout_margin="@dimen/post_create_button_space"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:foreground="?android:attr/selectableItemBackground"
+                >
+                    <View
+                        android:id="@+id/selector_text2"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:layout_gravity="center"
+                        android:layout_margin="3dp"
+                        android:background="@drawable/post_color"
+                        android:gravity="center"
+                    />
+                </com.linute.linute.UtilsAndHelpers.SquareFrameLayout>
+
+                <com.linute.linute.UtilsAndHelpers.SquareFrameLayout
+                    android:id="@+id/post_create_3"
+                    android:layout_width="0px"
+                    android:layout_height="wrap_content"
+                    android:layout_margin="@dimen/post_create_button_space"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:foreground="?android:attr/selectableItemBackground">
+
+                    <View
+                        android:id="@+id/selector_text3"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:layout_gravity="center"
+                        android:layout_margin="3dp"
+                        android:background="@drawable/post_color"
+                        android:gravity="center"
+                    />
+
+                </com.linute.linute.UtilsAndHelpers.SquareFrameLayout>
+
+                <com.linute.linute.UtilsAndHelpers.SquareFrameLayout
+                    android:id="@+id/post_create_4"
+                    android:layout_width="0px"
+                    android:layout_height="wrap_content"
+                    android:layout_margin="@dimen/post_create_button_space"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:foreground="?android:attr/selectableItemBackground"
+                >
+                    <View
+                        android:id="@+id/selector_text4"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:layout_gravity="center"
+                        android:layout_margin="3dp"
+                        android:background="@drawable/post_color"
+                        android:gravity="center"
+                    />
+
+                </com.linute.linute.UtilsAndHelpers.SquareFrameLayout>
+
+                <com.linute.linute.UtilsAndHelpers.SquareFrameLayout
+                    android:id="@+id/post_create_5"
+                    android:layout_width="0px"
+                    android:layout_height="wrap_content"
+                    android:layout_margin="@dimen/post_create_button_space"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:foreground="?android:attr/selectableItemBackground"
+                >
+                    <View
+                        android:id="@+id/selector_text5"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:layout_gravity="center"
+                        android:layout_margin="3dp"
+                        android:background="@drawable/post_color"
+                        android:gravity="center"
+                    />
+                </com.linute.linute.UtilsAndHelpers.SquareFrameLayout>
+
+            </LinearLayout>
+
+
+            <LinearLayout
+                android:id="@+id/options"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:layout_gravity="center"
-                android:layout_margin="3dp"
-                android:background="@drawable/post_color"
-                android:gravity="center"
-            />
+                android:layout_marginBottom="12dp"
+                android:orientation="horizontal"
+                android:weightSum="2"
+            >
 
-        </com.linute.linute.UtilsAndHelpers.SquareFrameLayout>
+                <include
+                    android:id="@+id/anon_post"
+                    layout="@layout/tool_option_privacy_switch"/>
 
-        <com.linute.linute.UtilsAndHelpers.SquareFrameLayout
-            android:id="@+id/post_create_1"
-            android:layout_width="0px"
-            android:layout_height="wrap_content"
-            android:layout_margin="@dimen/post_create_button_space"
-            android:layout_weight="1"
-            android:clickable="true"
-            android:foreground="?android:attr/selectableItemBackground"
-        >
-            <View
-                android:id="@+id/selector_text1"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:layout_gravity="center"
-                android:layout_margin="3dp"
-                android:background="@drawable/post_color"
-                android:gravity="center"
-            />
-        </com.linute.linute.UtilsAndHelpers.SquareFrameLayout>
+                <com.linute.linute.UtilsAndHelpers.ProfileImageView
+                    android:id="@+id/image_profile"
+                    android:layout_width="@dimen/profile_image_radius"
+                    android:layout_height="@dimen/profile_image_radius"
+                    android:layout_gravity="center"
+                    android:scaleType="centerCrop"
 
-        <com.linute.linute.UtilsAndHelpers.SquareFrameLayout
-            android:id="@+id/post_create_2"
-            android:layout_width="0px"
-            android:layout_height="wrap_content"
-            android:layout_margin="@dimen/post_create_button_space"
-            android:layout_weight="1"
-            android:clickable="true"
-            android:foreground="?android:attr/selectableItemBackground"
-        >
-            <View
-                android:id="@+id/selector_text2"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:layout_gravity="center"
-                android:layout_margin="3dp"
-                android:background="@drawable/post_color"
-                android:gravity="center"
-            />
-        </com.linute.linute.UtilsAndHelpers.SquareFrameLayout>
-
-        <com.linute.linute.UtilsAndHelpers.SquareFrameLayout
-            android:id="@+id/post_create_3"
-            android:layout_width="0px"
-            android:layout_height="wrap_content"
-            android:layout_margin="@dimen/post_create_button_space"
-            android:layout_weight="1"
-            android:clickable="true"
-            android:foreground="?android:attr/selectableItemBackground">
-
-            <View
-                android:id="@+id/selector_text3"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:layout_gravity="center"
-                android:layout_margin="3dp"
-                android:background="@drawable/post_color"
-                android:gravity="center"
-            />
-
-        </com.linute.linute.UtilsAndHelpers.SquareFrameLayout>
-
-        <com.linute.linute.UtilsAndHelpers.SquareFrameLayout
-            android:id="@+id/post_create_4"
-            android:layout_width="0px"
-            android:layout_height="wrap_content"
-            android:layout_margin="@dimen/post_create_button_space"
-            android:layout_weight="1"
-            android:clickable="true"
-            android:foreground="?android:attr/selectableItemBackground"
-        >
-            <View
-                android:id="@+id/selector_text4"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:layout_gravity="center"
-                android:layout_margin="3dp"
-                android:background="@drawable/post_color"
-                android:gravity="center"
-            />
-
-        </com.linute.linute.UtilsAndHelpers.SquareFrameLayout>
-
-        <com.linute.linute.UtilsAndHelpers.SquareFrameLayout
-            android:id="@+id/post_create_5"
-            android:layout_width="0px"
-            android:layout_height="wrap_content"
-            android:layout_margin="@dimen/post_create_button_space"
-            android:layout_weight="1"
-            android:clickable="true"
-            android:foreground="?android:attr/selectableItemBackground"
-        >
-            <View
-                android:id="@+id/selector_text5"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:layout_gravity="center"
-                android:layout_margin="3dp"
-                android:background="@drawable/post_color"
-                android:gravity="center"
-            />
-        </com.linute.linute.UtilsAndHelpers.SquareFrameLayout>
-
-    </LinearLayout>
+                />
 
 
-    <LinearLayout
-        android:id="@+id/options"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:layout_marginBottom="12dp"
-        android:orientation="horizontal"
-        android:weightSum="2"
-    >
+                <include
+                    android:id="@+id/anon_comments"
+                    layout="@layout/tool_option_privacy_switch"/>
+            </LinearLayout>
+        </LinearLayout>
 
-        <include
-            android:id="@+id/anon_post"
-            layout="@layout/tool_option_privacy_switch"/>
-
-        <com.linute.linute.UtilsAndHelpers.ProfileImageView
-            android:id="@+id/image_profile"
-            android:layout_width="@dimen/profile_image_radius"
-            android:layout_height="@dimen/profile_image_radius"
-            android:layout_gravity="center"
-            android:scaleType="centerCrop"
-
-        />
-
-
-        <include
-            android:id="@+id/anon_comments"
-            layout="@layout/tool_option_privacy_switch"/>
-    </LinearLayout>
+    </ScrollView>
 </LinearLayout>
