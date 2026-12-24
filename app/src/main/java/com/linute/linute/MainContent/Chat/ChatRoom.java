@@ -91,7 +91,8 @@ public class ChatRoom implements Parcelable{
         if("".equals(roomName) || roomName == null) {
 
             if (users.size() == 1){
-                return users.get(0).firstName + " " +users.get(0).lastName;
+                // A push notification carries only the first name
+                return (users.get(0).firstName + " " + users.get(0).lastName).trim();
             }
 
             String name = "";
