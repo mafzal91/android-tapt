@@ -73,6 +73,16 @@ public class UploadWorker extends Worker {
 
     private int mLastPercent = -1;
 
+    /** Where posts wait, with their private pictures. */
+    public static File uploadDir(File filesDir) {
+        return new File(filesDir, "uploads");
+    }
+
+    /** Deletes a posted picture if it was a private copy. Pictures/Tapt and other files stay. */
+    static void deleteUploadCopy(File filesDir, File image) {
+        if (uploadDir(filesDir).equals(image.getParentFile())) image.delete();
+    }
+
     /**
      * Uploads run one at a time, oldest first, once there is a network. Each one holds a whole file
      * in memory, so running them together could run out.
@@ -100,7 +110,7 @@ public class UploadWorker extends Worker {
 
     /** Kept in files, not the cache, which Android can clear while the upload waits for a network. */
     private static File save(Context context, PendingUploadPost post) throws IOException, JSONException {
-        File dir = new File(context.getFilesDir(), "uploads");
+        File dir = uploadDir(context.getFilesDir());
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Can't create " + dir);
 
         File file = File.createTempFile("post", ".json", dir);
@@ -174,6 +184,10 @@ public class UploadWorker extends Worker {
 
         mNotificationManager.cancel(PROGRESS_ID);
         if (posted) {
+            // Kept after a failure, which offers a retry
+            deleteUploadCopy(getApplicationContext().getFilesDir(),
+                    new File(Uri.parse(p.getImagePath()).getPath()));
+
             mBuilder.setContentTitle("Upload complete")
                     .setContentText("")
                     .setSmallIcon(R.drawable.ic_stat_untitled_4_01)

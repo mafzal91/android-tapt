@@ -14,6 +14,9 @@ import android.os.Environment;
 import android.util.Log;
 import android.view.View;
 
+import com.linute.linute.MainContent.EditScreen.PostOptions;
+import com.linute.linute.MainContent.Uploading.UploadWorker;
+
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -95,64 +98,36 @@ public class ImageUtility {
     }
 
 
-    public static Uri savePicturePNG(Context context, Bitmap bitmap) {
-        File mediaStorageDir = new File(
-                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
-                "Tapt"
-        );
-
-        if (!mediaStorageDir.exists()) {
-            if (!mediaStorageDir.mkdirs()) {
-                return null;
-            }
-        }
-
-        String timeStamp = new SimpleDateFormat("yyyyMMdd_HHmmss").format(new Date());
-        File mediaFile = new File(
-                mediaStorageDir.getPath() + File.separator + "IMG_" + timeStamp + ".png"
-        );
-
-        // Saving the bitmap
-        try {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
-
-            FileOutputStream stream = new FileOutputStream(mediaFile);
-            stream.write(out.toByteArray());
-            stream.close();
-
-        } catch (IOException exception) {
-            exception.printStackTrace();
-        }
-
-        // Mediascanner need to scan for the image saved
-        Intent mediaScannerIntent = new Intent(Intent.ACTION_MEDIA_SCANNER_SCAN_FILE);
-        Uri fileContentUri = Uri.fromFile(mediaFile);
-        mediaScannerIntent.setData(fileContentUri);
-        context.sendBroadcast(mediaScannerIntent);
-
-        return fileContentUri;
+    /** Photos picked from the gallery are already on the phone, so they don't get a second copy. */
+    static boolean keepsPhoneCopy(PostOptions.ContentType type) {
+        return type != PostOptions.ContentType.UploadedPhoto;
     }
 
+    public static Uri savePostPicture(Context context, Bitmap bitmap, PostOptions.ContentType type) {
+        return keepsPhoneCopy(type)
+                ? savePicture(context, bitmap)
+                : savePictureForUpload(context, bitmap, Bitmap.CompressFormat.JPEG);
+    }
 
-    public static Uri savePictureToCachePNG(Context context, Bitmap bitmap) {
-        if (context == null) return  null;
-        File image = new File(
-                context.getCacheDir() + File.separator + "temp.png");
-        // Saving the bitmap
+    /**
+     * A private copy for a post to upload from. It doesn't show up on the phone, and each post gets
+     * its own, so a waiting upload isn't overwritten. UploadWorker deletes it once posted.
+     */
+    public static Uri savePictureForUpload(Context context, Bitmap bitmap, Bitmap.CompressFormat format) {
+        File dir = UploadWorker.uploadDir(context.getFilesDir());
+        if (!dir.isDirectory() && !dir.mkdirs()) return null;
+
         try {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
-
-            FileOutputStream stream = new FileOutputStream(image);
-            stream.write(out.toByteArray());
-            stream.close();
-
+            File image = File.createTempFile(
+                    "image", format == Bitmap.CompressFormat.PNG ? ".png" : ".jpg", dir);
+            try (FileOutputStream stream = new FileOutputStream(image)) {
+                bitmap.compress(format, 100, stream);
+            }
+            return Uri.fromFile(image);
         } catch (IOException exception) {
             exception.printStackTrace();
+            return null;
         }
-
-        return Uri.fromFile(image);
     }
 
     public static String getTempFilePath(Context context, String url, String end) throws IOException {

@@ -13,8 +13,6 @@ import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Bundle;
-import androidx.annotation.Nullable;
-import androidx.core.app.ActivityCompat;
 import androidx.core.graphics.ColorUtils;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.SwitchCompat;
@@ -44,7 +42,6 @@ import com.linute.linute.UtilsAndHelpers.BaseSocketActivity;
 import com.linute.linute.UtilsAndHelpers.CustomBackPressedEditText;
 import com.linute.linute.UtilsAndHelpers.LinuteConstants;
 import com.linute.linute.UtilsAndHelpers.Utils;
-import com.linute.linute.UtilsAndHelpers.StoragePermissions;
 
 import org.bson.types.ObjectId;
 
@@ -325,13 +322,6 @@ public class CreateStatusActivity extends BaseSocketActivity implements View.OnC
 
     }
 
-    @Override
-    protected void onPostCreate(@Nullable Bundle savedInstanceState) {
-        super.onPostCreate(savedInstanceState);
-        checkPermission();
-    }
-
-
     private void setItem(int res, int index, SharedPreferences preferences, Typeface typeface) {
         mPostTextColors[index] = preferences.getInt("status_color_" + index + "_text", 0xFF000000);
         mPostBackgroundColors[index] = preferences.getInt("status_color_" + index + "_bg", 0xFF000000);
@@ -371,11 +361,8 @@ public class CreateStatusActivity extends BaseSocketActivity implements View.OnC
         mPostButton.setVisibility(View.INVISIBLE);
 
 
-        //save file to external if we have permission to access it
-        //else save to cache
-        Uri image = hasWritePermission() ?
-                ImageUtility.savePicturePNG(this, getBitmapFromView(mTextFrame)) :
-                ImageUtility.savePictureToCachePNG(this, getBitmapFromView(mTextFrame));
+        Uri image = ImageUtility.savePictureForUpload(
+                this, getBitmapFromView(mTextFrame), Bitmap.CompressFormat.PNG);
 
 
         if (image != null) {
@@ -500,21 +487,6 @@ public class CreateStatusActivity extends BaseSocketActivity implements View.OnC
         Bitmap scaledBitmap = Bitmap.createScaledBitmap(returnedBitmap, 720, 720, false);
         returnedBitmap.recycle();
         return scaledBitmap;
-    }
-
-
-    public void checkPermission() {
-        if (!hasWritePermission()) {
-            ActivityCompat.requestPermissions(
-                    this,
-                    StoragePermissions.WRITE,
-                    0
-            );
-        }
-    }
-
-    public boolean hasWritePermission() {
-        return StoragePermissions.canWrite(this);
     }
 
 }
