@@ -133,11 +133,13 @@ public class CreateStatusActivity extends BaseSocketActivity implements View.OnC
             @Override
             public void onLayoutChange(View view, int i, int i1, int i2, int i3, int i4, int i5, int i6, int i7) {
                 if (view.getHeight() > 0) {
-                    int maxLines = (int) (mPostEditText.getHeight() / mPostEditText.getLineHeight());
+                    // The view the picture is drawn from has the same padding above and below
+                    int maxLines = RejectOverflowWatcher.linesThatFit(mPostEditText.getHeight(),
+                            mPostEditText.getPaddingTop() + mPostEditText.getPaddingBottom(),
+                            mPostEditText.getLineHeight());
                     mPostEditText.setLines(maxLines);
                     mTextView.setLines(maxLines);
                     view.removeOnLayoutChangeListener(this);
-                    mPostEditText.getMaxLines();
                 }
             }
         });
