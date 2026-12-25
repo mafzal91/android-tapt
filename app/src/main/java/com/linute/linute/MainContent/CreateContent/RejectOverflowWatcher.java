@@ -20,6 +20,9 @@ class RejectOverflowWatcher implements TextWatcher {
 
         boolean hasTooManyLines();
 
+        /** Whether the last line, trailing spaces included, is wider than the field */
+        boolean isLastLineTooWide();
+
         /** Called after an edit was taken back */
         void onRejected();
     }
@@ -31,6 +34,7 @@ class RejectOverflowWatcher implements TextWatcher {
     private int mSelectionEnd;
     private int mStart;
     private int mAdded;
+    private boolean mSpaceAfterSpaceAtEnd;
     private boolean mUndoing;
 
     RejectOverflowWatcher(Field field) {
@@ -51,13 +55,17 @@ class RejectOverflowWatcher implements TextWatcher {
         if (mUndoing) return;
         mStart = start;
         mAdded = count;
+        int length = s.length();
+        mSpaceAfterSpaceAtEnd = count > 0 && start + count == length && length > 1
+                && s.charAt(length - 1) == ' ' && s.charAt(length - 2) == ' ';
     }
 
     @Override
     public void afterTextChanged(Editable s) {
         if (mUndoing) return;
-        // The line count is the only limit. Spaces at the end of a line need no room of their own.
-        if (!mField.hasTooManyLines()) return;
+        // Spaces don't wrap, and Android counts them when centring the last line, so a run of them
+        // pushes it out of the field. The first space after a word is always taken.
+        if (!mField.hasTooManyLines() && !(mSpaceAfterSpaceAtEnd && mField.isLastLineTooWide())) return;
 
         mUndoing = true;
         mField.replace(mStart, mStart + mAdded, mRemoved);

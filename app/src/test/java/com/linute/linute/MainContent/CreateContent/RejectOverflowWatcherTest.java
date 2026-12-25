@@ -25,6 +25,11 @@ public class RejectOverflowWatcherTest {
 
         /** Spaces never wrap. A word that doesn't fit moves down, and is split if still too long. */
         static int lines(CharSequence text) {
+            return layout(text)[0];
+        }
+
+        /** The number of lines, and the length of the last one with its trailing spaces */
+        private static int[] layout(CharSequence text) {
             int lines = 1;
             int used = 0;
             Matcher run = Pattern.compile(" +|[^ ]+").matcher(text);
@@ -44,7 +49,7 @@ public class RejectOverflowWatcherTest {
                 }
                 used += length;
             }
-            return lines;
+            return new int[]{lines, used};
         }
 
         /** An edit that leaves the cursor after what it put in */
@@ -102,6 +107,11 @@ public class RejectOverflowWatcherTest {
         @Override
         public boolean hasTooManyLines() {
             return lines(text) > MAX_LINES;
+        }
+
+        @Override
+        public boolean isLastLineTooWide() {
+            return layout(text)[1] > LINE;
         }
 
         @Override
@@ -236,23 +246,44 @@ public class RejectOverflowWatcherTest {
     }
 
     @Test
-    public void doubleSpacesStay() {
-        FakeField field = typed("abcd efgh");
+    public void doubleSpacesStayWhileTheyFit() {
+        FakeField field = typed("abcd efg");
 
         field.type("  ij");
 
-        field.assertField("abcd efgh  ij", 13);
+        field.assertField("abcd efg  ij", 12);
         assertEquals(0, field.rejected);
     }
 
     @Test
-    public void spacesAtTheEndOfFullTextAreAccepted() {
+    public void doubleSpacesStayInTheMiddleOfAnAlmostFullLine() {
+        FakeField field = typed("abcd efgh ijkl");
+        field.cursorAt(4);
+
+        field.type(" ");
+
+        field.assertField("abcd  efgh ijkl", 5);
+    }
+
+    @Test
+    public void spacesDoNotPileUpPastTheEndOfTheLine() {
+        FakeField field = typed("abcd efgh");
+
+        field.type("    ij");
+
+        // The first fits and is always taken, the rest would not fit
+        field.assertField("abcd efgh ij", 12);
+        assertEquals(3, field.rejected);
+    }
+
+    @Test
+    public void oneSpaceAtTheEndOfFullTextIsAccepted() {
         FakeField field = typed(FULL);
 
         field.type("  ");
 
-        field.assertField(FULL + "  ", FULL.length() + 2);
-        assertEquals(0, field.rejected);
+        field.assertField(FULL + " ", FULL.length() + 1);
+        assertEquals(1, field.rejected);
     }
 
     @Test

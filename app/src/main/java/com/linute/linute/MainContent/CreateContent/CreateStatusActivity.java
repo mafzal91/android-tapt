@@ -19,6 +19,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.SwitchCompat;
 import androidx.appcompat.widget.Toolbar;
 import android.text.Editable;
+import android.text.Layout;
 import android.text.Selection;
 import android.text.TextWatcher;
 import android.util.Log;
@@ -206,6 +207,12 @@ public class CreateStatusActivity extends BaseSocketActivity implements View.OnC
             @Override
             public boolean hasTooManyLines() {
                 return mPostEditText.getLineCount() > mPostEditText.getMaxLines();
+            }
+
+            @Override
+            public boolean isLastLineTooWide() {
+                Layout layout = mPostEditText.getLayout();
+                return layout != null && layout.getLineWidth(layout.getLineCount() - 1) > layout.getWidth();
             }
 
             @Override
@@ -496,7 +503,8 @@ public class CreateStatusActivity extends BaseSocketActivity implements View.OnC
     }
 
     private void showTextView() {
-        mTextView.setText(mPostEditText.getText().toString() /*.trim()*/);
+        // Trailing spaces would push the last line off centre in the picture, which is taken of this
+        mTextView.setText(mPostEditText.getText().toString().replaceAll(" +$", ""));
         mTextView.setVisibility(View.VISIBLE);
         mPostEditText.setVisibility(View.GONE);
     }
