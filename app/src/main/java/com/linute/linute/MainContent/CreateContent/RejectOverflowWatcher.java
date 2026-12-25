@@ -41,6 +41,11 @@ class RejectOverflowWatcher implements TextWatcher {
         mField = field;
     }
 
+    /** Whole lines that fit between the padding of a box; more would be cut off when drawn */
+    static int linesThatFit(int height, int verticalPadding, int lineHeight) {
+        return (height - verticalPadding) / lineHeight;
+    }
+
     @Override
     public void beforeTextChanged(CharSequence s, int start, int count, int after) {
         // Undoing is an edit too, and must not overwrite what is being undone

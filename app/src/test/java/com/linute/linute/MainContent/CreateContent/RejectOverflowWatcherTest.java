@@ -19,9 +19,18 @@ public class RejectOverflowWatcherTest {
     private static class FakeField implements RejectOverflowWatcher.Field {
         final StringBuilder text = new StringBuilder();
         final RejectOverflowWatcher watcher = new RejectOverflowWatcher(this);
+        private final int maxLines;
         int selectionStart;
         int selectionEnd;
         int rejected;
+
+        FakeField() {
+            this(MAX_LINES);
+        }
+
+        FakeField(int maxLines) {
+            this.maxLines = maxLines;
+        }
 
         /** Spaces never wrap. A word that doesn't fit moves down, and is split if still too long. */
         static int lines(CharSequence text) {
@@ -106,7 +115,7 @@ public class RejectOverflowWatcherTest {
 
         @Override
         public boolean hasTooManyLines() {
-            return lines(text) > MAX_LINES;
+            return lines(text) > maxLines;
         }
 
         @Override
@@ -305,5 +314,63 @@ public class RejectOverflowWatcherTest {
 
         field.assertField("abcd efgh ij  kl mnop qr ", 25);
         assertEquals(0, field.rejected);
+    }
+
+    // A Pixel 5: a 1080px square box with 44px padding above and below, and 106px lines
+    private static final int PIXEL_LINES = RejectOverflowWatcher.linesThatFit(1080, 88, 106);
+
+    private static String lines(int count) {
+        StringBuilder text = new StringBuilder("line words");
+        for (int i = 1; i < count; i++) text.append(" line words");
+        return text.toString();
+    }
+
+    @Test
+    public void onlyLinesThatFitInsideThePaddingCount() {
+        assertEquals(9, PIXEL_LINES);
+        // Without the padding the count was 10, and the tenth line was cut off
+        assertEquals(10, RejectOverflowWatcher.linesThatFit(1080, 0, 106));
+        // A narrower phone: 360dp at 3x, with lines of 38dp
+        assertEquals(8, RejectOverflowWatcher.linesThatFit(1080, 96, 115));
+        // Exactly nine lines of room, and one pixel short of it
+        assertEquals(9, RejectOverflowWatcher.linesThatFit(1042, 88, 106));
+        assertEquals(8, RejectOverflowWatcher.linesThatFit(1041, 88, 106));
+    }
+
+    @Test
+    public void aNinthLineIsAccepted() {
+        FakeField field = new FakeField(PIXEL_LINES);
+
+        field.type(lines(9));
+
+        field.assertField(lines(9), lines(9).length());
+        assertEquals(9, FakeField.lines(field.text));
+        assertEquals(0, field.rejected);
+    }
+
+    @Test
+    public void aTenthLineIsRefused() {
+        FakeField field = new FakeField(PIXEL_LINES);
+        field.type(lines(9));
+
+        field.type(" x");
+
+        field.assertField(lines(9) + " ", lines(9).length() + 1);
+        assertEquals(1, field.rejected);
+    }
+
+    /** With the keyboard open, a word still being typed is replaced by a longer one each tap */
+    @Test
+    public void aWordGrowingFromTheKeyboardStopsBeforeATenthLine() {
+        FakeField field = new FakeField(PIXEL_LINES);
+        field.type(lines(8) + " line ");
+        int word = field.text.length();
+
+        for (String typed : new String[]{"w", "wo", "wor", "word", "words", "wordsx"}) {
+            field.replace(word, field.selectionStart, typed);
+        }
+
+        field.assertField(lines(8) + " line words", word + 5);
+        assertEquals(1, field.rejected);
     }
 }
