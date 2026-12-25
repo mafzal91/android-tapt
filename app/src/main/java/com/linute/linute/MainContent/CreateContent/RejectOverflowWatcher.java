@@ -20,8 +20,6 @@ class RejectOverflowWatcher implements TextWatcher {
 
         boolean hasTooManyLines();
 
-        boolean isCursorLineTooWide();
-
         /** Called after an edit was taken back */
         void onRejected();
     }
@@ -33,7 +31,6 @@ class RejectOverflowWatcher implements TextWatcher {
     private int mSelectionEnd;
     private int mStart;
     private int mAdded;
-    private boolean mSpaceAddedAtEnd;
     private boolean mUndoing;
 
     RejectOverflowWatcher(Field field) {
@@ -54,15 +51,13 @@ class RejectOverflowWatcher implements TextWatcher {
         if (mUndoing) return;
         mStart = start;
         mAdded = count;
-        // Trailing spaces don't wrap, so they can run off a line without adding one
-        mSpaceAddedAtEnd = count > 0 && before <= count && start + count == s.length()
-                && s.charAt(s.length() - 1) == ' ';
     }
 
     @Override
     public void afterTextChanged(Editable s) {
         if (mUndoing) return;
-        if (!mField.hasTooManyLines() && !(mSpaceAddedAtEnd && mField.isCursorLineTooWide())) return;
+        // The line count is the only limit. Spaces at the end of a line need no room of their own.
+        if (!mField.hasTooManyLines()) return;
 
         mUndoing = true;
         mField.replace(mStart, mStart + mAdded, mRemoved);

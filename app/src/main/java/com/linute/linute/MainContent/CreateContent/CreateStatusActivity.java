@@ -19,7 +19,6 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.SwitchCompat;
 import androidx.appcompat.widget.Toolbar;
 import android.text.Editable;
-import android.text.Layout;
 import android.text.Selection;
 import android.text.TextWatcher;
 import android.util.Log;
@@ -184,8 +183,6 @@ public class CreateStatusActivity extends BaseSocketActivity implements View.OnC
         makeRoomForKeyboard();
 
         mPostEditText.addTextChangedListener(new RejectOverflowWatcher(new RejectOverflowWatcher.Field() {
-            int width = -1;
-
             @Override
             public int getSelectionStart() {
                 return mPostEditText.getSelectionStart();
@@ -209,17 +206,6 @@ public class CreateStatusActivity extends BaseSocketActivity implements View.OnC
             @Override
             public boolean hasTooManyLines() {
                 return mPostEditText.getLineCount() > mPostEditText.getMaxLines();
-            }
-
-            @Override
-            public boolean isCursorLineTooWide() {
-                if (width <= 0) {
-                    width = mPostEditText.getWidth() - 2 * mPostEditText.getPaddingTop();
-                }
-                Layout layout = mPostEditText.getLayout();
-                if (layout == null) return false;
-                int line = layout.getLineForOffset(mPostEditText.getSelectionStart());
-                return layout.getLineWidth(line) > width;
             }
 
             @Override
