@@ -1,5 +1,6 @@
 package com.linute.linute.MainContent.TaptUser;
 
+import android.app.Activity;
 import android.app.ProgressDialog;
 import android.content.Context;
 import android.content.DialogInterface;
@@ -393,9 +394,10 @@ public class TaptUserProfileFragment extends BaseFragment implements ProfileAdap
 
     /** Stops the spinner. Posts that did load, or still will, are shown unless the profile is gone. */
     private void profileFailed(final int message) {
-        if (getActivity() == null) return;
+        Activity activity = getActivity(); // once: it can become null while this runs
+        if (activity == null) return;
 
-        getActivity().runOnUiThread(new Runnable() {
+        activity.runOnUiThread(new Runnable() {
             @Override
             public void run() {
                 if (getActivity() == null) return; // left in the meantime
