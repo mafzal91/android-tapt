@@ -2,6 +2,7 @@ package com.linute.linute;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Build;
 import android.util.Log;
 import androidx.multidex.MultiDex;
 import androidx.multidex.MultiDexApplication;
@@ -9,6 +10,7 @@ import androidx.multidex.MultiDexApplication;
 import com.linute.linute.API.API_Methods;
 import com.linute.linute.API.SessionExpiry;
 import com.linute.linute.UtilsAndHelpers.LinuteConstants;
+import com.linute.linute.UtilsAndHelpers.SystemBars;
 import com.linute.linute.UtilsAndHelpers.VideoClasses.SingleVideoPlaybackManager;
 
 import io.reactivex.rxjava3.exceptions.UndeliverableException;
@@ -44,6 +46,9 @@ public class TaptApplication extends MultiDexApplication {
 
         SingleVideoPlaybackManager.initManager(this);
         SessionExpiry.init(this);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            registerActivityLifecycleCallbacks(new SystemBars());
+        }
 
         // An error after a dispose has nowhere to go, like the camera failing while the screen
         // closes. RxJava 1 dropped those, but RxJava 3 would crash the app.

@@ -1,5 +1,6 @@
 package com.linute.linute.LoginAndSignup.SignUpFragments;
 
+import androidx.activity.OnBackPressedCallback;
 import android.os.Bundle;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
@@ -56,25 +57,13 @@ public class SignUpParentFragment extends Fragment {
                     mSignUpInfo = new SignUpInfo();
             }else mSignUpInfo = new SignUpInfo();
         }
-    }
 
-    @Override
-    public void onStart() {
-        super.onStart();
-        PreLoginActivity activity = (PreLoginActivity) getActivity();
-        if (activity != null) activity.setOnBackPressed(new PreLoginActivity.OnBackPressed() {
+        requireActivity().getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
-            public void onBack() {
+            public void handleOnBackPressed() {
                 backPressed();
             }
         });
-    }
-
-    @Override
-    public void onStop() {
-        super.onStop();
-        PreLoginActivity activity = (PreLoginActivity) getActivity();
-        if (activity != null) activity.setOnBackPressed(null);
     }
 
     @Nullable

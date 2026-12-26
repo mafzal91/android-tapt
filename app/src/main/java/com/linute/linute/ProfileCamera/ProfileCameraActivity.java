@@ -1,5 +1,6 @@
 package com.linute.linute.ProfileCamera;
 
+import androidx.activity.OnBackPressedCallback;
 import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -48,6 +49,16 @@ public class ProfileCameraActivity extends BaseSocketActivity {
         if (i != null) mType = i.getIntExtra(TYPE_KEY, TYPE_CAMERA);
         else mType = TYPE_CAMERA;
 
+        // From the gallery, back leaves the confirm step too
+        if (mType == TYPE_GALLERY) {
+            getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+                @Override
+                public void handleOnBackPressed() {
+                    finish();
+                }
+            });
+        }
+
         if (savedInstanceState == null) {
             if (mType == TYPE_GALLERY) {
                 replaceWithoutAddingToBackstack(new ProfilePictureGalleryFragment());
@@ -85,16 +96,6 @@ public class ProfileCameraActivity extends BaseSocketActivity {
                 replaceWithoutAddingToBackstack(new ProfilePictureCamera());
             else replaceWithoutAddingToBackstack(new ProfilePermissionRationalFragment());
             mReceivedRequestPermissionResults = false;
-        }
-    }
-
-    @Override
-    public void onBackPressed() {
-        setResult(RESULT_CANCELED);
-        if (mType == TYPE_GALLERY) {
-            finish();
-        } else {
-            super.onBackPressed();
         }
     }
 

@@ -66,12 +66,6 @@ public class SettingActivity extends BaseSocketActivity {
     }
 
     @Override
-    public void onBackPressed() {
-        setResult(mUpdateNeeded ? RESULT_OK : RESULT_CANCELED);
-        super.onBackPressed();
-    }
-
-    @Override
     protected void onSaveInstanceState(Bundle outState) {
         outState.putBoolean("NeedUpdate", mUpdateNeeded);
         super.onSaveInstanceState(outState);
@@ -80,14 +74,20 @@ public class SettingActivity extends BaseSocketActivity {
     @Override
     protected void onRestoreInstanceState(Bundle savedInstanceState) {
         super.onRestoreInstanceState(savedInstanceState);
-        mUpdateNeeded = savedInstanceState.getBoolean("NeedUpdate");
+        setUpdateNeeded(savedInstanceState.getBoolean("NeedUpdate"));
     }
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         if (requestCode == LinutePreferenceFragment.NEED_UPDATE_REQUEST && resultCode == RESULT_OK) {
-            mUpdateNeeded = true;
+            setUpdateNeeded(true);
         }
+    }
+
+    // Tells MainActivity right away, not when leaving, so every way back reports it
+    private void setUpdateNeeded(boolean updateNeeded) {
+        mUpdateNeeded = updateNeeded;
+        setResult(updateNeeded ? RESULT_OK : RESULT_CANCELED);
     }
 
     @Override

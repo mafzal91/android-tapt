@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.preference.Preference;
 import android.preference.PreferenceFragment;
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 import android.os.Bundle;
 import androidx.appcompat.widget.Toolbar;
@@ -38,6 +39,18 @@ public class EditProfileInfoActivity extends BaseSocketActivity {
             LinuteEditProfileFragment profileEditor = new LinuteEditProfileFragment();
             getFragmentManager().beginTransaction().replace(R.id.setting_fragment, profileEditor).commit();
         }
+
+        // These are the platform's own fragments, which back on Android 16 doesn't pop by itself
+        final OnBackPressedCallback popFragment = new OnBackPressedCallback(false) {
+            @Override
+            public void handleOnBackPressed() {
+                getFragmentManager().popBackStack();
+            }
+        };
+        popFragment.setEnabled(getFragmentManager().getBackStackEntryCount() > 0);
+        getFragmentManager().addOnBackStackChangedListener(() ->
+                popFragment.setEnabled(getFragmentManager().getBackStackEntryCount() > 0));
+        getOnBackPressedDispatcher().addCallback(this, popFragment);
     }
 
     private void setUpToolBar() {
@@ -63,7 +76,7 @@ public class EditProfileInfoActivity extends BaseSocketActivity {
     @Override
     protected void onRestoreInstanceState(Bundle savedInstanceState) {
         super.onRestoreInstanceState(savedInstanceState);
-        mMainActivityNeedsToUpdate = savedInstanceState.getBoolean(NEED_UPDATE_KEY);
+        setMainActivityNeedsToUpdate(savedInstanceState.getBoolean(NEED_UPDATE_KEY));
     }
 
     //override up button to go back
@@ -74,17 +87,6 @@ public class EditProfileInfoActivity extends BaseSocketActivity {
             return true;
         }
         return false;
-    }
-
-    @Override
-    public void onBackPressed() {
-        if (getFragmentManager().getBackStackEntryCount() > 0){
-            getFragmentManager().popBackStack();
-        }
-        else {
-            setResult(mMainActivityNeedsToUpdate ? RESULT_OK : RESULT_CANCELED);
-            super.onBackPressed();
-        }
     }
 
     public void addFragmentToStack(Fragment fragment){
@@ -98,6 +100,8 @@ public class EditProfileInfoActivity extends BaseSocketActivity {
     public void setMainActivityNeedsToUpdate(boolean needsToUpdate){
         //Log.i(TAG, "setMainActivityNeedsToUpdate: changed");
         mMainActivityNeedsToUpdate = needsToUpdate;
+        // Set right away, not when leaving, so every way back reports it
+        setResult(needsToUpdate ? RESULT_OK : RESULT_CANCELED);
     }
 
     //fragment with our settings layout

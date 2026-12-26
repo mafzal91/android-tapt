@@ -32,8 +32,6 @@ public class PreLoginActivity extends AppCompatActivity {
 
     public static String TAG = PreLoginActivity.class.getSimpleName();
 
-    private OnBackPressed mOnBackPressed;
-
     private View vChat;
 
 
@@ -144,24 +142,4 @@ public class PreLoginActivity extends AppCompatActivity {
         nextActivityRunnable.run();
     }
 
-
-    @Override
-    public void onBackPressed() {
-        if (mOnBackPressed != null) {
-            mOnBackPressed.onBack();
-        } else {
-            super.onBackPressed();
-        }
-    }
-
-    public void setOnBackPressed(OnBackPressed onBackPressed) {
-        mOnBackPressed = onBackPressed;
-    }
-
-
-    public interface OnBackPressed {
-        void onBack();
-    }
-
 }
-

@@ -11,6 +11,7 @@ import android.location.LocationManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
 import com.google.android.material.navigation.NavigationView;
@@ -200,6 +201,15 @@ public class MainActivity extends BaseTaptActivity {
                 Intent i = new Intent(MainActivity.this, SettingActivity.class);
                 startActivityForResult(i, SETTINGS_REQUEST_CODE);
 
+            }
+        });
+
+        // Passing the activity matters: it puts this ahead of the fragment manager's own callback,
+        // which would pop the last fragment and leave an empty screen.
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                goBack();
             }
         });
 
@@ -510,8 +520,7 @@ public class MainActivity extends BaseTaptActivity {
         Utils.showBadConnectionToast(this);
     }
 
-    @Override
-    public void onBackPressed() {
+    private void goBack() {
         if (mDrawerLayout.isDrawerOpen(mNavigationView)) {
             mDrawerLayout.closeDrawers();
         } else if (getSupportFragmentManager().getBackStackEntryCount() <= 1) {
@@ -529,8 +538,8 @@ public class MainActivity extends BaseTaptActivity {
             } else {
                 finish();
             }
-        } else {
-            super.onBackPressed();
+        } else if (!getSupportFragmentManager().isStateSaved()) {
+            getSupportFragmentManager().popBackStackImmediate();
         }
     }
 
