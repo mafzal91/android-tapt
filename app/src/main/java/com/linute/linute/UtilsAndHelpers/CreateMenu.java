@@ -66,6 +66,7 @@ public class CreateMenu extends ViewGroup {
         TimeInterpolator overshoot = new OvershootInterpolator();
         for (int i = 0; i < getChildCount() - 1; i++) {
             View button = getChildAt(i);
+            button.setFocusable(expanded);
             animations.add(animate(ObjectAnimator.ofFloat(button, TRANSLATION_Y, translationOf(button)),
                     expanded ? overshoot : new DecelerateInterpolator(3)));
             animations.add(animate(ObjectAnimator.ofFloat(button, ALPHA, expanded ? 1 : 0),
@@ -114,6 +115,7 @@ public class CreateMenu extends ViewGroup {
             if (button != mAddButton) {
                 button.setTranslationY(translationOf(button));
                 button.setAlpha(mExpanded ? 1 : 0);
+                button.setFocusable(mExpanded); // a keyboard can't reach a hidden button
             }
         }
     }

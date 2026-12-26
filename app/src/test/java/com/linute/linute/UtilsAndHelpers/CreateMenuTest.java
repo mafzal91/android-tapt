@@ -46,6 +46,7 @@ public class CreateMenuTest {
         mPlus.performClick();
         finishAnimation();
         assertTrue(mMenu.isExpanded());
+        assertTrue(mTop.isFocusable());
         assertEquals(1, mTop.getAlpha(), 0);
         assertEquals(0, mTop.getTranslationY(), 0);
         assertEquals(135, ((CircleButton) mPlus).getIconRotation(), 0);
@@ -82,6 +83,7 @@ public class CreateMenuTest {
 
     private void assertClosed(CreateMenu menu) {
         assertFalse(menu.isExpanded());
+        assertFalse(mTop.isFocusable());
         assertEquals(0, mTop.getAlpha(), 0);
         assertEquals(mPlus.getTop(), mTop.getY(), 0);
     }
