@@ -64,9 +64,9 @@ public class SystemBars implements Application.ActivityLifecycleCallbacks {
 
             boolean statusBarShown = insets.isVisible(WindowInsets.Type.statusBars())
                     && (window.getAttributes().flags & WindowManager.LayoutParams.FLAG_FULLSCREEN) == 0;
-            // Buttons sit on black. The gesture handle sits on the screen's own background.
-            int buttons = insets.getInsets(WindowInsets.Type.tappableElement()).bottom;
-            bars.set(new Rect(left, top, right, Math.min(bottom, buttons)),
+            // Black behind the buttons or the gesture handle, but not behind the keyboard
+            int navigationBar = insets.getInsets(WindowInsets.Type.navigationBars()).bottom;
+            bars.set(new Rect(left, top, right, Math.min(bottom, navigationBar)),
                     statusBarShown ? statusBarColor : Color.BLACK);
 
             return insets.inset(left, top, right, bottom).consumeSystemWindowInsets();

@@ -40,7 +40,7 @@ public class SystemBarsTest {
 
     @Test
     public void contentStaysBetweenTheBars() {
-        WindowInsets left = mContent.dispatchApplyWindowInsets(bars(50, 100, 100));
+        WindowInsets left = mContent.dispatchApplyWindowInsets(bars(50, 100));
 
         assertEquals(50, mContent.getPaddingTop());
         assertEquals(100, mContent.getPaddingBottom());
@@ -51,7 +51,7 @@ public class SystemBarsTest {
 
     @Test
     public void barsKeepTheirColors() {
-        mContent.dispatchApplyWindowInsets(bars(50, 100, 100));
+        mContent.dispatchApplyWindowInsets(bars(50, 100));
 
         Bitmap drawn = drawBackground();
         assertEquals(ContextCompat.getColor(mActivity, R.color.colorPrimaryDark), drawn.getPixel(10, 49));
@@ -61,27 +61,29 @@ public class SystemBarsTest {
     }
 
     @Test
-    public void gestureHandleShowsTheScreensBackground() {
-        mContent.dispatchApplyWindowInsets(bars(50, 40, 0));
+    public void nothingIsDrawnBehindTheKeyboard() {
+        mContent.dispatchApplyWindowInsets(new WindowInsets.Builder(bars(50, 40))
+                .setSystemWindowInsets(Insets.of(0, 50, 0, 300))
+                .setInsets(WindowInsets.Type.navigationBars(), Insets.of(0, 0, 0, 40))
+                .build());
 
-        assertEquals(40, mContent.getPaddingBottom());
         Bitmap drawn = drawBackground();
-        assertEquals(0, drawn.getPixel(10, drawn.getHeight() - 1));
+        assertEquals(Color.BLACK, drawn.getPixel(10, drawn.getHeight() - 40));
+        assertEquals(0, drawn.getPixel(10, drawn.getHeight() - 41));
     }
 
     @Test
     public void cutoutIsBlackOnFullscreen() {
         mActivity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
-        mContent.dispatchApplyWindowInsets(bars(50, 100, 100));
+        mContent.dispatchApplyWindowInsets(bars(50, 100));
 
         assertEquals(Color.BLACK, drawBackground().getPixel(10, 10));
     }
 
-    private static WindowInsets bars(int top, int bottom, int buttons) {
+    private static WindowInsets bars(int top, int bottom) {
         return new WindowInsets.Builder()
                 .setInsets(WindowInsets.Type.statusBars(), Insets.of(0, top, 0, 0))
                 .setInsets(WindowInsets.Type.navigationBars(), Insets.of(0, 0, 0, bottom))
-                .setInsets(WindowInsets.Type.tappableElement(), Insets.of(0, 0, 0, buttons))
                 .setVisible(WindowInsets.Type.statusBars(), true)
                 .build();
     }
