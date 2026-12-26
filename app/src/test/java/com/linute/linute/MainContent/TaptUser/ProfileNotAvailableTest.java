@@ -17,6 +17,7 @@ import androidx.test.core.app.ApplicationProvider;
 
 import com.linute.linute.API.API_Methods;
 import com.linute.linute.R;
+import com.linute.linute.UtilsAndHelpers.BaseFragment;
 import com.linute.linute.UtilsAndHelpers.LinuteConstants;
 
 import org.junit.After;
@@ -52,6 +53,8 @@ public class ProfileNotAvailableTest {
     private volatile String mProfileBody;
     private volatile int mPostsCode;
 
+    private FragmentActivity mActivity;
+    private TaptUserProfileFragment mFragment;
     private View mRoot;
 
     @Before
@@ -79,15 +82,20 @@ public class ProfileNotAvailableTest {
     }
 
     private void open(int profileCode, String profileBody, int postsCode) throws Exception {
+        start(profileCode, profileBody, postsCode);
+        waitForBoth(2);
+    }
+
+    private void start(int profileCode, String profileBody, int postsCode) {
         answer(profileCode, profileBody, postsCode);
         ActivityController<FragmentActivity> controller = Robolectric.buildActivity(FragmentActivity.class);
         controller.get().setTheme(R.style.AppTheme);
         controller.setup();
-        TaptUserProfileFragment fragment = TaptUserProfileFragment.newInstance("Jo Doe", "them");
-        controller.get().getSupportFragmentManager().beginTransaction()
-                .add(android.R.id.content, fragment).commitNow();
-        mRoot = fragment.getView();
-        waitForBoth(2);
+        mActivity = controller.get();
+        mFragment = TaptUserProfileFragment.newInstance("Jo Doe", "them");
+        mActivity.getSupportFragmentManager().beginTransaction()
+                .add(android.R.id.content, mFragment).commitNow();
+        mRoot = mFragment.getView();
     }
 
     private void answer(int profileCode, String profileBody, int postsCode) {
@@ -125,6 +133,27 @@ public class ProfileNotAvailableTest {
     public void alsoWhenItsPostsFail() throws Exception {
         open(404, "{}", 404);
         assertShown(true);
+    }
+
+    @Test
+    public void anotherFailureAfterwardsShowsThePostsAgain() throws Exception {
+        open(404, "{}", 200);
+        answer(500, "oops", 200);
+        // what pulling down does
+        mFragment.setFragmentState(BaseFragment.FragmentState.NEEDS_UPDATING);
+        mFragment.onResume();
+        waitForBoth(4);
+        assertShown(false);
+    }
+
+    @Test
+    public void leavingBeforeTheFailureShowsNothing() throws Exception {
+        start(500, "oops", 200);
+        // The answers are in, but the main thread hasn't handled them yet
+        for (int i = 0; i < 500 && API_Methods.CLIENT.dispatcher().runningCallsCount() > 0; i++) Thread.sleep(10);
+        mActivity.getSupportFragmentManager().beginTransaction().remove(mFragment).commitNow();
+        waitForBoth(2);
+        assertEquals(0, ShadowToast.shownToastCount());
     }
 
     @Test

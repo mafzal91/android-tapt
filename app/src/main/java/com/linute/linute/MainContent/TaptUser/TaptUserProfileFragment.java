@@ -398,9 +398,12 @@ public class TaptUserProfileFragment extends BaseFragment implements ProfileAdap
         getActivity().runOnUiThread(new Runnable() {
             @Override
             public void run() {
+                if (getActivity() == null) return; // left in the meantime
+
                 mSwipeRefreshLayout.setRefreshing(false);
-                if (message == R.string.profile_not_available) showNotAvailable(true);
-                else Toast.makeText(getActivity(), message, Toast.LENGTH_SHORT).show();
+                boolean notAvailable = message == R.string.profile_not_available;
+                showNotAvailable(notAvailable);
+                if (!notAvailable) Toast.makeText(getActivity(), message, Toast.LENGTH_SHORT).show();
 
                 if (mOtherSectionUpdated) mProfileAdapter.notifyDataSetChanged();
                 mOtherSectionUpdated = !mOtherSectionUpdated;
