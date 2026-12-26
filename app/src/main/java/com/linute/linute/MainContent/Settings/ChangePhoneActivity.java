@@ -1,5 +1,6 @@
 package com.linute.linute.MainContent.Settings;
 
+import androidx.activity.OnBackPressedCallback;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.content.SharedPreferences;
@@ -72,6 +73,16 @@ public class ChangePhoneActivity extends BaseSocketActivity {
         setUpViewSwitcher();
         setUpDefaultValues();
         setUpOnClickListeners();
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                // Stay while a request is running
+                if (mProgressBar1.getVisibility() == View.GONE && mProgressBar2.getVisibility() == View.GONE) {
+                    finish();
+                }
+            }
+        });
     }
 
     private void setupToolbar() {
@@ -89,13 +100,6 @@ public class ChangePhoneActivity extends BaseSocketActivity {
                 return(true);
         }
         return(super.onOptionsItemSelected(item));
-    }
-
-    @Override
-    public void onBackPressed() {
-        if (mProgressBar1.getVisibility() == View.GONE && mProgressBar2.getVisibility() == View.GONE) {
-            super.onBackPressed();
-        }
     }
 
     private void bindView() {

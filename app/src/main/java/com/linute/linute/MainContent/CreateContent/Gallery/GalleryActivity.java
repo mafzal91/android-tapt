@@ -138,15 +138,6 @@ public class GalleryActivity extends BaseSocketActivity {
                 .replace(R.id.fragment_container, new PermissionFragment()).commit();
     }
 
-    @Override
-    public void onBackPressed() {
-        if (getSupportFragmentManager().getBackStackEntryCount() == 0)
-            setResult(RESULT_CANCELED);
-
-        super.onBackPressed();
-
-    }
-
     private boolean mPermissionUpdated = false;
 
     @Override

@@ -199,28 +199,6 @@ public class CameraActivity extends BaseSocketActivity {
                 .commit();
     }
 
-    @Override
-    public void onBackPressed() {
-        if (getSupportFragmentManager().getBackStackEntryCount() > 0) {
-//            if (getSupportFragmentManager().findFragmentByTag(SendToFragment.TAG) != null) {
-//                getSupportFragmentManager().popBackStack();
-//                return;
-//            }
-//
-            Fragment fragment = getSupportFragmentManager()
-                    .findFragmentByTag(EditFragment.TAG);
-
-            if (fragment != null) {
-                getSupportFragmentManager().popBackStack();
-            } else {
-                clearBackStack();
-            }
-        } else {
-            setResult(RESULT_CANCELED);
-            super.onBackPressed();
-        }
-    }
-
     public CameraType getCameraType() {
         return mCameraType;
     }

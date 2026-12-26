@@ -7,7 +7,7 @@ sideloaded by a few people, not published.
 ## Toolchain
 
 - JDK 17 or 21 (`JAVA_HOME`). Android Studio's bundled JBR works.
-- Android SDK with platform 35 and build-tools 35. Put its location in
+- Android SDK with platform 36 and build-tools 35. Put its location in
   `local.properties` (`sdk.dir=/path/to/sdk`), which is gitignored. Android
   Studio writes this file for you.
 - The Gradle wrapper downloads Gradle 8.14.3. AGP is 8.13.
@@ -15,6 +15,12 @@ sideloaded by a few people, not published.
 ```sh
 ./gradlew :app:assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Unit tests run on this machine, screens included (Robolectric):
+
+```sh
+./gradlew :app:testDebugUnitTest
 ```
 
 Device tests need a running emulator or a connected phone:
@@ -77,7 +83,7 @@ the token rotates.
 
 The value is a bare host name. `API_Methods.get()` passes it to
 `HttpUrl.Builder.host()`, which rejects `host:port`, so the server must listen
-on the scheme's default port. Cleartext HTTP is blocked at targetSdk 35; debug
+on the scheme's default port. Cleartext HTTP is blocked by targetSdk; debug
 builds allow it for `api.gettapt` only (`app/src/debug/res/xml/network_security_config.xml`).
 
 ### Running against a local backend
