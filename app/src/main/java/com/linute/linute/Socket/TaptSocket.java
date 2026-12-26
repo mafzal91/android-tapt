@@ -22,6 +22,7 @@ import java.net.URLEncoder;
 import java.util.HashMap;
 import java.util.Map;
 
+import io.socket.client.Ack;
 import io.socket.client.IO;
 import io.socket.client.Manager;
 import io.socket.client.Socket;
@@ -199,6 +200,11 @@ public class TaptSocket {
 
     public void emit(String event, Object arg) {
         mSocket.emit(event, arg);
+    }
+
+    /** The server's answer goes to ack, on the socket's own thread. */
+    public void emit(String event, Object arg, Ack ack) {
+        mSocket.emit(event, new Object[]{arg}, ack);
     }
 
     public void emit(String event) {

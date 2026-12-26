@@ -104,7 +104,6 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
         }
 
         String action = data.getString("action");
-        Log.d("AAA", data.toString());
         if("notification global".equals(action)){
             String notifId = data.getString("nid");
             new LSDKAnalytics(this).postRecievedNotification(notifId, new Callback() {
@@ -283,7 +282,6 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
         Intent intent;
 
         //Log.i(TAG, "action : "  + action);
-        Log.d(TAG, "sendNotification: " + data.toString());
 
         boolean isLoggedIn = getSharedPreferences(LinuteConstants.SHARED_PREF_NAME, MODE_PRIVATE).getBoolean("isLoggedIn", false);
 
@@ -338,8 +336,6 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
                         ));
                     }
                 }
-
-                Log.d("AAA", data.getString("room", ""));
 
                 ChatRoom chatRoom = new ChatRoom(
                         data.getString("room", ""),
