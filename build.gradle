@@ -21,10 +21,6 @@ allprojects {
     repositories {
         google()
         mavenCentral()
-        maven { url 'https://jitpack.io' }
-        // Read-only JCenter. Still the only host for FFmpegAndroid and a few
-        // other 2016 libraries; keep it last so Maven Central wins.
-        maven { url 'https://jcenter.bintray.com' }
     }
 }
 
