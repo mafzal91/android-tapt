@@ -53,4 +53,12 @@
         <attr name="round_borderWidth" format="dimension" />
         <attr name="round_borderColor" format="color" />
     </declare-styleable>
+
+    <declare-styleable name="CircleButton">
+        <attr name="circle_mini" format="boolean" />
+        <attr name="circle_color" format="color" />
+        <attr name="circle_pressedColor" format="color" />
+        <!-- A plus when left out -->
+        <attr name="circle_icon" format="reference" />
+    </declare-styleable>
 </resources>

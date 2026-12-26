@@ -15,7 +15,7 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import com.getbase.floatingactionbutton.FloatingActionsMenu;
+import com.linute.linute.UtilsAndHelpers.CreateMenu;
 import com.linute.linute.MainContent.Chat.RoomsActivityFragment;
 import com.linute.linute.MainContent.CreateContent.CreateStatusActivity;
 import com.linute.linute.MainContent.CreateContent.Gallery.GalleryActivity;
@@ -60,7 +60,7 @@ public class DiscoverHolderFragment extends BaseFragment {
 
     private View mNotificationIndicator;
 
-    private FloatingActionsMenu mFloatingActionsMenu;
+    private CreateMenu mCreateMenu;
     private TextView mNotificationCount;
 
     public DiscoverHolderFragment() {
@@ -138,7 +138,7 @@ public class DiscoverHolderFragment extends BaseFragment {
                 //we will only load the other fragment if it is needed
                 //ex. we start on the campus tab. we won't load the friends tab until we swipe left
                 SingleVideoPlaybackManager.getInstance().stopPlayback();
-                if (mFloatingActionsMenu.isExpanded()) mFloatingActionsMenu.collapse();
+                if (mCreateMenu.isExpanded()) mCreateMenu.collapse();
                 loadFragmentAtPositionIfNeeded(position);
                 mInitiallyPresentedFragmentWasCampus = position == 0;
             }
@@ -166,19 +166,19 @@ public class DiscoverHolderFragment extends BaseFragment {
             }
         });
 
-        mFloatingActionsMenu = (FloatingActionsMenu) rootView.findViewById(R.id.create_menu);
+        mCreateMenu = (CreateMenu) rootView.findViewById(R.id.create_menu);
         final View fabCloseOverlay = rootView.findViewById(R.id.fab_close_overlay);
         fabCloseOverlay.setOnTouchListener(
                 new View.OnTouchListener() {
                     @Override
                     public boolean onTouch(View view, MotionEvent motionEvent) {
-                        if (mFloatingActionsMenu.isExpanded())
-                            mFloatingActionsMenu.collapse();
+                        if (mCreateMenu.isExpanded())
+                            mCreateMenu.collapse();
                         return false;
                     }
                 });
 
-        mFloatingActionsMenu.findViewById(R.id.create_camera).setOnClickListener(
+        mCreateMenu.findViewById(R.id.create_camera).setOnClickListener(
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -197,7 +197,7 @@ public class DiscoverHolderFragment extends BaseFragment {
                 }
         );
 
-        mFloatingActionsMenu.findViewById(R.id.create_upload).setOnClickListener(
+        mCreateMenu.findViewById(R.id.create_upload).setOnClickListener(
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -215,7 +215,7 @@ public class DiscoverHolderFragment extends BaseFragment {
                 }
         );
 
-        mFloatingActionsMenu.findViewById(R.id.create_text).setOnClickListener(
+        mCreateMenu.findViewById(R.id.create_text).setOnClickListener(
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View view) {
@@ -329,7 +329,7 @@ public class DiscoverHolderFragment extends BaseFragment {
         }
 
         mAppBarLayout.setExpanded(true, false);
-        mFloatingActionsMenu.collapse();
+        mCreateMenu.collapse();
     }
 
 

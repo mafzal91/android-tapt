@@ -11,7 +11,6 @@ import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.recyclerview.widget.RecyclerView;
 import android.view.View;
 
-import com.getbase.floatingactionbutton.FloatingActionsMenu;
 import com.linute.linute.MainContent.MainActivity;
 import com.linute.linute.R;
 
@@ -91,7 +90,7 @@ public class TutorialAnimations {
                         frag.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
                             @Override
                             public void onLayoutChange(View view, int i, int i1, int i2, int i3, int i4, int i5, int i6, int i7) {
-                                final FloatingActionsMenu createFab = (FloatingActionsMenu)activity.findViewById(R.id.create_menu);
+                                final CreateMenu createFab = (CreateMenu)activity.findViewById(R.id.create_menu);
                                 if(createFab != null){
                                     frag.removeOnLayoutChangeListener(this);
 

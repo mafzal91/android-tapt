@@ -14,7 +14,7 @@ import android.view.ViewGroup;
 import android.widget.Toast;
 
 import com.bumptech.glide.Glide;
-import com.getbase.floatingactionbutton.FloatingActionsMenu;
+import com.linute.linute.UtilsAndHelpers.CreateMenu;
 import com.linute.linute.API.LSDKEvents;
 import com.linute.linute.MainContent.CreateContent.CreateStatusActivity;
 import com.linute.linute.MainContent.CreateContent.Gallery.GalleryActivity;
@@ -66,7 +66,7 @@ public class TrendingPostsFragment extends BaseFeedFragment {
     // true once a load has finished without error, so an empty list means "no posts"
     private boolean mLoadSucceeded = false;
     private AppBarLayout vAppBarLayout;
-    private FloatingActionsMenu mFloatingActionsMenu;
+    private CreateMenu mCreateMenu;
 
 
     public static TrendingPostsFragment newInstance(GlobalChoiceItem item) {
@@ -119,19 +119,19 @@ public class TrendingPostsFragment extends BaseFeedFragment {
 
         mProgressBar = root.findViewById(R.id.progress_bar);
 
-        mFloatingActionsMenu = (FloatingActionsMenu) root.findViewById(R.id.create_menu);
+        mCreateMenu = (CreateMenu) root.findViewById(R.id.create_menu);
         final View fabCloseOverlay = root.findViewById(R.id.fab_close_overlay);
         fabCloseOverlay.setOnTouchListener(
                 new View.OnTouchListener() {
                     @Override
                     public boolean onTouch(View view, MotionEvent motionEvent) {
-                        if (mFloatingActionsMenu.isExpanded())
-                            mFloatingActionsMenu.collapse();
+                        if (mCreateMenu.isExpanded())
+                            mCreateMenu.collapse();
                         return false;
                     }
                 });
 
-        mFloatingActionsMenu.findViewById(R.id.create_camera).setOnClickListener(
+        mCreateMenu.findViewById(R.id.create_camera).setOnClickListener(
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -150,7 +150,7 @@ public class TrendingPostsFragment extends BaseFeedFragment {
                 }
         );
 
-        mFloatingActionsMenu.findViewById(R.id.create_upload).setOnClickListener(
+        mCreateMenu.findViewById(R.id.create_upload).setOnClickListener(
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -170,7 +170,7 @@ public class TrendingPostsFragment extends BaseFeedFragment {
                 }
         );
 
-        mFloatingActionsMenu.findViewById(R.id.create_text).setOnClickListener(
+        mCreateMenu.findViewById(R.id.create_text).setOnClickListener(
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View view) {
@@ -189,7 +189,7 @@ public class TrendingPostsFragment extends BaseFeedFragment {
 
 
         if (mGlobalItem.type == GlobalChoiceItem.TYPE_HEADER_FRIEND || mGlobalItem.type == GlobalChoiceItem.TYPE_HEADER_HOT) {
-            mFloatingActionsMenu.setVisibility(View.GONE);
+            mCreateMenu.setVisibility(View.GONE);
         }
 
         if (mGlobalItem.type == GlobalChoiceItem.TYPE_HEADER_FRIEND) {
