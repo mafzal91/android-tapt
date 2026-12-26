@@ -26,6 +26,8 @@ import com.bumptech.glide.RequestManager;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.bumptech.glide.signature.ObjectKey;
 import com.linute.linute.UtilsAndHelpers.RoundImageView;
+import com.linute.linute.MainContent.DiscoverFragment.BasePostFeedHolder;
+import com.linute.linute.MainContent.DiscoverFragment.PollViewHolder;
 import com.linute.linute.MainContent.DiscoverFragment.Poll;
 import com.linute.linute.MainContent.DiscoverFragment.Post;
 import com.linute.linute.MainContent.TaptUser.TaptUserProfileFragment;
@@ -40,6 +42,8 @@ import com.linute.linute.UtilsAndHelpers.Utils;
 import static android.text.util.Linkify.EMAIL_ADDRESSES;
 import static android.text.util.Linkify.WEB_URLS;
 import static com.linute.linute.MainContent.DiscoverFragment.Post.POST_TYPE_IMAGE;
+
+import java.util.List;
 
 /**
  * Created by Arman on 1/13/16.
@@ -77,6 +81,8 @@ public class FeedDetailAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
     private String contextMenuId = null;
 
     private boolean mShowPost = true;
+
+    private static final Object COMMENT_COUNT = new Object();
 
     public FeedDetailAdapter(BaseFeedDetail feedDetail, RequestManager manager, Context context, boolean showPost) {
         this.context = context;
@@ -173,6 +179,22 @@ public class FeedDetailAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
         } else if (holder instanceof FeedDetailHeaderPollViewHolder){
             ((FeedDetailHeaderPollViewHolder) holder).bindView((Poll) mFeedDetail.getFeedItem());
         }
+    }
+
+    @Override
+    public void onBindViewHolder(RecyclerView.ViewHolder holder, int position, List<Object> payloads) {
+        if (payloads.isEmpty()) {
+            onBindViewHolder(holder, position);
+        } else if (holder instanceof BasePostFeedHolder) {
+            ((BasePostFeedHolder) holder).bindCommentCount();
+        } else if (holder instanceof PollViewHolder) {
+            ((PollViewHolder) holder).bindCommentCount();
+        }
+    }
+
+    /** Shows the new number of comments on the post, which articles don't have here. */
+    public void commentCountChanged() {
+        if (mShowPost) notifyItemChanged(0, COMMENT_COUNT);
     }
 
     @Override

@@ -70,13 +70,22 @@ public class PollViewHolder extends RecyclerView.ViewHolder implements RatingBar
     }
 
 
+    public void bindCommentCount() {
+        vCommentsText.setText(String.valueOf(mPoll.getNumberOfComments()));
+
+        if (mPoll.getNumberOfComments() > 0) {
+            vCommentIcon.clearColorFilter();
+        } else {
+            vCommentIcon.setColorFilter(mGreyColor, PorterDuff.Mode.SRC_ATOP);
+        }
+    }
+
     public void bindView(Poll p) {
         mPoll = p;
         RatingBar b;
         vTitle.setText(p.getTitle());
 
         vVotes.setText(String.valueOf(p.getTotalCount()));
-        vCommentsText.setText(String.valueOf(mPoll.getNumberOfComments()));
 
         while (p.getPollChoiceItems().size() > mRatingBars.size()) {
             b = new RatingBar(itemView.getContext());
@@ -90,11 +99,7 @@ public class PollViewHolder extends RecyclerView.ViewHolder implements RatingBar
             vRatingBarsContainer.removeViewAt(vRatingBarsContainer.getChildCount() - 1);
         }
 
-        if (mPoll.getNumberOfComments() > 0) {
-            vCommentIcon.clearColorFilter();
-        } else {
-            vCommentIcon.setColorFilter(mGreyColor, PorterDuff.Mode.SRC_ATOP);
-        }
+        bindCommentCount();
 
         PollChoiceItem item;
         for (int i = 0; i < p.getPollChoiceItems().size(); i++) {
