@@ -1544,6 +1544,7 @@ public class FeedDetailPage extends BaseFragment implements QueryTokenReceiver, 
                                         mFeedDetailAdapter.notifyDataSetChanged();
                                     } else {
                                         mFeedDetailAdapter.notifyItemInserted(mFeedDetail.getComments().size());
+                                        mFeedDetailAdapter.commentCountChanged();
                                     }
 
                                     if (mFeedDetailLLM.findLastVisibleItemPosition() != mFeedDetail.getComments().size()) {
@@ -1715,6 +1716,7 @@ public class FeedDetailPage extends BaseFragment implements QueryTokenReceiver, 
                                         mFeedDetailAdapter.notifyItemRemoved(in);
                                         mFeedDetailAdapter.notifyItemRangeChanged(in, mFeedDetail.getComments().size());
                                         mFeedDetail.removeComment();
+                                        mFeedDetailAdapter.commentCountChanged();
 
                                         Toast.makeText(act, "Comment deleted", Toast.LENGTH_SHORT).show();
                                     }

@@ -116,12 +116,18 @@ public abstract class BasePostFeedHolder extends RecyclerView.ViewHolder impleme
         vPostTime.setText(post.getPostTime());
         vLikesHeart.setChecked(post.isPostLiked());
         vLikesText.setText(String.valueOf(post.getNumLike()));
-        vCommentText.setText(String.valueOf(post.getNumOfComments()));
 
         if (vPrivacyChanged != null)
             vPrivacyChanged.setVisibility(post.isPrivacyChanged() ? View.VISIBLE : View.GONE);
 
-        if (post.getNumOfComments() > 0) {
+        bindCommentCount();
+    }
+
+    /** Only the number, so a picture doesn't flash and a video keeps playing. */
+    public void bindCommentCount() {
+        vCommentText.setText(String.valueOf(mPost.getNumOfComments()));
+
+        if (mPost.getNumOfComments() > 0) {
             ((ImageView) vCommentButton.findViewById(R.id.postComments)).clearColorFilter();
         } else if (mContext != null) {
             ((ImageView) vCommentButton.findViewById(R.id.postComments))
