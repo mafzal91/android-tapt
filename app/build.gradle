@@ -32,8 +32,8 @@ android {
         minSdk 24
         targetSdk 36
         // Bump both values for every new distribution (see docs/DISTRIBUTION.md).
-        versionCode 48
-        versionName "1.7.7.6"
+        versionCode 49
+        versionName "1.7.7.7"
         multiDexEnabled true
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         buildConfigField "long", "TIMESTAMP", System.currentTimeMillis() + "L"
