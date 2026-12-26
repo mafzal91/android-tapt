@@ -2,7 +2,6 @@ package com.linute.linute.MainContent.UpdateFragment;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.os.AsyncTask;
 import androidx.recyclerview.widget.RecyclerView;
 import android.util.Log;
 import android.view.LayoutInflater;
@@ -38,6 +37,8 @@ import java.util.Map;
 import okhttp3.Call;
 import okhttp3.Callback;
 import okhttp3.Response;
+
+import io.reactivex.rxjava3.schedulers.Schedulers;
 
 /**
  * Created by QiFeng on 1/6/16.
@@ -337,7 +338,7 @@ public class UpdatesAdapter extends SectionedRecyclerViewAdapter<RecyclerView.Vi
         }
 
         private void sendReadAsync(final String id) {
-            AsyncTask.execute(new Runnable() {
+            Schedulers.single().scheduleDirect(new Runnable() {
                 @Override
                 public void run() {
                         JSONObject obj = new JSONObject();

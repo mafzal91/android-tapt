@@ -11,7 +11,6 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.net.Uri;
-import android.os.AsyncTask;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import androidx.annotation.Nullable;
@@ -47,6 +46,8 @@ import java.util.Random;
 import okhttp3.Call;
 import okhttp3.Callback;
 import okhttp3.Response;
+
+import io.reactivex.rxjava3.schedulers.Schedulers;
 
 public class ChangeProfileImageFragment extends Fragment {
 
@@ -107,7 +108,7 @@ public class ChangeProfileImageFragment extends Fragment {
                     return; //no edits to image
 
                 showProgress(true);
-                AsyncTask.execute(new Runnable() {
+                Schedulers.io().scheduleDirect(new Runnable() {
                     @Override
                     public void run() {
                         saveImage();
