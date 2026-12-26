@@ -216,7 +216,8 @@ public class ViewFullScreenFragment extends BaseFragment {
     public void onViewCreated(View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
-        if (mPostType == Post.POST_TYPE_IMAGE || mPostType == Post.POST_TYPE_STATUS) {
+        // Not only pictures: an article's post shows its cover in the feed and has its own type
+        if (mPostType != Post.POST_TYPE_VIDEO) {
             vVideoParent.setVisibility(View.GONE);
             vImage.setVisibility(View.VISIBLE);
             vVideoLoadingIndicator.setVisibility(View.GONE);
@@ -243,7 +244,7 @@ public class ViewFullScreenFragment extends BaseFragment {
                         }
                     })
                     .into(vImage);
-        } else if (mPostType == Post.POST_TYPE_VIDEO) {
+        } else {
 
             SingleVideoPlaybackManager.getInstance().playNewVideo(vTextureVideoView, mLink);
             vVideoParent.setVisibility(View.VISIBLE);
