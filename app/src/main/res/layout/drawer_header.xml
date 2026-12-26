@@ -11,7 +11,7 @@
 >
 
 
-    <de.hdodenhof.circleimageview.CircleImageView
+    <com.linute.linute.UtilsAndHelpers.RoundImageView
         android:id="@+id/navigation_header_profile_image"
         android:layout_width="@dimen/nav_header_profile_side"
         android:layout_height="@dimen/nav_header_profile_side"
@@ -19,7 +19,7 @@
         android:layout_marginBottom="8dp"
         android:layout_marginTop="16dp"
         android:src="@drawable/group_icon_inbox"
-        app:civ_border_color="#225f83"/>
+        app:round_borderColor="#225f83"/>
 
     <TextView
         android:id="@+id/drawerHeader_name"

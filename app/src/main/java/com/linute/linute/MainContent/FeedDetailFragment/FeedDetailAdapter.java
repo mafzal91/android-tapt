@@ -25,6 +25,7 @@ import android.widget.TextView;
 import com.bumptech.glide.RequestManager;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.bumptech.glide.signature.ObjectKey;
+import com.linute.linute.UtilsAndHelpers.RoundImageView;
 import com.linute.linute.MainContent.DiscoverFragment.Poll;
 import com.linute.linute.MainContent.DiscoverFragment.Post;
 import com.linute.linute.MainContent.TaptUser.TaptUserProfileFragment;
@@ -35,7 +36,6 @@ import com.linute.linute.UtilsAndHelpers.BaseTaptActivity;
 import com.linute.linute.UtilsAndHelpers.DoubleTouchListener;
 import com.linute.linute.UtilsAndHelpers.LinuteConstants;
 import com.linute.linute.UtilsAndHelpers.Utils;
-import com.makeramen.roundedimageview.RoundedImageView;
 
 import static android.text.util.Linkify.EMAIL_ADDRESSES;
 import static android.text.util.Linkify.WEB_URLS;
@@ -570,13 +570,13 @@ public class FeedDetailAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 
     public class FeedDetailViewHolderImage extends BaseFeedDetailViewHolder {
 
-        protected RoundedImageView vImageView;
+        protected RoundImageView vImageView;
         private String mImageUrl;
 
 
         public FeedDetailViewHolderImage(View itemView) {
             super(itemView);
-            vImageView = new RoundedImageView(context);
+            vImageView = new RoundImageView(context);
             int size = (int) context.getResources().getDimension(R.dimen.comment_image_size);
             vImageView.setLayoutParams(new ViewGroup.LayoutParams(size, size));
             vImageView.setScaleType(ImageView.ScaleType.CENTER_CROP);

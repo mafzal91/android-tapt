@@ -36,6 +36,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.bumptech.glide.Glide;
+import com.linute.linute.UtilsAndHelpers.ObjectIds;
 import com.linute.linute.MainContent.Uploading.PendingUploadPost;
 import com.linute.linute.ModesDisabled;
 import com.linute.linute.R;
@@ -45,7 +46,6 @@ import com.linute.linute.UtilsAndHelpers.CustomBackPressedEditText;
 import com.linute.linute.UtilsAndHelpers.LinuteConstants;
 import com.linute.linute.UtilsAndHelpers.Utils;
 
-import org.bson.types.ObjectId;
 
 public class CreateStatusActivity extends BaseSocketActivity implements View.OnClickListener {
     public static final String TAG = CreateStatusActivity.class.getSimpleName();
@@ -407,7 +407,7 @@ public class CreateStatusActivity extends BaseSocketActivity implements View.OnC
         if (image != null) {
             PendingUploadPost post =
                     new PendingUploadPost(
-                            ObjectId.get().toString(),
+                            ObjectIds.next(),
                             mSharedPreferences.getString("collegeId", ""),
                             (vAnonPost.isChecked() ? 1 : 0),
                             vAnonComments.isChecked() ? 1 : 0,

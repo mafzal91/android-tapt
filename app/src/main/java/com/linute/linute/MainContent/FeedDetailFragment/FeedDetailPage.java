@@ -45,6 +45,7 @@ import com.linkedin.android.spyglass.tokenization.impl.WordTokenizer;
 import com.linkedin.android.spyglass.tokenization.impl.WordTokenizerConfig;
 import com.linkedin.android.spyglass.tokenization.interfaces.QueryTokenReceiver;
 import com.linkedin.android.spyglass.ui.MentionsEditText;
+import com.linute.linute.UtilsAndHelpers.RoundImageView;
 import com.linute.linute.API.API_Methods;
 import com.linute.linute.API.LSDKEvents;
 import com.linute.linute.API.LSDKFriends;
@@ -84,7 +85,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import de.hdodenhof.circleimageview.CircleImageView;
 import io.socket.emitter.Emitter;
 import okhttp3.Call;
 import okhttp3.Callback;
@@ -1448,12 +1448,12 @@ public class FeedDetailPage extends BaseFragment implements QueryTokenReceiver, 
 
         public class MentionedPersonViewHolder extends RecyclerView.ViewHolder {
 
-            public CircleImageView mProfileImageView;
+            public RoundImageView mProfileImageView;
             public TextView mName;
 
             public MentionedPersonViewHolder(View itemView) {
                 super(itemView);
-                mProfileImageView = (CircleImageView) itemView.findViewById(R.id.mentioned_person_profile_image);
+                mProfileImageView = (RoundImageView) itemView.findViewById(R.id.mentioned_person_profile_image);
                 mName = (TextView) itemView.findViewById(R.id.mentioned_person_name);
             }
 

@@ -30,6 +30,7 @@ import android.widget.EditText;
 import android.widget.TextView;
 
 import com.bumptech.glide.Glide;
+import com.linute.linute.UtilsAndHelpers.ObjectIds;
 import com.linute.linute.API.API_Methods;
 import com.linute.linute.API.LSDKChat;
 import com.linute.linute.MainContent.CreateContent.Gallery.GalleryActivity;
@@ -46,7 +47,6 @@ import com.linute.linute.UtilsAndHelpers.LoadMoreViewHolder;
 import com.linute.linute.UtilsAndHelpers.SocketListener;
 import com.linute.linute.UtilsAndHelpers.Utils;
 
-import org.bson.types.ObjectId;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -765,7 +765,7 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
                     JSONArray video = new JSONArray();
                     video.put(Utils.encodeFileBase64(new File(mVideoUri.getPath())));
 
-                    String messageId = ObjectId.get().toString();
+                    String messageId = ObjectIds.next();
                     postData.put("id", messageId);
                     postData.put("videos", video);
                     postData.put("type", "2");
@@ -825,7 +825,7 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
                             MediaStore.Images.Media.getBitmap(getActivity().getContentResolver()
                                     , mImageUri)));
 
-                    String messageId = ObjectId.get().toString();
+                    String messageId = ObjectIds.next();
                     postData.put("id", messageId);
                     postData.put("images", images);
                     postData.put("type", mAttachType);
@@ -985,7 +985,7 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
                         //room doesn't exist
                         if (mRoomId.equals("null")) {
                             mRoomExists = RoomExists.DoesntExist;
-                            mRoomId = ObjectId.get().toString();
+                            mRoomId = ObjectIds.next();
                             joinRoom(activity, true);
                             mCanLoadMore = false;
                             mChatAdapter.setFooterState(LoadMoreViewHolder.STATE_END);
@@ -1596,7 +1596,7 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
         }
 
 
-        String messageId = ObjectId.get().toString();
+        String messageId = ObjectIds.next();
 
 
         newMessage = new JSONObject();
@@ -1634,7 +1634,7 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
     }
 
     private void createRoom(final String message) {
-//        roomId = ObjectId.get().toString();
+//        roomId = ObjectIds.next();
 
         final BaseTaptActivity activity = (BaseTaptActivity) getActivity();
 //        joinRoom(activity, false);
@@ -1659,7 +1659,7 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
         users.put(mUserId);
 
         try {
-            newMessage.put("id", ObjectId.get().toString());
+            newMessage.put("id", ObjectIds.next());
             newMessage.put("room", mRoomId);
             newMessage.put("users", users);
             newMessage.put("message", message);

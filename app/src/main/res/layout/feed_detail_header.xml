@@ -21,7 +21,7 @@
             android:scaleType="centerCrop"
             android:src="@drawable/image_loading_background" />
 
-        <com.makeramen.roundedimageview.RoundedImageView
+        <ImageView
             android:id="@+id/privacy_changed"
             android:layout_width="16dp"
             android:layout_height="16dp"

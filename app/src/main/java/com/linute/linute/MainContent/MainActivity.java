@@ -34,6 +34,7 @@ import android.widget.Toast;
 import com.bumptech.glide.Glide;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.bumptech.glide.signature.ObjectKey;
+import com.linute.linute.UtilsAndHelpers.RoundImageView;
 import com.linute.linute.API.API_Methods;
 import com.linute.linute.API.PushDevices;
 import com.linute.linute.API.SessionExpiry;
@@ -86,7 +87,6 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.Collections;
 
-import de.hdodenhof.circleimageview.CircleImageView;
 import io.socket.client.Socket;
 import io.socket.emitter.Emitter;
 
@@ -513,7 +513,7 @@ public class MainActivity extends BaseTaptActivity {
                 .override(size, size) //change image to the size we want
                 .placeholder(R.drawable.image_loading_background)
                 .diskCacheStrategy(DiskCacheStrategy.RESOURCE) //only cache the scaled image
-                .into((CircleImageView) header.findViewById(R.id.navigation_header_profile_image));
+                .into((RoundImageView) header.findViewById(R.id.navigation_header_profile_image));
     }
 
     public void noInternet() {

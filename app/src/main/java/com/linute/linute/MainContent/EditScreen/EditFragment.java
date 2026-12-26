@@ -47,6 +47,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.bumptech.glide.Glide;
+import com.linute.linute.UtilsAndHelpers.ObjectIds;
 import com.linute.linute.API.LSDKMisc;
 import com.linute.linute.MainContent.EditScreen.PostOptions.ContentType;
 import com.linute.linute.MainContent.EditScreen.Tools.CommentPrivacyTool;
@@ -71,7 +72,6 @@ import com.linute.linute.UtilsAndHelpers.VideoClasses.TextureVideoView;
 import com.linute.linute.UtilsAndHelpers.VideoExport;
 import com.linute.linute.UtilsAndHelpers.LocationPermissions;
 
-import org.bson.types.ObjectId;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -921,7 +921,7 @@ public class EditFragment extends BaseFragment {
 
                                 PendingUploadPost pendingUploadPost =
                                         new PendingUploadPost(
-                                                ObjectId.get().toString(),
+                                                ObjectIds.next(),
                                                 mCollegeId,
                                                 (options.postAsAnon ? 1 : 0),
                                                 options.isAnonCommentsDisabled ? 0 : 1,
@@ -1251,7 +1251,7 @@ public class EditFragment extends BaseFragment {
 
 
         PendingUploadPost post = new PendingUploadPost(
-                ObjectId.get().toString(),
+                ObjectIds.next(),
                 mCollegeId,
                 options.postAsAnon ? 1 : 0,
                 options.isAnonCommentsDisabled ? 0 : 1,
