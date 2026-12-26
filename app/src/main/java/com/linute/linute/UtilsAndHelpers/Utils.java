@@ -13,6 +13,7 @@ import android.util.Log;
 import android.widget.Toast;
 
 import com.bumptech.glide.signature.ObjectKey;
+import com.linute.linute.AnonChat.AnonChats;
 import com.linute.linute.BuildConfig;
 import com.linute.linute.R;
 
@@ -181,6 +182,9 @@ public class Utils {
         pref.putString("userName", null);
         pref.putLong("timestamp", 0);
         pref.apply();
+
+        // Every way of signing out comes through here
+        AnonChats.signedOut();
     }
 
     public static void deleteTempSharedPreference(SharedPreferences temp1) {
