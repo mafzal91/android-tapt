@@ -244,4 +244,14 @@
     <string name="share_banned">You have been banned from posting</string>
 
     <string name="profile_not_available">This profile isn\'t available</string>
+
+    <string name="try_again">Try again</string>
+
+    <!-- Anonymous chat: the terms -->
+    <string name="anon_terms_title">House rules first</string>
+    <string name="anon_terms_body">Before you chat, read our terms. The short version: a mask is no excuse to be awful.</string>
+    <string name="anon_terms_link">Read the terms</string>
+    <string name="anon_terms_agree">I agree</string>
+    <string name="anon_terms_not_now">Not now</string>
+    <string name="anon_terms_changed">The rules just changed. Have another look.</string>
 </resources>
