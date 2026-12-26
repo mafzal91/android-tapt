@@ -976,4 +976,6 @@ limitations under the License.\n\n
     <string name="share_video_length">Whoa there! Videos need to be between 2 and 30 seconds</string>
     <string name="share_sign_in_first">Sign in and we\'ll get your post ready 🙌</string>
     <string name="share_banned">You have been banned from posting</string>
+
+    <string name="profile_not_available">This profile isn\'t available</string>
 </resources>
