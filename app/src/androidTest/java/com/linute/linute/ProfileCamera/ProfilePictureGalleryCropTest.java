@@ -37,7 +37,7 @@ public class ProfilePictureGalleryCropTest {
             cropView.measure(size, size);
             cropView.layout(0, 0, 500, 500);
             view.set(cropView);
-            ProfilePictureGalleryFragment.showPicked(cropView, Uri.fromFile(image));
+            ProfilePictureGalleryFragment.showPicked(cropView, Uri.fromFile(image), () -> {});
         });
 
         Bitmap loaded = waitForBitmap(view.get());

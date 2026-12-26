@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.widget.Toolbar;
@@ -18,14 +19,20 @@ import android.view.ViewGroup;
 import android.widget.Toast;
 
 import com.bumptech.glide.Glide;
+import com.bumptech.glide.load.DataSource;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
+import com.bumptech.glide.load.engine.GlideException;
 import com.bumptech.glide.load.resource.bitmap.DownsampleStrategy;
+import com.bumptech.glide.request.RequestListener;
+import com.bumptech.glide.request.target.Target;
 import com.linute.linute.R;
 import com.linute.linute.UtilsAndHelpers.BaseFragment;
 import com.linute.linute.UtilsAndHelpers.ImageUtils;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
 import java.util.Date;
 
 import io.reactivex.rxjava3.core.Completable;
@@ -90,7 +97,7 @@ public class ProfilePictureGalleryFragment extends BaseFragment{
     public void onActivityResult(int requestCode, int resultCode, Intent data) {
         if (requestCode == REQUEST_PICK) {
             if (resultCode == Activity.RESULT_OK) {
-                showPicked(vCropView, data.getData());
+                showPicked(vCropView, data.getData(), this::pickAgain);
             } else {
                 if (getActivity() != null) getActivity().finish();
             }
@@ -99,11 +106,18 @@ public class ProfilePictureGalleryFragment extends BaseFragment{
         }
     }
 
+    private void pickAgain() {
+        if (!isAdded() || isStateSaved()) return;
+        Glide.with(vCropView).clear(vCropView); // or it tries the bad one again when the picker closes
+        Toast.makeText(getActivity(), R.string.crop_open_failed, Toast.LENGTH_SHORT).show();
+        ImageUtils.pickUsing(this, REQUEST_PICK);
+    }
+
     /** Loads the picked image at about the size of the square it is cropped to. */
     @VisibleForTesting
-    static void showPicked(CropView cropView, Uri uri) {
+    static void showPicked(CropView cropView, Uri uri, Runnable onFailed) {
         if (cropView.getSide() == 0) {
-            OneShotPreDrawListener.add(cropView, () -> showPicked(cropView, uri));
+            OneShotPreDrawListener.add(cropView, () -> showPicked(cropView, uri, onFailed));
             return;
         }
         Glide.with(cropView)
@@ -115,6 +129,21 @@ public class ProfilePictureGalleryFragment extends BaseFragment{
                 .override(cropView.getSide())
                 .dontTransform()
                 .disallowHardwareConfig() // crop() reads the pixels
+                .listener(new RequestListener<Bitmap>() {
+                    @Override
+                    public boolean onLoadFailed(@Nullable GlideException e, Object model,
+                                                @NonNull Target<Bitmap> target, boolean isFirstResource) {
+                        cropView.post(onFailed); // Glide allows no other load from in here
+                        return false;
+                    }
+
+                    @Override
+                    public boolean onResourceReady(@NonNull Bitmap resource, @NonNull Object model,
+                                                   Target<Bitmap> target, @NonNull DataSource dataSource,
+                                                   boolean isFirstResource) {
+                        return false;
+                    }
+                })
                 .into(cropView);
     }
 
@@ -128,7 +157,10 @@ public class ProfilePictureGalleryFragment extends BaseFragment{
         mSubscription = Completable
                 .fromAction(() -> {
                     try (FileOutputStream out = new FileOutputStream(croppedFile)) {
-                        cropped.compress(Bitmap.CompressFormat.JPEG, 100, out);
+                        writeJpeg(cropped, out);
+                    } catch (IOException e) {
+                        croppedFile.delete();
+                        throw e;
                     }
                 })
                 .subscribeOn(io())
@@ -146,6 +178,12 @@ public class ProfilePictureGalleryFragment extends BaseFragment{
                         Toast.makeText(getActivity(), R.string.crop_save_failed, Toast.LENGTH_SHORT).show();
                     }
                 });
+    }
+
+    @VisibleForTesting
+    static void writeJpeg(Bitmap bitmap, OutputStream out) throws IOException {
+        // It doesn't throw when the storage is full, for one
+        if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 100, out)) throw new IOException("compress failed");
     }
 
     @Override

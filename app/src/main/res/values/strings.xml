@@ -161,6 +161,7 @@
 
     <string name="action_send">Send</string>
     <string name="prompt_message">Type a message…</string>
+    <string name="crop_open_failed">Couldn\'t open this picture</string>
     <string name="crop_save_failed">Couldn\'t save the picture</string>
     <string name="error_connect">Failed to connect with server. Make sure you have internet!
     </string>
