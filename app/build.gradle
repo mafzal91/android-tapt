@@ -1,4 +1,5 @@
 apply plugin: 'com.android.application'
+apply plugin: 'org.jetbrains.kotlin.android'
 
 def hasFirebaseConfig = file('google-services.json').isFile()
 if (hasFirebaseConfig) {
@@ -89,6 +90,13 @@ android {
     }
     lint {
         abortOnError false
+    }
+}
+
+kotlin {
+    compilerOptions {
+        // Same as compileOptions above; the build fails when they differ
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
 }
 
