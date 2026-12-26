@@ -2,16 +2,20 @@ package com.linute.linute.ProfileCamera;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.widget.Toolbar;
+import androidx.core.view.OneShotPreDrawListener;
+
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ImageView;
+import android.widget.Toast;
 
 import com.bumptech.glide.Glide;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
@@ -19,17 +23,14 @@ import com.bumptech.glide.load.resource.bitmap.DownsampleStrategy;
 import com.linute.linute.R;
 import com.linute.linute.UtilsAndHelpers.BaseFragment;
 import com.linute.linute.UtilsAndHelpers.ImageUtils;
-import com.lyft.android.scissors.BitmapLoader;
-import com.lyft.android.scissors.CropView;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.util.Date;
 
 import io.reactivex.rxjava3.core.Completable;
 import io.reactivex.rxjava3.disposables.Disposable;
-import io.reactivex.rxjava3.functions.Action;
 
-import static android.graphics.Bitmap.CompressFormat.JPEG;
 import static io.reactivex.rxjava3.android.schedulers.AndroidSchedulers.mainThread;
 import static io.reactivex.rxjava3.schedulers.Schedulers.io;
 
@@ -41,23 +42,6 @@ public class ProfilePictureGalleryFragment extends BaseFragment{
     public static final String TAG = ProfilePictureGalleryFragment.class.getSimpleName();
 
     private static final int REQUEST_PICK = 123;
-
-    // Loads the picked image at about the crop viewport's size, like scissors' own loader.
-    private static final BitmapLoader GLIDE_LOADER = new BitmapLoader() {
-        @Override
-        public void load(@Nullable Object model, ImageView view) {
-            CropView cropView = (CropView) view;
-            Glide.with(cropView)
-                    .asBitmap()
-                    .load(model)
-                    .skipMemoryCache(true)
-                    .diskCacheStrategy(DiskCacheStrategy.NONE)
-                    .downsample(DownsampleStrategy.CENTER_OUTSIDE)
-                    .override(cropView.getViewportWidth(), cropView.getViewportHeight())
-                    .dontTransform()
-                    .into(cropView);
-        }
-    };
 
     private CropView vCropView;
     private Disposable mSubscription;
@@ -115,35 +99,51 @@ public class ProfilePictureGalleryFragment extends BaseFragment{
         }
     }
 
+    /** Loads the picked image at about the size of the square it is cropped to. */
     @VisibleForTesting
     static void showPicked(CropView cropView, Uri uri) {
-        // Not setImageURI: scissors then picks its own Glide loader, which is built
-        // for Glide 3 and crashes (NoSuchMethodError) on the Glide version we use.
-        cropView.extensions().using(GLIDE_LOADER).load(uri);
+        if (cropView.getSide() == 0) {
+            OneShotPreDrawListener.add(cropView, () -> showPicked(cropView, uri));
+            return;
+        }
+        Glide.with(cropView)
+                .asBitmap()
+                .load(uri)
+                .skipMemoryCache(true)
+                .diskCacheStrategy(DiskCacheStrategy.NONE)
+                .downsample(DownsampleStrategy.CENTER_OUTSIDE)
+                .override(cropView.getSide())
+                .dontTransform()
+                .disallowHardwareConfig() // crop() reads the pixels
+                .into(cropView);
     }
 
     private void cropView() {
         if (getActivity() == null) return;
 
+        final Bitmap cropped = vCropView.crop();
+        if (cropped == null) return; // still loading
         final File croppedFile = new File(getActivity().getCacheDir(), new Date().getTime() + "");
 
         mSubscription = Completable
-                .fromFuture(vCropView.extensions()
-                        .crop()
-                        .quality(100)
-                        .format(JPEG)
-                        .into(croppedFile))
+                .fromAction(() -> {
+                    try (FileOutputStream out = new FileOutputStream(croppedFile)) {
+                        cropped.compress(Bitmap.CompressFormat.JPEG, 100, out);
+                    }
+                })
                 .subscribeOn(io())
                 .observeOn(mainThread())
-                .subscribe(new Action() {
-                    @Override
-                    public void run() {
-                        ProfileCameraActivity activity = (ProfileCameraActivity) getActivity();
-                        if (activity != null) {
-                            activity.replaceFragment(
-                                    ConfirmProfilePicture.newInstance(Uri.fromFile(croppedFile))
-                            );
-                        }
+                .subscribe(() -> {
+                    ProfileCameraActivity activity = (ProfileCameraActivity) getActivity();
+                    if (activity != null) {
+                        activity.replaceFragment(
+                                ConfirmProfilePicture.newInstance(Uri.fromFile(croppedFile))
+                        );
+                    }
+                }, e -> {
+                    Log.e(TAG, "Can't save the cropped picture", e);
+                    if (getActivity() != null) {
+                        Toast.makeText(getActivity(), R.string.crop_save_failed, Toast.LENGTH_SHORT).show();
                     }
                 });
     }
