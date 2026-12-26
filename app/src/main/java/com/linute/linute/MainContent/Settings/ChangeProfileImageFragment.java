@@ -21,6 +21,7 @@ import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import com.bumptech.glide.Glide;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
@@ -47,6 +48,9 @@ import okhttp3.Call;
 import okhttp3.Callback;
 import okhttp3.Response;
 
+import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
+import io.reactivex.rxjava3.core.Single;
+import io.reactivex.rxjava3.disposables.Disposable;
 import io.reactivex.rxjava3.schedulers.Schedulers;
 
 public class ChangeProfileImageFragment extends Fragment {
@@ -63,6 +67,7 @@ public class ChangeProfileImageFragment extends Fragment {
     private SharedPreferences mSharedPreferences;
     private ProgressBar mProgressBar;
     private Uri mImageUri;
+    private Disposable mEncoding;
 
 
     @Nullable
@@ -108,12 +113,7 @@ public class ChangeProfileImageFragment extends Fragment {
                     return; //no edits to image
 
                 showProgress(true);
-                Schedulers.io().scheduleDirect(new Runnable() {
-                    @Override
-                    public void run() {
-                        saveImage();
-                    }
-                });
+                saveImage();
             }
         });
     }
@@ -157,37 +157,34 @@ public class ChangeProfileImageFragment extends Fragment {
 
 
     private void saveImage() {
+        // Leaving the screen before the upload starts cancels it
+        final Context context = getActivity().getApplicationContext();
+        final Uri uri = mImageUri;
+        mEncoding = Single
+                .fromCallable(() -> Utils.encodeImageBase64(
+                        Bitmap.createScaledBitmap(
+                                MediaStore.Images.Media.getBitmap(context.getContentResolver(), uri),
+                                1080, 1080, false)))
+                .subscribeOn(Schedulers.io())
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(this::upload, e -> {
+                    Log.e(TAG, "Can't read the picture", e);
+                    Toast.makeText(getActivity(), R.string.crop_open_failed, Toast.LENGTH_SHORT).show();
+                    showProgress(false);
+                });
+    }
 
+    private void upload(String image) {
+        final EditProfileInfoActivity activity = (EditProfileInfoActivity) getActivity();
         Map<String, Object> userInfo = new HashMap<>();
+        userInfo.put("profileImage", image);
 
-        try {
-            userInfo.put("profileImage",
-                    Utils.encodeImageBase64(
-                            Bitmap.createScaledBitmap(
-                                    MediaStore.Images.Media.getBitmap(getActivity().getContentResolver(), mImageUri),
-                                    1080, 1080, false)));
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-
-        if (!userInfo.containsKey("profileImage")){
-            Bitmap map = mImageView.getDrawingCache();
-            userInfo.put("profileImage", Utils.encodeImageBase64(map));
-        }
-
-        if (getActivity() == null)
-            return;
-
-        new LSDKUser(getActivity()).updateUserInfo(userInfo, null, new Callback() {
+        new LSDKUser(activity).updateUserInfo(userInfo, null, new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
-                if (getActivity() == null) return;
-                getActivity().runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        Utils.showBadConnectionToast(getActivity());
-                        showProgress(false);
-                    }
+                activity.runOnUiThread(() -> {
+                    Utils.showBadConnectionToast(activity);
+                    if (isOnScreen()) showProgress(false);
                 });
             }
 
@@ -200,42 +197,41 @@ public class ChangeProfileImageFragment extends Fragment {
 
                         mHasChangedImage = false;
 
-                        final EditProfileInfoActivity activity = (EditProfileInfoActivity) getActivity();
-                        if (activity == null) return;
-                        activity.runOnUiThread(new Runnable() {
-                            @Override
-                            public void run() {
-                                Utils.showSavedToast(activity);
-                                showProgress(false);
-
-                                activity.setMainActivityNeedsToUpdate(true);
-                                getFragmentManager().popBackStack();
-                            }
+                        activity.runOnUiThread(() -> {
+                            Utils.showSavedToast(activity);
+                            activity.setMainActivityNeedsToUpdate(true);
+                            if (!isOnScreen()) return;
+                            showProgress(false);
+                            getFragmentManager().popBackStack();
                         });
                     } catch (JSONException e) {
                         e.printStackTrace();
-                        if (getActivity() == null) return;
-                        getActivity().runOnUiThread(new Runnable() {
-                            @Override
-                            public void run() {
-                                Utils.showServerErrorToast(getActivity());
-                                showProgress(false);
-                            }
-                        });
+                        serverError();
                     }
                 } else {
                     Log.v(TAG, response.body().string());
-                    if (getActivity() == null) return;
-                    getActivity().runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            Utils.showServerErrorToast(getActivity());
-                            showProgress(false);
-                        }
-                    });
+                    serverError();
                 }
             }
+
+            private void serverError() {
+                activity.runOnUiThread(() -> {
+                    Utils.showServerErrorToast(activity);
+                    if (isOnScreen()) showProgress(false);
+                });
+            }
         });
+    }
+
+    /** False once the person has left, which can be while the picture uploads. */
+    private boolean isOnScreen() {
+        return isAdded() && getView() != null;
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        if (mEncoding != null) mEncoding.dispose();
     }
 
 
