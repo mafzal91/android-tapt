@@ -5,7 +5,6 @@ import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.media.MediaPlayer;
 import android.net.Uri;
-import android.os.AsyncTask;
 import android.os.Bundle;
 import androidx.annotation.Nullable;
 import android.view.LayoutInflater;
@@ -34,6 +33,8 @@ import com.linute.linute.UtilsAndHelpers.VideoClasses.TextureVideoView;
 
 import org.json.JSONException;
 import org.json.JSONObject;
+
+import io.reactivex.rxjava3.schedulers.Schedulers;
 
 import static android.content.Context.MODE_PRIVATE;
 
@@ -306,7 +307,7 @@ public class ViewFullScreenFragment extends BaseFragment {
     private void sendImpressionsAsync(final String id) {
         if (id == null) return;
 
-        AsyncTask.execute(new Runnable() {
+        Schedulers.single().scheduleDirect(new Runnable() {
             @Override
             public void run() {
                 try {

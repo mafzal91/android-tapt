@@ -9,7 +9,6 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.net.Uri;
-import android.os.AsyncTask;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import androidx.annotation.Nullable;
@@ -40,6 +39,8 @@ import java.util.HashMap;
 import okhttp3.Call;
 import okhttp3.Callback;
 import okhttp3.Response;
+
+import io.reactivex.rxjava3.schedulers.Schedulers;
 
 /**
  * Created by QiFeng on 7/31/16.
@@ -133,7 +134,7 @@ public class SignUpProfilePicture extends Fragment implements DialogInterface.On
         if (getContext() == null) return;
 
         final ProgressDialog dialog = ProgressDialog.show(getContext(), "", "Creating account...", true, false);
-        AsyncTask.execute(new Runnable() {
+        Schedulers.io().scheduleDirect(new Runnable() {
             @Override
             public void run() {
                 sendInfoToServer(getParams(), dialog);

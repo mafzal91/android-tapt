@@ -2,7 +2,6 @@ package com.linute.linute.MainContent.Global;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.os.AsyncTask;
 import androidx.recyclerview.widget.RecyclerView;
 import android.util.Log;
 import android.view.LayoutInflater;
@@ -32,6 +31,8 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.List;
+
+import io.reactivex.rxjava3.schedulers.Schedulers;
 
 /**
  * Created by QiFeng on 5/14/16.
@@ -185,7 +186,7 @@ public class TrendingItemAdapter extends BaseFeedAdapter {
 
     private void sendImpressionsAsync(final String id) {
 
-        AsyncTask.execute(new Runnable() {
+        Schedulers.single().scheduleDirect(new Runnable() {
             @Override
             public void run() {
                 try {
