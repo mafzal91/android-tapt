@@ -1,5 +1,6 @@
 package com.linute.linute.MainContent.TaptUser;
 
+import android.app.Activity;
 import android.app.ProgressDialog;
 import android.content.Context;
 import android.content.DialogInterface;
@@ -87,6 +88,10 @@ public class TaptUserProfileFragment extends BaseFragment implements ProfileAdap
     private AlertDialog mAlertDialog;
 
     private boolean mOtherSectionUpdated = false;
+
+    private RecyclerView mList;
+    private View mNotAvailable;
+    private boolean mProfileNotAvailable = false;
 
     private int mSkip;
     private boolean mCanLoadMore = false;
@@ -225,6 +230,10 @@ public class TaptUserProfileFragment extends BaseFragment implements ProfileAdap
 
         recList.setAdapter(mProfileAdapter);
 
+        mList = recList;
+        mNotAvailable = rootView.findViewById(R.id.profile_not_available);
+        showNotAvailable(mProfileNotAvailable);
+
         mSwipeRefreshLayout = (SwipeRefreshLayout) rootView.findViewById(R.id.profilefrag2_swipe_refresh);
         mSwipeRefreshLayout.setOnRefreshListener(new SwipeRefreshLayout.OnRefreshListener() {
             @Override
@@ -333,30 +342,30 @@ public class TaptUserProfileFragment extends BaseFragment implements ProfileAdap
             @Override
             public void onFailure(Call call, IOException e) {
                 e.printStackTrace();
+                profileFailed(R.string.bad_connection_text);
             }
 
             @Override
             public void onResponse(Call call, Response response) throws IOException {
                 if (response.isSuccessful()) { //attempt to update view with response
-                    final String body = response.body().string();
-                    JSONObject jsonObject;
                     try {
-                        jsonObject = new JSONObject(body);
+                        JSONObject jsonObject = new JSONObject(response.body().string());
                         //Log.i(TAG, "onResponse: " + jsonObject.toString(4));
                         mLinuteUser.updateUserInformation(jsonObject); //container for new information
 
                         mProfileInfoHasLoaded = true;
-                    } catch (JSONException e) {
+                    } catch (IOException | JSONException e) {
                         e.printStackTrace();
+                        profileFailed(R.string.error_communicating_server);
+                        return;
                     }
-                    //Log.d(TAG, "onResponse: setting header -- " + jsonObject);
 
-//                    Log.d(TAG, body);
                     if (getActivity() == null) return;
 
                     getActivity().runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
+                            showNotAvailable(false);
                             mUserName = (mLinuteUser.getFirstName() + " " + mLinuteUser.getLastName());
 
                             if (!mOtherSectionUpdated) {
@@ -375,10 +384,40 @@ public class TaptUserProfileFragment extends BaseFragment implements ProfileAdap
                         }
                     });
                 } else {//else something went
-                    Log.v(TAG, response.code() + response.body().string());
+                    Log.v(TAG, "profile: " + response.code());
+                    response.close();
+                    profileFailed(response.code() == 404 ? R.string.profile_not_available : R.string.error_communicating_server);
                 }
             }
         });
+    }
+
+    /** Stops the spinner. Posts that did load, or still will, are shown unless the profile is gone. */
+    private void profileFailed(final int message) {
+        Activity activity = getActivity(); // once: it can become null while this runs
+        if (activity == null) return;
+
+        activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (getActivity() == null) return; // left in the meantime
+
+                mSwipeRefreshLayout.setRefreshing(false);
+                boolean notAvailable = message == R.string.profile_not_available;
+                showNotAvailable(notAvailable);
+                if (!notAvailable) Toast.makeText(getActivity(), message, Toast.LENGTH_SHORT).show();
+
+                if (mOtherSectionUpdated) mProfileAdapter.notifyDataSetChanged();
+                mOtherSectionUpdated = !mOtherSectionUpdated;
+            }
+        });
+    }
+
+    private void showNotAvailable(boolean show) {
+        mProfileNotAvailable = show;
+        mNotAvailable.setVisibility(show ? View.VISIBLE : View.GONE);
+        // not GONE, so pulling down still tries again
+        mList.setVisibility(show ? View.INVISIBLE : View.VISIBLE);
     }
 
     public void setActivities() {
@@ -465,7 +504,7 @@ public class TaptUserProfileFragment extends BaseFragment implements ProfileAdap
                             @Override
                             public void run() {
                                 mSwipeRefreshLayout.setRefreshing(false);
-                                Utils.showServerErrorToast(getActivity());
+                                if (!mProfileNotAvailable) Utils.showServerErrorToast(getActivity());
                             }
                         });
                     }
