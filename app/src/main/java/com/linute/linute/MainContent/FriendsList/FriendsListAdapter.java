@@ -13,6 +13,7 @@ import android.widget.TextView;
 import com.bumptech.glide.RequestManager;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.bumptech.glide.signature.ObjectKey;
+import com.linute.linute.UtilsAndHelpers.RoundImageView;
 import com.linute.linute.MainContent.TaptUser.TaptUserProfileFragment;
 import com.linute.linute.R;
 import com.linute.linute.UtilsAndHelpers.BaseTaptActivity;
@@ -21,7 +22,6 @@ import com.linute.linute.UtilsAndHelpers.Utils;
 
 import java.util.List;
 
-import de.hdodenhof.circleimageview.CircleImageView;
 
 /**
  * Created by QiFeng on 2/6/16.
@@ -119,7 +119,7 @@ public class FriendsListAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
 
     public class FriendsListViewHolder extends RecyclerView.ViewHolder implements View.OnClickListener {
 
-        private CircleImageView mProfilePicture;
+        private RoundImageView mProfilePicture;
         //private ImageView mStateImage;
         private TextView mUserName;
 
@@ -129,7 +129,7 @@ public class FriendsListAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
         public FriendsListViewHolder(View itemView) {
             super(itemView);
 
-            mProfilePicture = (CircleImageView) itemView.findViewById(R.id.friend_user_image);
+            mProfilePicture = (RoundImageView) itemView.findViewById(R.id.friend_user_image);
             mUserName = (TextView) itemView.findViewById(R.id.friend_name);
             itemView.setOnClickListener(this);
         }

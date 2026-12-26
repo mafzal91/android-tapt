@@ -101,23 +101,13 @@
             android:gravity="center"
             android:src="@drawable/ic_share_gray" />
 
-        <com.github.lzyzsd.circleprogress.DonutProgress
+        <com.linute.linute.UtilsAndHelpers.RingProgressView
             android:id="@+id/shareProgress"
             android:layout_width="24dp"
             android:layout_height="24dp"
-
             android:layout_gravity="center_vertical"
             android:layout_marginRight="4dp"
-            android:gravity="center"
-            android:visibility="gone"
-            app:donut_finished_color="@color/blue_color"
-            app:donut_finished_stroke_width="4dp"
-            app:donut_max="100"
-            app:donut_progress="0"
-            app:donut_text_color="@color/blue_color"
-            app:donut_text_size="6sp"
-            app:donut_unfinished_color="#969696"
-            app:donut_unfinished_stroke_width="4dp" />
+            android:visibility="gone" />
 
         <TextView
             android:id="@+id/postNumShares"

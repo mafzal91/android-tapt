@@ -3,9 +3,10 @@ package com.linute.linute.UtilsAndHelpers;
 import android.content.Context;
 import android.util.AttributeSet;
 
+import androidx.core.content.ContextCompat;
+
 import com.linute.linute.R;
 
-import de.hdodenhof.circleimageview.CircleImageView;
 
 /**
  * Created by mikhail on 9/1/16.
@@ -13,7 +14,7 @@ import de.hdodenhof.circleimageview.CircleImageView;
  * This class exists solely to make it easy to switch between rounded and circular
  * ImageViews for profile images. Just change what ProfileImageView extends
  */
-public class ProfileImageView extends CircleImageView {
+public class ProfileImageView extends RoundImageView {
 
     public ProfileImageView(Context context) {
         super(context);
@@ -32,7 +33,7 @@ public class ProfileImageView extends CircleImageView {
 
 
     private void setUpBorder() {
-        setBorderColorResource(R.color.seperator_color);
-        setBorderWidth(getResources().getDimensionPixelSize(R.dimen.profile_border_width));
+        setBorder(getResources().getDimensionPixelSize(R.dimen.profile_border_width),
+                ContextCompat.getColor(getContext(), R.color.seperator_color));
     }
 }

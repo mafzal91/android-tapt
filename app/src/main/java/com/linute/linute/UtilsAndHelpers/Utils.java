@@ -16,12 +16,13 @@ import com.bumptech.glide.signature.ObjectKey;
 import com.linute.linute.BuildConfig;
 import com.linute.linute.R;
 
-import org.apache.commons.io.FileUtils;
 import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.UnsupportedEncodingException;
 import java.text.ParseException;
@@ -77,7 +78,10 @@ public class Utils {
     }
 
     public static String encodeFileBase64(File file) throws IOException {
-        byte[] filebyte = FileUtils.readFileToByteArray(file);
+        byte[] filebyte = new byte[(int) file.length()];
+        try (DataInputStream in = new DataInputStream(new FileInputStream(file))) {
+            in.readFully(filebyte);
+        }
         return Base64.encodeToString(filebyte, Base64.NO_WRAP);
         //return Base64.encodeToString(byteFormat, Base64.URL_SAFE);
     }

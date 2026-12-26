@@ -46,4 +46,11 @@
         <attr name="numberOfSlots" format="integer"/>
     </declare-styleable>
 
+
+    <declare-styleable name="RoundImageView">
+        <!-- Leave out for a circle -->
+        <attr name="round_cornerRadius" format="dimension" />
+        <attr name="round_borderWidth" format="dimension" />
+        <attr name="round_borderColor" format="color" />
+    </declare-styleable>
 </resources>

@@ -7,15 +7,15 @@
               android:background="?android:selectableItemBackground"
 >
 
-    <de.hdodenhof.circleimageview.CircleImageView
+    <com.linute.linute.UtilsAndHelpers.RoundImageView
         android:id="@+id/friend_user_image"
         android:layout_width="@dimen/profile_image_radius"
         android:layout_height="@dimen/profile_image_radius"
         android:layout_marginBottom="10dp"
         android:layout_marginStart="@dimen/activity_horizontal_margin"
         android:layout_marginTop="10dp"
-        app:civ_border_color="@color/seperator_color"
-        app:civ_border_width="1dp"
+        app:round_borderColor="@color/seperator_color"
+        app:round_borderWidth="1dp"
     />
 
     <!--<ImageView-->

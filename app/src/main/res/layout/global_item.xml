@@ -14,12 +14,12 @@
     android:elevation="4dp"
     android:foreground="?android:attr/selectableItemBackground">
 
-    <com.makeramen.roundedimageview.RoundedImageView
+    <com.linute.linute.UtilsAndHelpers.RoundImageView
         android:id="@+id/background"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:scaleType="centerCrop"
-        app:riv_corner_radius="8dp"
+        app:round_cornerRadius="8dp"
         tools:src="@color/darkPrimary"/>
 
     <LinearLayout
