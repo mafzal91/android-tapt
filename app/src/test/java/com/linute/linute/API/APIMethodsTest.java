@@ -3,6 +3,7 @@ package com.linute.linute.API;
 import static com.linute.linute.API.FakeServer.IGNORE;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
@@ -130,29 +131,38 @@ public class APIMethodsTest {
     }
 
     @Test
-    public void answersGoToTheCallback() throws Exception {
+    public void answersGoToTheCallback_onAnotherThread() throws Exception {
         BlockingQueue<Integer> codes = new LinkedBlockingQueue<>();
+        BlockingQueue<Thread> threads = new LinkedBlockingQueue<>();
         Callback callback = new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
+                threads.add(Thread.currentThread());
                 codes.add(-1);
             }
 
             @Override
             public void onResponse(Call call, Response response) {
+                threads.add(Thread.currentThread());
                 codes.add(response.code());
                 response.close();
             }
         };
 
         API_Methods.get(null, HEADERS, null, callback);
-        assertEquals(Integer.valueOf(200), codes.poll(10, TimeUnit.SECONDS));
+        assertAnswered(codes, threads);
         API_Methods.post("a", HEADERS, new HashMap<>(), callback);
-        assertEquals(Integer.valueOf(200), codes.poll(10, TimeUnit.SECONDS));
+        assertAnswered(codes, threads);
         API_Methods.put("a", HEADERS, new HashMap<>(), callback);
-        assertEquals(Integer.valueOf(200), codes.poll(10, TimeUnit.SECONDS));
+        assertAnswered(codes, threads);
         API_Methods.delete("a", HEADERS, new HashMap<>(), callback);
+        assertAnswered(codes, threads);
+    }
+
+    private static void assertAnswered(BlockingQueue<Integer> codes, BlockingQueue<Thread> threads) throws Exception {
         assertEquals(Integer.valueOf(200), codes.poll(10, TimeUnit.SECONDS));
+        // the screens change threads themselves, and a slow answer must not hold up the caller
+        assertNotSame(Thread.currentThread(), threads.remove());
     }
 
     @Test
