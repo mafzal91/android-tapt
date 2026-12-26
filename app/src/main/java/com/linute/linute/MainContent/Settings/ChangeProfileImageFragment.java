@@ -68,6 +68,7 @@ public class ChangeProfileImageFragment extends Fragment {
     private ProgressBar mProgressBar;
     private Uri mImageUri;
     private Disposable mEncoding;
+    private boolean mCloseOnResume = false; //saved while the app was in the background
 
 
     @Nullable
@@ -202,7 +203,8 @@ public class ChangeProfileImageFragment extends Fragment {
                             activity.setMainActivityNeedsToUpdate(true);
                             if (!isOnScreen()) return;
                             showProgress(false);
-                            getFragmentManager().popBackStack();
+                            if (isResumed()) getFragmentManager().popBackStack();
+                            else mCloseOnResume = true; // going back now would crash
                         });
                     } catch (JSONException e) {
                         e.printStackTrace();
@@ -226,6 +228,15 @@ public class ChangeProfileImageFragment extends Fragment {
     /** False once the person has left, which can be while the picture uploads. */
     private boolean isOnScreen() {
         return isAdded() && getView() != null;
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (mCloseOnResume) {
+            mCloseOnResume = false;
+            getFragmentManager().popBackStack();
+        }
     }
 
     @Override

@@ -2,6 +2,7 @@ package com.linute.linute.MainContent.Settings;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -11,6 +12,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.net.Uri;
+import android.os.Bundle;
 import android.os.Looper;
 import android.provider.MediaStore;
 import android.provider.Settings;
@@ -28,6 +30,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
@@ -56,6 +59,7 @@ public class ChangeProfileImageTest {
     private final CountDownLatch mAnswer = new CountDownLatch(1);
     private volatile int mCode = 200;
 
+    private ActivityController<EditProfileInfoActivity> mController;
     private EditProfileInfoActivity mActivity;
     private ChangeProfileImageFragment mFragment;
 
@@ -75,7 +79,8 @@ public class ChangeProfileImageTest {
                     .body(ResponseBody.create("{\"id\":\"me\"}", MediaType.get("application/json"))).build();
         }).build();
 
-        mActivity = Robolectric.buildActivity(EditProfileInfoActivity.class).setup().get();
+        mController = Robolectric.buildActivity(EditProfileInfoActivity.class).setup();
+        mActivity = mController.get();
         mFragment = new ChangeProfileImageFragment();
         mActivity.addFragmentToStack(mFragment);
         mActivity.getFragmentManager().executePendingTransactions();
@@ -141,6 +146,19 @@ public class ChangeProfileImageTest {
         leave();
         mAnswer.countDown();
         assertTrue(waitFor(() -> mContext.getString(R.string.data_saved).equals(ShadowToast.getTextOfLatestToast())));
+    }
+
+    @Test
+    public void savingInTheBackgroundGoesBackToTheListOnReturn() throws Exception {
+        save(picture());
+        assertTrue(waitFor(() -> mAsked.getCount() == 0));
+        mController.pause().stop().saveInstanceState(new Bundle());
+        mAnswer.countDown();
+        assertTrue(waitFor(() -> mContext.getString(R.string.data_saved).equals(ShadowToast.getTextOfLatestToast())));
+        assertSame(mActivity, mFragment.getActivity());
+
+        mController.restart().start().resume();
+        assertTrue(waitFor(() -> mFragment.getActivity() == null));
     }
 
     @Test
