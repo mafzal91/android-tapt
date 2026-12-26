@@ -13,7 +13,6 @@ import android.view.View;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
-import com.lyft.android.scissors.CropView;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -28,24 +27,22 @@ public class ProfilePictureGalleryCropTest {
     private final Instrumentation mInstrumentation = InstrumentationRegistry.getInstrumentation();
     private final Context mContext = mInstrumentation.getTargetContext();
 
-    // CropView.setImageURI used scissors' Glide 3 loader, which threw NoSuchMethodError
     @Test
     public void pickedImageLoadsAndCrops() throws Exception {
         File image = writeImage(1200, 800);
         AtomicReference<CropView> view = new AtomicReference<>();
         mInstrumentation.runOnMainSync(() -> {
             CropView cropView = new CropView(mContext);
-            cropView.setViewportRatio(1f);
             int size = View.MeasureSpec.makeMeasureSpec(500, View.MeasureSpec.EXACTLY);
             cropView.measure(size, size);
             cropView.layout(0, 0, 500, 500);
             view.set(cropView);
-            ProfilePictureGalleryFragment.showPicked(cropView, Uri.fromFile(image));
+            ProfilePictureGalleryFragment.showPicked(cropView, Uri.fromFile(image), () -> {});
         });
 
         Bitmap loaded = waitForBitmap(view.get());
         AtomicReference<Integer> viewport = new AtomicReference<>();
-        mInstrumentation.runOnMainSync(() -> viewport.set(view.get().getViewportWidth()));
+        mInstrumentation.runOnMainSync(() -> viewport.set(view.get().getSide()));
         // Scaled down, but still covering the square viewport
         assertTrue(loaded.getWidth() + "x" + loaded.getHeight(),
                 loaded.getHeight() >= viewport.get() && loaded.getWidth() < 1200);

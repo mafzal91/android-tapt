@@ -7,11 +7,10 @@
     android:background="@color/colorPrimary"
     android:orientation="vertical">
 
-    <com.lyft.android.scissors.CropView
+    <com.linute.linute.ProfileCamera.CropView
         android:id="@+id/crop_image"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        app:cropviewViewportRatio="1"
     />
 
     <androidx.appcompat.widget.Toolbar
