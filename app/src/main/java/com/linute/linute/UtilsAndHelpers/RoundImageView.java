@@ -101,6 +101,7 @@ public class RoundImageView extends AppCompatImageView {
         Drawable drawable = getDrawable();
         if (drawable == null) {
             mBitmap = null;
+            mImagePaint.setShader(null); // it holds the last bitmap
         } else if (drawable instanceof BitmapDrawable) {
             mBitmap = ((BitmapDrawable) drawable).getBitmap();
         } else {
