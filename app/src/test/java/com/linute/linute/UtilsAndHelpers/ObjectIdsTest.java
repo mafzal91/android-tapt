@@ -22,6 +22,16 @@ public class ObjectIdsTest {
     }
 
     @Test
+    public void onlyTheCounterChangesWithinARun() {
+        String first = ObjectIds.next();
+        String second = ObjectIds.next();
+
+        assertEquals(first.substring(8, 18), second.substring(8, 18));
+        int counter = Integer.parseInt(first.substring(18), 16);
+        assertEquals((counter + 1) & 0xFFFFFF, Integer.parseInt(second.substring(18), 16));
+    }
+
+    @Test
     public void neverRepeats() {
         Set<String> ids = new HashSet<>();
         for (int i = 0; i < 10000; i++) ids.add(ObjectIds.next());

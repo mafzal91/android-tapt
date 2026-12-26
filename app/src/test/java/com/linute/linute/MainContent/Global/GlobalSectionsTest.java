@@ -83,6 +83,24 @@ public class GlobalSectionsTest {
     }
 
     @Test
+    public void namesThatArentTextAreShownAsText() throws JSONException {
+        JSONObject response = new JSONObject("{\"trends\": [{\"id\": 7, \"name\": 2026, \"image\": false}]}");
+
+        GlobalChoiceItem trend = GlobalSections.trendsFrom(response).get(0);
+
+        assertEquals("7", trend.key);
+        assertEquals("2026", trend.title);
+        assertEquals("false", trend.imageUrl);
+    }
+
+    @Test
+    public void theListCanBeChangedAfterwards() {
+        List<GlobalChoiceItem> items = GlobalSections.build(NONE, NONE);
+        items.clear();
+        assertTrue(items.isEmpty());
+    }
+
+    @Test
     public void anEmptyListHasNoTrends() throws JSONException {
         assertTrue(GlobalSections.trendsFrom(new JSONObject("{\"trends\": [], \"totalCount\": 0}")).isEmpty());
     }
