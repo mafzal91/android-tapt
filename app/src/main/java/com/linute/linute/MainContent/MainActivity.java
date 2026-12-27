@@ -34,6 +34,8 @@ import android.widget.Toast;
 import com.bumptech.glide.Glide;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.bumptech.glide.signature.ObjectKey;
+import com.linute.linute.AnonChat.AnonChatLive;
+import com.linute.linute.AnonChat.AnonChatNotifications;
 import com.linute.linute.UtilsAndHelpers.RoundImageView;
 import com.linute.linute.API.API_Methods;
 import com.linute.linute.API.PushDevices;
@@ -212,6 +214,8 @@ public class MainActivity extends BaseTaptActivity {
                 goBack();
             }
         });
+
+        AnonChatLive.attach(this);
 
         clearBackStack();
 
@@ -1036,6 +1040,14 @@ public class MainActivity extends BaseTaptActivity {
                     empty ? firstName : "",
                     empty ? lastName : "",
                     userId.isEmpty() ? null : userId));*/
+        } else if (type == LinuteConstants.ANON_CHAT) {
+            String chat = intent.getStringExtra(AnonChatNotifications.EXTRA_CHAT);
+            if (chat != null && !AnonChatLive.isOpen(this, chat)) {
+                mSafeForFragmentTransaction = true;
+                if (getSupportFragmentManager().findFragmentByTag(RoomsActivityFragment.TAG) == null)
+                    addFragmentToContainer(RoomsActivityFragment.getInstance(), RoomsActivityFragment.TAG);
+                AnonChatLive.open(this, chat);
+            }
         }
     }
 
@@ -1077,6 +1089,7 @@ public class MainActivity extends BaseTaptActivity {
             try {
                 JSONObject badge = new JSONObject(args[0].toString());
                 //Log.i(TAG, "call: "+badge.toString(4));
+                NotificationsCounterSingleton.getInstance().setNumAnonChats(badge.optInt("anonChats"));
                 int messagesCount = badge.getInt("messages");
                 NotificationsCounterSingleton.getInstance().setNumMessages(messagesCount);
                 NewMessageBus.getInstance().setNewMessage(new NewMessageEvent(NotificationsCounterSingleton.getInstance().hasMessage()));

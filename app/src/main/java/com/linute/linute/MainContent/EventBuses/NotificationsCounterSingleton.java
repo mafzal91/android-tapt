@@ -8,6 +8,7 @@ public class NotificationsCounterSingleton {
     private int mNumOfNewPosts;
     private int mNumOfNewActivities;
     private int mMessageCount;
+    private int mAnonChatCount;
 
     private boolean mDiscoverNeedsRefreshing;
     private boolean mUpdatesNeedsRefreshing;
@@ -41,13 +42,22 @@ public class NotificationsCounterSingleton {
     }
 
     public boolean hasMessage() {
-        return mMessageCount > 0;
+        return mMessageCount > 0 || mAnonChatCount > 0;
     }
 
     public int getNumMessages() { return mMessageCount;}
 
     public void setNumMessages(int count) {
         mMessageCount = count;
+    }
+
+    public int getNumAnonChats() {
+        return mAnonChatCount;
+    }
+
+    /** Anonymous chats with something unread. The server counts them apart from the messages. */
+    public void setNumAnonChats(int count) {
+        mAnonChatCount = count;
     }
 
     public int incrementActivities(){

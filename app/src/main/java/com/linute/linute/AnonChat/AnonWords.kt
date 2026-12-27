@@ -32,3 +32,19 @@ fun AnonChat.summary(resources: Resources): String = when {
     status == AnonChatStatus.REQUESTED && role == AnonChatRole.STARTER -> resources.getString(R.string.anon_list_waiting)
     else -> lastMessage?.words(this, resources).orEmpty()
 }
+
+/** What the server's push says about something they did, for the banner. Null when it sends none. */
+fun AnonMessage.alert(chat: AnonChat, resources: Resources): String? = when {
+    // The line of an offer I just said yes to comes read, because I know already
+    mine || read -> null
+    kind == AnonMessageKind.TEXT -> resources.getString(R.string.anon_alert_message, chat.them.user?.fullName ?: chat.them.alias, shortened(text))
+    kind == AnonMessageKind.REVEALED -> resources.getString(R.string.anon_alert_revealed, chat.them.alias)
+    kind == AnonMessageKind.REVEAL_OFFER -> resources.getString(R.string.anon_alert_offer, chat.them.alias)
+    else -> null
+}
+
+private const val ALERT_LIMIT = 200
+
+private fun shortened(text: String): String =
+    if (text.codePointCount(0, text.length) <= ALERT_LIMIT) text
+    else text.substring(0, text.offsetByCodePoints(0, ALERT_LIMIT - 1)) + "…"

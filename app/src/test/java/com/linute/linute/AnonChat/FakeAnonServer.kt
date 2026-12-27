@@ -65,6 +65,7 @@ class FakeAnonServer : ExternalResource() {
         API_Methods.HOST = realHost
         API_Methods.VERSION = realVersion
         AnonChats.store.clear()
+        AnonChats.onScreen = null
     }
 
     private fun forgetDevice() =

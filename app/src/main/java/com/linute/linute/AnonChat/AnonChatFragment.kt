@@ -25,6 +25,9 @@ import kotlinx.coroutines.launch
 /** One anonymous chat. Its arguments hold the chat's id and nothing else. */
 class AnonChatFragment : Fragment() {
 
+    /** The chat's id. */
+    val chat: String get() = requireArguments().getString(AnonChatModel.CHAT)!!
+
     private val model: AnonChatModel by lazy { ViewModelProvider(this)[AnonChatModel::class.java] }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?) =
@@ -65,7 +68,15 @@ class AnonChatFragment : Fragment() {
             screen.repeatOnLifecycle(Lifecycle.State.STARTED) { model.load() }
         }
         screen.lifecycleScope.launch {
-            screen.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.markRead() }
+            screen.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                AnonChats.onScreen = chat
+                AnonChatNotifications.remove(requireContext(), chat)
+                try {
+                    model.markRead()
+                } finally {
+                    if (AnonChats.onScreen == chat) AnonChats.onScreen = null
+                }
+            }
         }
         screen.lifecycleScope.launch {
             model.page.mapNotNull { it.done }.collect {

@@ -319,4 +319,10 @@
     <string name="anon_report_harassment">Harassment</string>
     <string name="anon_report_done">Thanks. We\'ll take a look.</string>
     <string name="anon_report_failed">That didn\'t go through. Try again.</string>
+
+    <!-- The banner in the open app. These are the words of the server's push. -->
+    <string name="anon_alert_request">🕵️ Someone\'s got something to say... anonymously</string>
+    <string name="anon_alert_message">🕵️ %1$s: %2$s</string>
+    <string name="anon_alert_revealed">🎭 %1$s just took the mask off</string>
+    <string name="anon_alert_offer">🎭 %1$s wants to swap names. You in?</string>
 </resources>
