@@ -1,5 +1,6 @@
 apply plugin: 'com.android.application'
 apply plugin: 'org.jetbrains.kotlin.android'
+apply plugin: 'org.jetbrains.kotlin.plugin.compose'
 
 def hasFirebaseConfig = file('google-services.json').isFile()
 if (hasFirebaseConfig) {
@@ -46,6 +47,7 @@ android {
     }
     buildFeatures {
         buildConfig true
+        compose true
     }
     signingConfigs {
         release {
@@ -168,4 +170,14 @@ dependencies {
     implementation 'androidx.camera:camera-lifecycle:1.5.3'
     implementation 'androidx.camera:camera-video:1.5.3'
     implementation 'androidx.camera:camera-view:1.5.3'
+
+    // 2026.08.00 and newer need compileSdk 37
+    def composeBom = platform('androidx.compose:compose-bom:2026.06.01')
+    implementation composeBom
+    testImplementation composeBom
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.compose.ui:ui-tooling-preview'
+    debugImplementation 'androidx.compose.ui:ui-tooling'
+    testImplementation 'androidx.compose.ui:ui-test-junit4'
 }

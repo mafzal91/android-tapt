@@ -5,7 +5,7 @@ Apache License 2.0
 
 These are licensed under the Apache License, Version 2.0. Its full text is at the end.
 
-AndroidX, CameraX, Media3 and WorkManager (androidx)
+AndroidX, CameraX, Compose, Media3 and WorkManager (androidx)
 Copyright The Android Open Source Project
 
 Material Components for Android (com.google.android.material)
