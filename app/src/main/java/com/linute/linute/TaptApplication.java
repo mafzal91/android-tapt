@@ -9,6 +9,7 @@ import androidx.multidex.MultiDexApplication;
 
 import com.linute.linute.API.API_Methods;
 import com.linute.linute.API.SessionExpiry;
+import com.linute.linute.AnonChat.AnonChatNotifications;
 import com.linute.linute.UtilsAndHelpers.LinuteConstants;
 import com.linute.linute.UtilsAndHelpers.SystemBars;
 import com.linute.linute.UtilsAndHelpers.VideoClasses.SingleVideoPlaybackManager;
@@ -46,6 +47,7 @@ public class TaptApplication extends MultiDexApplication {
 
         SingleVideoPlaybackManager.initManager(this);
         SessionExpiry.init(this);
+        AnonChatNotifications.init(this);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             registerActivityLifecycleCallbacks(new SystemBars());
         }

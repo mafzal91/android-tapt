@@ -1,6 +1,7 @@
 package com.linute.linute.AnonChat
 
 import android.content.Context
+import com.linute.linute.MainContent.EventBuses.NotificationsCounterSingleton
 
 /** The one store of the app, and the calls that fill it. */
 class AnonChats(private val client: AnonChatClient, private val store: AnonChatStore = Companion.store) {
@@ -88,8 +89,16 @@ class AnonChats(private val client: AnonChatClient, private val store: AnonChatS
         @JvmField
         val store = AnonChatStore()
 
+        /** The id of the chat someone is looking at. It needs no banner and no notification. */
+        @Volatile
+        var onScreen: String? = null
+
         /** Call whenever the account on this phone goes: signing out, a ban, an expired login. */
         @JvmStatic
-        fun signedOut() = store.clear()
+        fun signedOut() {
+            store.clear()
+            NotificationsCounterSingleton.getInstance().numAnonChats = 0
+            AnonChatNotifications.removeAll()
+        }
     }
 }

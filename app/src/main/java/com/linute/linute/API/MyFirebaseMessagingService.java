@@ -42,6 +42,7 @@ import android.util.Log;
 import com.bumptech.glide.Glide;
 import com.google.firebase.messaging.FirebaseMessagingService;
 import com.google.firebase.messaging.RemoteMessage;
+import com.linute.linute.AnonChat.AnonChatNotifications;
 import com.linute.linute.LaunchActivity;
 import com.linute.linute.LoginAndSignup.PreLoginActivity;
 import com.linute.linute.MainContent.Chat.ChatRoom;
@@ -98,6 +99,12 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
         }
 
         if (!isForThisAccount(data)) return;
+
+        if (AnonChatNotifications.ACTION.equals(data.getString("action"))) {
+            createNotificationChannel();
+            AnonChatNotifications.show(this, CHANNEL_ID, remoteMessage.getData());
+            return;
+        }
 
         String action = data.getString("action");
         if("notification global".equals(action)){
