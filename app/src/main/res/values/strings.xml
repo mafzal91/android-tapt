@@ -283,4 +283,18 @@
     <string name="anon_offer_them">%1$s offered to swap names</string>
     <string name="anon_declined_me">You\'re keeping your mask on for now</string>
     <string name="anon_declined_them">%1$s is keeping their mask on for now</string>
+
+    <!-- Anonymous chat: one chat -->
+    <string name="anon_me_hidden">🕵️ You\'re wearing a mask</string>
+    <string name="anon_me_seen">They can see it\'s you</string>
+    <string name="anon_request">%1$s wants to chat. Hear them out?</string>
+    <string name="anon_accept">Sure, let\'s talk</string>
+    <string name="anon_decline">No thanks</string>
+    <string name="anon_request_note">They won\'t know you\'ve read this unless you say yes.</string>
+    <string name="anon_request_sent">Sent. If they say yes, you can keep talking.</string>
+    <string name="anon_type">Say something...</string>
+    <string name="anon_not_sent">Didn\'t send. Try again.</string>
+    <string name="anon_seen">Seen</string>
+    <string name="anon_chat_gone">This chat isn\'t here anymore.</string>
+    <string name="anon_too_long">That\'s a bit much. Trim it down.</string>
 </resources>

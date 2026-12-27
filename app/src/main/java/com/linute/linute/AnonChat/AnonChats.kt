@@ -23,12 +23,36 @@ class AnonChats(private val client: AnonChatClient, private val store: AnonChatS
         }
     }
 
+    suspend fun loadChat(id: String): AnonAnswer<AnonChat> = onChat(id, { client.chat(id) }) { withFeatureOn().withChat(it) }
+
+    /** The newest messages, or the ones before the message [before]. */
+    suspend fun loadMessages(id: String, before: String? = null): AnonAnswer<AnonMessagePage> =
+        onChat(id, { client.messages(id, before) }) { withHistory(id, before, it) }
+
+    suspend fun accept(id: String): AnonAnswer<AnonChat> = onChat(id, { client.accept(id) }) { withChat(it) }
+
+    suspend fun decline(id: String): AnonAnswer<AnonChat> = onChat(id, { client.decline(id) }) { withChat(it) }
+
+    /** Only for a chat that is open and on the screen: the other person sees it. */
+    suspend fun read(id: String): AnonAnswer<AnonChat> = onChat(id, { client.read(id) }) { withChat(it) }
+
+    suspend fun say(id: String, text: String): AnonAnswer<AnonMessage> =
+        onChat(id, { client.say(id, text) }) { withMessage(id, it) }
+
+    /** A call about one chat. If the server says this account has no such chat, it goes here too. */
+    private suspend fun <T> onChat(
+        id: String,
+        send: suspend () -> AnonAnswer<T>,
+        keep: AnonChatState.(T) -> AnonChatState,
+    ): AnonAnswer<T> = call(send, { if (it == AnonRefusal.NOT_FOUND) withoutChat(id) else this }, keep)
+
     /**
      * Sends a call and puts its answer into the store. Every call goes through here, because each
      * of them can find out that the feature is off or that the account is locked.
      */
     private suspend fun <T> call(
         send: suspend () -> AnonAnswer<T>,
+        refused: AnonChatState.(AnonRefusal) -> AnonChatState = { this },
         keep: AnonChatState.(T) -> AnonChatState,
     ): AnonAnswer<T> {
         val session = store.state.value.session
@@ -36,6 +60,7 @@ class AnonChats(private val client: AnonChatClient, private val store: AnonChatS
         val kept = store.change(session) {
             when (answer) {
                 is AnonAnswer.Ok -> keep(answer.value)
+                is AnonAnswer.Refused -> refused(answer.code)
                 AnonAnswer.FeatureOff -> withFeatureOff()
                 AnonAnswer.Locked -> withLocked()
                 else -> this

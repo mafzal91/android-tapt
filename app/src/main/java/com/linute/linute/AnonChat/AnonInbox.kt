@@ -18,6 +18,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.linute.linute.Compose.TaptTheme
 import com.linute.linute.R
+import com.linute.linute.UtilsAndHelpers.BaseTaptActivity
 import com.linute.linute.UtilsAndHelpers.Utils
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -46,7 +47,9 @@ object AnonInbox {
         list.show {
             val state by AnonChats.store.state.collectAsState()
             val page by model.page.collectAsState()
-            AnonListScreen(state.chats, page, model::load, model::loadMore)
+            AnonListScreen(state.chats, page, model::load, model::loadMore) { chat ->
+                (inbox.activity as? BaseTaptActivity)?.addFragmentToContainer(AnonChatFragment.newInstance(chat.id))
+            }
         }
 
         val isOn = AnonChats.store.state.map { it.isOn }
