@@ -56,9 +56,14 @@ class FakeAnonServer : ExternalResource() {
         Settings.Secure.putString(context.contentResolver, Settings.Secure.ANDROID_ID, "device")
         forgetDevice()
         AnonChats.store.clear()
+        // Pictures are loaded without the client above. They must not leave this computer either.
+        System.setProperty("https.proxyHost", "127.0.0.1")
+        System.setProperty("https.proxyPort", "1")
     }
 
     override fun after() {
+        System.clearProperty("https.proxyHost")
+        System.clearProperty("https.proxyPort")
         forgetDevice()
         API_Methods.CLIENT.dispatcher.executorService.shutdown()
         API_Methods.CLIENT = realClient

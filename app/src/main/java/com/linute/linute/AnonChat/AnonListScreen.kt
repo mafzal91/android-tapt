@@ -14,6 +14,7 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,12 +43,18 @@ fun AnonListScreen(
     onLoad: () -> Unit,
     onLoadMore: () -> Unit,
     onOpen: (AnonChat) -> Unit,
+    onMeetSomeone: () -> Unit,
 ) {
     val (requests, others) = chats.partition { it.isRequestToMe }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         PullToRefreshBox(isRefreshing = page.loading, onRefresh = onLoad) {
             LazyColumn(Modifier.fillMaxSize()) {
+                item {
+                    OutlinedButton(onMeetSomeone, Modifier.fillMaxWidth().padding(16.dp, 8.dp)) {
+                        Text(stringResource(R.string.anon_random))
+                    }
+                }
                 if (page.failed) item { Failed(onLoad) }
                 if (chats.isEmpty() && page.loaded && !page.failed) item { Empty() }
                 group(R.string.anon_list_requests, requests, onOpen)

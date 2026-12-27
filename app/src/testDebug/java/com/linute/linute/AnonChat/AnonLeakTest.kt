@@ -22,11 +22,19 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.linute.linute.R
+import com.linute.linute.Socket.TaptSocket
+import com.linute.linute.UtilsAndHelpers.LinuteUser
 import com.linute.linute.UtilsAndHelpers.Utils
+import io.socket.client.Socket
+import io.socket.emitter.Emitter
+import io.socket.parser.Packet
+import org.json.JSONObject
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -34,9 +42,10 @@ import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLog
+import org.robolectric.util.ReflectionHelpers
 
 /**
- * Uses the list and a chat like a person would, with a server that even sends who the hidden person
+ * Uses the whole feature like a person would, with a server that even sends who the hidden person
  * is, and then looks for it everywhere it must not be.
  */
 @RunWith(AndroidJUnit4::class)
@@ -53,16 +62,31 @@ class AnonLeakTest {
     @get:Rule
     val rules: RuleChain = RuleChain.outerRule(InboxHost.Known()).around(server).around(rule)
 
-    private val chat = FakeAnonChat(server).apply { leaksPerson = true }
+    @Before
+    fun start() = AnonChatNotifications.init(server.context)
+
+    @After
+    fun stop() = TaptSocket.clear()
+
+    private val chat = FakeAnonChat(server).apply {
+        leaksPerson = true
+        meRevealed = false
+    }
 
     private val draft = "half a thought"
     private val sent = "something I said"
+    private val asked = "something I asked"
+    private val heard = "something I heard"
+
+    /** Whom I wrote to. They aren't hidden, but that I wrote to them is. */
+    private val friendId = "5c5c5c5c5c5c5c5c5c5c5c5c"
+    private val friendName = "Wilhelmina"
 
     /** What belongs to a hidden person and may be nowhere at all. */
     private val person = listOf(SECRET_NAME, SECRET_PERSON)
 
     /** What the screen shows, and nothing else may keep. */
-    private val contents = listOf(SECRET_TEXT, SECRET_ALIAS, draft, sent)
+    private val contents = listOf(SECRET_TEXT, SECRET_ALIAS, draft, sent, asked, heard, friendId, friendName)
 
     private fun waitFor(what: () -> Boolean) = rule.waitUntil(10_000) {
         shadowOf(Looper.getMainLooper()).idle()
@@ -89,9 +113,69 @@ class AnonLeakTest {
         rule.onNodeWithContentDescription("Send").performClick()
     }
 
-    /** Sending, a server error, a lost connection and a report, with [draft] left in the box. */
+    /** An event, a push and a banner, with everything in them that the server should have left out. */
+    private fun hear() {
+        TaptSocket.clear()
+        TaptSocket.initSocketConnection(server.context)
+        rule.runOnUiThread { AnonChatLive.attach(rule.activity) }
+        val socket: Socket = ReflectionHelpers.getField(TaptSocket.getInstance(), "mSocket")
+        fun event(name: String, what: Any?) {
+            socket.listeners(name).forEach { (it as Emitter.Listener).call(what) }
+            rule.waitForIdle()
+        }
+        event(Socket.EVENT_CONNECT, null)
+        waitFor { AnonChats.store.state.value.chats.isNotEmpty() }
+        val message = messageJson("heard", 2, text = heard)
+        event("anon message", JSONObject().put("message", message).put("chat", hidden(chatJson(user = personJson(), last = message))))
+        event("anon chat", chatJson("bbbbbbbbbbbbbbbbbbbbbbbb", "requested", user = personJson(), last = messageJson(text = heard)))
+        event("anon chat", JSONObject().put("id", CHAT).put("date", heard))
+        AnonChatNotifications.show(
+            server.context, "tapt",
+            mapOf(
+                "chat" to "cccccccccccccccccccccccc", "message" to "🕵️ $SECRET_ALIAS: $heard",
+                "ownerFullName" to SECRET_NAME, "ownerID" to SECRET_PERSON,
+            ),
+        )
+    }
+
+    private fun hidden(chat: JSONObject) = chat.apply { getJSONObject("me").put("revealed", false) }
+
+    /** A request to someone, and one to anyone, both without an answer. */
+    private fun ask() {
+        chat.fails = { it.method == "POST" }
+        val friend = LinuteUser().apply {
+            updateUserInformation(JSONObject().put("id", friendId).put("firstName", friendName).put("allowsAnonChat", true))
+        }
+        for (open in listOf({ AnonAskFragment.open(rule.activity, friend) }, { AnonAskFragment.openRandom(rule.activity) })) {
+            rule.runOnUiThread(open)
+            waitForText("Say it with a mask on")
+            rule.onNode(hasSetTextAction()).performTextReplacement(asked)
+            rule.onNodeWithText("Send it").performClick()
+            waitForText("Didn't send. Try again.")
+            rule.runOnUiThread { rule.activity.supportFragmentManager.popBackStackImmediate() }
+            rule.waitForIdle()
+        }
+        chat.fails = { false }
+    }
+
+    /** An offer that is taken back, and a mask that stays on. */
+    private fun playWithTheMask() {
+        rule.onNodeWithText("Swap names").performClick()
+        rule.onNodeWithText("Make the offer").performClick()
+        waitForText("Take it back")
+        rule.onNodeWithText("Take it back").performClick()
+        waitForText("Swap names")
+        rule.onNodeWithText("Take my mask off").performClick()
+        rule.onNodeWithText("Keep it on").performClick()
+        rule.waitForIdle()
+    }
+
+    /** All of it, and then a lost connection with [draft] left in the box. */
     private fun useIt() {
+        hear()
+        ask()
         openChat()
+        playWithTheMask()
         send(sent)
         waitForText(sent)
         chat.fails = { it.method == "POST" }
@@ -204,11 +288,33 @@ class AnonLeakTest {
     fun nothingIsShownOrSentOutsideOfTheScreen() {
         useIt()
         val manager = server.context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        assertEquals(0, shadowOf(manager).allNotifications.size)
+        val only = manager.activeNotifications.single() // the push. The app makes none by itself.
+        val says = only.notification.extras.run { keySet().joinToString { "${get(it)}" } }
+        assertTrue(heard in says)
+        assertNothingOf(person, "the notification", says + only.tag)
         assertNull("no other screen gets anything", shadowOf(rule.activity).nextStartedActivity)
         assertNull(shadowOf(server.context as android.app.Application).nextStartedService)
         val routes = server.requests.map { it.url.pathSegments[1] }.toSet()
         assertEquals("no error report, no analytics, no presence", setOf("anon-chats"), routes)
+    }
+
+    @Test
+    fun aPhotoThatDoesNotLoadIsNotLoggedByItsAddress() {
+        chat.revealed = true
+        ShadowLog.clear()
+        rule.runOnUiThread { rule.activity.addFragmentToContainer(AnonChatFragment.newInstance(CHAT)) }
+        fun log() = ShadowLog.getLogs().joinToString("\n") { "${it.tag} ${it.msg} ${it.throwable?.let(Log::getStackTraceString)}" }
+        waitFor { "Load failed" in log() }
+        assertNothingOf(listOf(Utils.getImageUrlOfUser("face"), "face."), "the log", log())
+    }
+
+    @Test
+    fun screenshotsAndTypingTellNobody() {
+        useIt()
+        val socket: Socket = ReflectionHelpers.getField(TaptSocket.getInstance(), "mSocket")
+        val sent = ReflectionHelpers.getField<java.util.Queue<*>>(socket, "sendBuffer")
+            .map { (it as Packet<*>).data.toString() }.toSet()
+        assertEquals("only the question what is unread", setOf("[\"v9:badge\"]"), sent)
     }
 
     @Test
@@ -219,5 +325,7 @@ class AnonLeakTest {
         waitFor { rule.activity.supportFragmentManager.fragments.none { it is AnonChatFragment } }
         assertEquals(AnonChatState(session = AnonChats.store.state.value.session), AnonChats.store.state.value)
         assertNothingOf(person + contents, "the screen", screen())
+        val manager = server.context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        assertEquals(0, manager.activeNotifications.size)
     }
 }
