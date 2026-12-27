@@ -58,8 +58,10 @@ class AnonAskModel(app: Application) : AndroidViewModel(app) {
 
     var draft by mutableStateOf("")
 
-    /** A request without an answer, and nothing could say whether it arrived. */
-    private var unsure: String? = null
+    /** A request without an answer. It can still arrive after the app looked for it, so it stays one. */
+    private class Unsure(val text: String, val chatsBefore: Set<String>)
+
+    private var unsure: Unsure? = null
 
     init {
         val session = store.state.value.session
@@ -68,6 +70,7 @@ class AnonAskModel(app: Application) : AndroidViewModel(app) {
                 it.session != session || it.feature == AnonChatFeature.OFF || it.feature == AnonChatFeature.LOCKED
             }
             draft = ""
+            whom = null
             _page.value = Page(closed = true)
         }
     }
@@ -89,17 +92,16 @@ class AnonAskModel(app: Application) : AndroidViewModel(app) {
     private suspend fun trySend(text: String): Page {
         unsure?.let { before ->
             val chats = allChats() ?: return Page(problem = R.string.anon_not_sent)
-            unsure = null
-            chats.find { it.isMyRequest(before) }?.let { return Page(chat = Going(it.id, sent = true)) }
+            find(before, chats)?.let { return Page(chat = Going(it.id, sent = true)) }
         }
+        val attempt = Unsure(text, store.state.value.chats.mapTo(HashSet()) { it.id })
         return when (val answer = terms.run { ask(text) }) {
             is AnonAnswer.Ok -> Page(chat = Going(answer.value.id, sent = true))
             is AnonAnswer.Refused -> refused(answer.code)
             // It may have arrived all the same. Never send it again without looking.
             AnonAnswer.Lost, AnonAnswer.Failed -> {
-                val chats = allChats()
-                if (chats == null) unsure = text
-                val sent = chats?.find { it.isMyRequest(text) }
+                unsure = attempt
+                val sent = allChats()?.let { find(attempt, it) }
                 if (sent != null) Page(chat = Going(sent.id, sent = true)) else Page(problem = R.string.anon_not_sent)
             }
             AnonAnswer.TermsNeeded, AnonAnswer.FeatureOff, AnonAnswer.Locked, AnonAnswer.SignedOut -> Page()
@@ -141,9 +143,14 @@ class AnonAskModel(app: Application) : AndroidViewModel(app) {
 
     private val AnonChat.isGoing get() = status != AnonChatStatus.ENDED
 
-    /** The request that says [text], if it did arrive. */
-    private fun AnonChat.isMyRequest(text: String): Boolean =
-        isGoing && role == AnonChatRole.STARTER && lastMessage?.run { mine && this.text == text } == true && isWith(whom)
+    /** The chat that [request] started, if it did arrive. They may have said yes and answered by now. */
+    private suspend fun find(request: Unsure, all: List<AnonChat>): AnonChat? = all.find { chat ->
+        chat.isGoing && chat.role == AnonChatRole.STARTER && chat.isWith(whom) && chat.id !in request.chatsBefore &&
+            (chat.lastMessage.says(request.text) ||
+                (chats.loadMessages(chat.id) as? AnonAnswer.Ok)?.value?.messages.orEmpty().any { it.says(request.text) })
+    }
+
+    private fun AnonMessage?.says(text: String) = this != null && mine && this.text == text
 
     private fun AnonChat.isWith(whom: AnonAskWhom?): Boolean = when (whom) {
         is AnonAskWhom.Person -> them.user?.id == whom.id

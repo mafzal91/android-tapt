@@ -52,6 +52,16 @@ data class AnonChatState(
     val histories: Map<String, AnonHistory> = emptyMap(),
     /** Chats I left. They are gone for good, even if an older answer still has them. */
     val left: Set<String> = emptySet(),
+    /** The chats the server has told about since anything could last have been missed. */
+    val sure: Set<String> = emptySet(),
+    /** Goes up with each doubt. An answer to an older question settles nothing. */
+    val doubts: Int = 0,
+    /** Goes up when events may have been missed, so whatever is on the screen loads again. */
+    val missed: Int = 0,
+    /** The socket is gone, and the other person can say yes to my offer without a word of it here. */
+    val offline: Boolean = false,
+    /** Goes up each time the feature goes away. Answers from before don't bring it back. */
+    val ends: Int = 0,
 ) {
     /** Whether anything about anonymous chat may be shown. */
     val isOn: Boolean get() = feature == AnonChatFeature.ON
@@ -60,16 +70,34 @@ data class AnonChatState(
 
     fun chat(id: String): AnonChat? = chats.find { it.id == id }
 
+    /**
+     * Whether I may be told that I'm wearing a mask here, and write as if I were. A mask that came
+     * off stays off, so that is always sure.
+     */
+    fun isSureAbout(chat: AnonChat): Boolean =
+        chat.me.revealed || chat.id in sure && !(offline && chat.revealOffer == AnonRevealOffer.MINE)
+
+    /** Something is on its way that can change who sees me in this chat, or its answer got lost. */
+    fun withDoubt(id: String) = copy(sure = sure - id, doubts = doubts + 1)
+
+    /** The connection came or went. */
+    fun withMissedEvents(offline: Boolean) =
+        copy(sure = emptySet(), doubts = doubts + 1, missed = missed + 1, offline = offline)
+
+    /** A chat from an answer to a question that was asked when there were [doubtsThen]. */
+    fun withAnswer(chat: AnonChat, doubtsThen: Int) =
+        withChat(chat).let { if (doubts == doubtsThen) it.copy(sure = it.sure + chat.id) else it }
+
     /** The server answered one of the feature's own calls. */
     fun withFeatureOn() = copy(feature = AnonChatFeature.ON)
 
     fun withSettings(settings: AnonChatSettings) = withFeatureOn().copy(settings = settings)
 
     /** The server doesn't have the feature now. Nothing of it stays. */
-    fun withFeatureOff() = AnonChatState(session = session, feature = AnonChatFeature.OFF)
+    fun withFeatureOff() = AnonChatState(session = session, feature = AnonChatFeature.OFF, ends = ends + 1)
 
     /** The account may not use it any more, so nothing of it stays either. */
-    fun withLocked() = AnonChatState(session = session, feature = AnonChatFeature.LOCKED)
+    fun withLocked() = AnonChatState(session = session, feature = AnonChatFeature.LOCKED, ends = ends + 1)
 
     /** Adds a chat, or puts it in the place of the copy the app has. */
     fun withChat(chat: AnonChat): AnonChatState = withChats(listOf(chat))

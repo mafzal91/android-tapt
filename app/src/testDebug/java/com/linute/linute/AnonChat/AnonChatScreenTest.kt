@@ -151,6 +151,34 @@ class AnonChatScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "w320dp-h570dp", fontScale = 2f)
+    fun largeTextOnASmallPhone() {
+        assertEquals(2f, rule.activity.resources.configuration.fontScale)
+        chat.meRevealed = false
+        open()
+        waitForText("🕵️ You're wearing a mask")
+        waitForText(SECRET_TEXT)
+        rule.onNodeWithText("🕵️ You're wearing a mask").assertIsDisplayed()
+        rule.onNodeWithText("Swap names").assertIsDisplayed()
+        rule.onNodeWithText("Take my mask off").assertIsDisplayed()
+        rule.onNodeWithText(SECRET_TEXT).assertIsDisplayed()
+        send("hello")
+        waitForText("hello")
+        assertEquals(listOf("hello"), chat.said)
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h570dp", fontScale = 2f)
+    fun largeTextOnARequest() {
+        chat.status = "requested"
+        open()
+        waitForText("Sure, let's talk")
+        rule.onNodeWithText("No thanks").assertIsDisplayed()
+        rule.onNodeWithText("Sure, let's talk").assertIsDisplayed().performClick()
+        waitFor { chat.status == "open" }
+    }
+
+    @Test
     fun seenIsOnMyLastMessageOnly() {
         chat.messages = listOf(
             messageJson("1", 1, "me", text = "one", read = true),
@@ -367,5 +395,61 @@ class AnonChatScreenTest {
         rule.onNodeWithText("Try again").performClick()
         waitForText("Say something...")
         noText("Try again")
+    }
+
+    @Test
+    fun acceptingCanAskForTheTermsFirst() {
+        chat.status = "requested"
+        chat.termsAccepted = false
+        open()
+        waitForText("Sure, let's talk")
+        rule.onNodeWithText("Sure, let's talk").performClick()
+        waitForText("House rules first")
+        waitForText("Read the terms")
+        rule.onNodeWithText("Not now").performClick()
+        rule.waitForIdle()
+        assertEquals("requested", chat.status)
+        rule.onNodeWithText("Sure, let's talk").assertIsEnabled()
+
+        rule.onNodeWithText("Sure, let's talk").performClick()
+        waitForText("Read the terms")
+        rule.onNodeWithText("I agree").performClick()
+        waitFor { chat.status == "open" }
+        waitFor { rule.onAllNodesWithText("House rules first").fetchSemanticsNodes().isEmpty() }
+        box.assertIsDisplayed()
+    }
+
+    @Test
+    fun aMessageThatArrivesAfterTheAppLookedIsNotSentTwice() {
+        open()
+        waitForText(SECRET_TEXT)
+        chat.fails = { it.method == "POST" }
+        send("hello")
+        waitForText("Didn't send. Try again.")
+        chat.fails = { false }
+        // The server was only slow
+        chat.messages += messageJson("slow", 40, "me", text = "hello")
+        rule.onNodeWithContentDescription("Send").performClick()
+        waitForText("hello")
+        waitFor { boxText().isNullOrEmpty() }
+        assertTrue(chat.said.size == 1) // the one that failed
+    }
+
+    @Test
+    fun aDraftOfAnEndedChatGoesWithTheScreen() {
+        open()
+        waitForText(SECRET_TEXT)
+        box.performTextReplacement("half a thought")
+        chat.status = "ended"
+        rule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        waitForText("This chat ended.")
+        waitForText("half a thought") // to copy it
+        // Another screen on top keeps this one behind it
+        rule.runOnUiThread { rule.activity.addFragmentToContainer(androidx.fragment.app.Fragment()) }
+        rule.waitForIdle()
+        rule.runOnUiThread { rule.activity.supportFragmentManager.popBackStackImmediate() }
+        waitForText("This chat ended.")
+        noText("half a thought")
     }
 }

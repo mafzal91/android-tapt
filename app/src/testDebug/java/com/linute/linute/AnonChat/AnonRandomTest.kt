@@ -41,6 +41,7 @@ class AnonRandomTest {
     private val text = "hello stranger"
 
     @Volatile private var inPool = true
+    @Volatile private var messages = listOf<JSONObject>()
     @Volatile private var chats = listOf<JSONObject>()
     @Volatile private var onAsk: () -> Reply? = { arrive(); Reply(201, chats.first().toString()) }
     @Volatile private var onSave: () -> Reply? = { inPool = true; settings() }
@@ -61,7 +62,7 @@ class AnonRandomTest {
         val path = request.url.pathSegments.drop(1)
         return when {
             path.last() == "settings" -> if (request.method == "PUT") onSave() else settings()
-            path.last() == "messages" -> Reply(200, """{"hasMore":false,"limit":50,"messages":[]}""")
+            path.last() == "messages" -> Reply(200, """{"hasMore":false,"limit":50,"messages":$messages}""")
             path.size > 1 -> Reply(200, chats.first().toString())
             request.method == "POST" -> if (inPool) onAsk() else refuse(403, "NOT_IN_POOL")
             else -> Reply(200, listJson(*chats.toTypedArray()).toString())
@@ -170,5 +171,27 @@ class AnonRandomTest {
         waitForText("Count me in")
         rule.onNodeWithText("Count me in").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Send it").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun aLostRequestThatWasAlreadyAnsweredIsFound() {
+        onAsk = {
+            chats = listOf(random(CHAT, text).put("status", "open").put("lastMessage", messageJson("a", 3, text = "hey you")))
+            null
+        }
+        messages = listOf(messageJson("a", 3, text = "hey you"), messageJson("q", from = "me", text = text))
+        tap("Send it")
+        waitFor { isInChat }
+    }
+
+    @Test
+    fun aRequestThatArrivesAfterTheAppLookedIsNotSentTwice() {
+        onAsk = { null }
+        tap("Send it")
+        waitForText("Didn't send. Try again.")
+        arrive()
+        tap("Send it")
+        waitFor { isInChat }
+        assertEquals(1, asks.size)
     }
 }

@@ -1,5 +1,9 @@
 package com.linute.linute.AnonChat
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
 import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
@@ -309,5 +313,114 @@ class AnonRevealTest {
         rule.onNodeWithText("Masks off").assertIsDisplayed()
         answer("Cancel")
         rule.onNodeWithContentDescription("Send").assertIsDisplayed()
+    }
+
+    // When the app can't be sure
+
+    private val mask = "🕵️ You're wearing a mask"
+    private val box get() = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText))
+
+    private fun missed(offline: Boolean) {
+        rule.runOnUiThread { AnonChats.store.change(AnonChats.store.state.value.session) { withMissedEvents(offline) } }
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun aRevealThatMayHaveWorkedHoldsTheTextBox() {
+        open()
+        waitForText(mask)
+        tap("Take my mask off")
+        chat.loses = { it.url.encodedPath.endsWith("/reveal") }
+        chat.fails = { it.method == "GET" }
+        answer("Mask off")
+        waitForText("Try again")
+        answer("Keep it on")
+        assertFalse("nobody knows", isThere(mask))
+        box.assertIsNotEnabled()
+        assertActions()
+
+        chat.fails = { false }
+        tap("Try again")
+        waitForText("They can see it's you")
+        box.assertIsEnabled()
+    }
+
+    @Test
+    fun theAnswerOfTheRevealIsEnough() {
+        open()
+        waitForText(mask)
+        tap("Take my mask off")
+        chat.fails = { it.method == "GET" }
+        answer("Mask off")
+        waitForText("They can see it's you")
+        box.assertIsEnabled()
+        assertFalse(isThere(mask))
+    }
+
+    @Test
+    fun anOlderEventDoesNotPutTheMaskBackOn() {
+        open(meRevealed = true)
+        waitForText("They can see it's you")
+        changed { copy(me = me.copy(revealed = false), lastMessage = message("late", 59)) }
+        assertTrue(isThere("They can see it's you"))
+        assertFalse(isThere(mask))
+    }
+
+    @Test
+    fun whatTheAppKnewIsNotShownAsSureWhenTheScreenOpens() {
+        AnonChats.store.change(AnonChats.store.state.value.session) {
+            withFeatureOn().withChat(AnonChat.from(chatJson().apply { getJSONObject("me").put("revealed", false) })!!)
+                .withHistory(CHAT, null, AnonMessagePage(listOf(message("m1", 1)), false))
+        }
+        chat.fails = { true }
+        open(meRevealed = true) // on my other phone
+        waitForText("Try again")
+        assertFalse(isThere(mask))
+        box.assertIsNotEnabled()
+    }
+
+    @Test
+    fun aLostConnectionLoadsTheChatAgain() {
+        open()
+        waitForText(mask)
+        chat.meRevealed = true
+        chat.fails = { true }
+        missed(offline = true)
+        waitForText("Try again")
+        assertFalse(isThere(mask))
+        chat.fails = { false }
+        missed(offline = false)
+        waitForText("They can see it's you")
+    }
+
+    @Test
+    fun withoutAConnectionMyOfferLeavesItOpenWhoSeesMe() {
+        open("mine")
+        waitForText(mask)
+        missed(offline = true)
+        rule.waitForIdle()
+        assertFalse(isThere(mask))
+        box.assertIsNotEnabled()
+        missed(offline = false)
+        waitForText(mask)
+        box.assertIsEnabled()
+    }
+
+    @Test
+    fun aBlockThatMayHaveWorkedHoldsTheTextBox() {
+        open()
+        waitForText(mask)
+        rule.onNodeWithContentDescription("More options").performClick()
+        tap("Block")
+        chat.loses = { it.url.encodedPath.endsWith("/block") }
+        chat.fails = { it.method == "GET" }
+        answer("Block")
+        waitForText("Try again")
+        answer("Cancel")
+        box.assertIsNotEnabled()
+        chat.fails = { false }
+        tap("Try again")
+        waitForText("This chat ended.")
+        box.assertDoesNotExist()
     }
 }

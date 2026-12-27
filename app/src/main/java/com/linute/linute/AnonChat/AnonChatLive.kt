@@ -38,13 +38,16 @@ class AnonChatLive private constructor(private val activity: BaseTaptActivity) :
     private var socket: TaptSocket? = null
     private var refreshing: Job? = null
     private var counting: Job? = null
+    private var banner: CustomSnackbar? = null
 
     /** The account the socket belongs to. */
     @Volatile
     private var session = 0
 
     private val listeners = mapOf(
-        Socket.EVENT_CONNECT to Emitter.Listener { refresh() },
+        Socket.EVENT_CONNECT to Emitter.Listener { missed(offline = false) },
+        Socket.EVENT_DISCONNECT to Emitter.Listener { missed(offline = true) },
+        "badge" to Emitter.Listener { counted(it.firstOrNull() as? JSONObject) },
         "anon chat" to listen(::chatChanged),
         "anon message" to listen(::messageCame),
         "anon read" to listen(::mineWasRead),
@@ -70,7 +73,7 @@ class AnonChatLive private constructor(private val activity: BaseTaptActivity) :
         listeners.forEach(socket::on)
         counting = activity.lifecycleScope.launch { keepDot(socket) }
         // Back from another screen that kept the socket open. This one heard nothing meanwhile.
-        if (socket.socketConnected()) refresh()
+        missed(offline = !socket.socketConnected())
     }
 
     override fun onStop(owner: LifecycleOwner) {
@@ -80,14 +83,23 @@ class AnonChatLive private constructor(private val activity: BaseTaptActivity) :
         counting?.cancel()
     }
 
-    /** Events that were missed never come again. */
+    /** Events that were missed never come again. A chat on the screen sees to itself. */
+    private fun missed(offline: Boolean) {
+        store.change(session) { withMissedEvents(offline) }
+        if (!offline) refresh()
+    }
+
+    /** Nothing says when I read a chat on another phone, except that the count goes to zero. */
+    private fun counted(badge: JSONObject?) {
+        if (badge?.optInt("anonChats", -1) == 0 && store.state.value.chats.any { it.unread > 0 }) refresh()
+    }
+
     private fun refresh() = activity.runOnUiThread {
         refreshing?.cancel()
         refreshing = activity.lifecycleScope.launch {
             if (!store.state.value.isOn) chats.loadSettings()
             if (!store.state.value.isOn) return@launch
             chats.loadChats()
-            AnonChats.onScreen?.let { id -> if (chats.loadChat(id) is AnonAnswer.Ok) chats.loadMessages(id) }
         }
     }
 
@@ -96,6 +108,8 @@ class AnonChatLive private constructor(private val activity: BaseTaptActivity) :
         .map { state -> if (state.isOn) state.chats.filter { it.unread > 0 }.map { it.id }.toSet() else null }
         .distinctUntilChanged()
         .collect { unread ->
+            // It can quote a chat of the account that just signed out
+            if (unread == null) banner?.dismiss()
             val counter = NotificationsCounterSingleton.getInstance()
             if (unread != null) {
                 socket.emit("${API_Methods.VERSION}:badge")
@@ -108,7 +122,7 @@ class AnonChatLive private constructor(private val activity: BaseTaptActivity) :
     private fun chatChanged(event: JSONObject) {
         val chat = AnonChat.from(event) ?: return
         val isNew = store.state.value.chat(chat.id) == null
-        val kept = store.change(session) { withChat(chat) }
+        val kept = store.change(session) { if (isOn) withChat(chat) else this }
         if (kept && isNew && chat.isRequestToMe) showBanner(chat, activity.getString(R.string.anon_alert_request))
     }
 
@@ -135,6 +149,7 @@ class AnonChatLive private constructor(private val activity: BaseTaptActivity) :
             banner.dismiss()
             if (store.state.value.isOn) activity.addFragmentToContainer(AnonChatFragment.newInstance(chat.id))
         }
+        this.banner = banner
         banner.show()
     }
 

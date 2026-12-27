@@ -121,7 +121,8 @@ class AnonLeakTest {
         val socket: Socket = ReflectionHelpers.getField(TaptSocket.getInstance(), "mSocket")
         fun event(name: String, what: Any?) {
             socket.listeners(name).forEach { (it as Emitter.Listener).call(what) }
-            rule.waitForIdle()
+            // Not rule.waitForIdle(): without a Compose screen it first waits two seconds for one
+            shadowOf(Looper.getMainLooper()).idle()
         }
         event(Socket.EVENT_CONNECT, null)
         waitFor { AnonChats.store.state.value.chats.isNotEmpty() }
@@ -153,7 +154,7 @@ class AnonLeakTest {
             rule.onNodeWithText("Send it").performClick()
             waitForText("Didn't send. Try again.")
             rule.runOnUiThread { rule.activity.supportFragmentManager.popBackStackImmediate() }
-            rule.waitForIdle()
+            shadowOf(Looper.getMainLooper()).idle()
         }
         chat.fails = { false }
     }

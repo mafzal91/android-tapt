@@ -2,6 +2,7 @@ package com.linute.linute.AnonChat
 
 import android.os.Looper
 import android.view.View
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
@@ -67,10 +68,21 @@ class AnonInboxTest {
 
     private fun view(id: Int): View = rule.activity.findViewById(id)
 
-    private fun waitFor(what: () -> Boolean) = rule.waitUntil(10_000) {
-        // While the spinner turns, nothing else runs what the network posted to the main thread
-        shadowOf(Looper.getMainLooper()).idle()
-        what()
+    private fun waitFor(what: () -> Boolean) = try {
+        rule.waitUntil(10_000) {
+            // While the spinner turns, nothing else runs what the network posted to the main thread
+            shadowOf(Looper.getMainLooper()).idle()
+            what()
+        }
+    } catch (e: ComposeTimeoutException) {
+        // closesWithAMessageForABannedAccount did this once in a full run, and nobody knows why yet
+        val state = AnonChats.store.state.value
+        throw AssertionError(
+            "feature ${state.feature}, ended ${state.ends} times, toast ${ShadowToast.getLatestToast() != null}, " +
+                "tabs ${view(R.id.anon_tabs).visibility}, list ${view(R.id.anon_list).visibility}, " +
+                "calls ${server.requests.map { it.url.encodedPath }}",
+            e,
+        )
     }
 
     private fun waitForText(text: String) =

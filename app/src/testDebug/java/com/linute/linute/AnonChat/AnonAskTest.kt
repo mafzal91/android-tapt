@@ -6,12 +6,14 @@ import android.view.View
 import android.widget.Button
 import androidx.appcompat.app.AlertDialog
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -118,6 +120,16 @@ class AnonAskTest {
     }
 
     private fun assertDraft(what: String = text) = rule.onNode(hasSetTextAction() and androidx.compose.ui.test.hasText(what)).assertExists()
+
+    @Test
+    @Config(qualifiers = "w320dp-h570dp", fontScale = 2f)
+    fun largeTextOnASmallPhone() {
+        open()
+        rule.onNodeWithText("Jo sees your message, not your name. They have to say yes before you can say more.").assertIsDisplayed()
+        write()
+        rule.onNodeWithText("Send it").performScrollTo().assertIsDisplayed().performClick()
+        waitFor { asks.size == 1 }
+    }
 
     @Test
     fun itSaysWhoSeesWhatBeforeAnythingIsSent() {

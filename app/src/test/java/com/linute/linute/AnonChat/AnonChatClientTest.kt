@@ -233,4 +233,30 @@ class AnonChatClientTest {
         assertEquals(before, server.preferences.all.toString())
         assertNull("keeps no answers on disk", com.linute.linute.API.API_Methods.CLIENT.cache)
     }
+
+    @Test
+    fun offStaysOffUntilTheServerSaysOtherwise() = kotlinx.coroutines.runBlocking {
+        val store = AnonChats.store
+        server.reply(200, chatJson())
+        chats.loadChat(CHAT)
+        assertTrue(store.state.value.isOn)
+
+        // An answer that was on its way while another one said that it's off
+        server.answer = {
+            store.change(store.state.value.session) { withFeatureOff() }
+            FakeAnonServer.Reply(200, chatJson().toString())
+        }
+        assertEquals(AnonAnswer.FeatureOff, chats.loadChat(CHAT))
+        assertEquals(AnonChatFeature.OFF, store.state.value.feature)
+
+        for (reply in listOf(null, FakeAnonServer.Reply(502, "bad gateway"), FakeAnonServer.Reply(409, """{"code":"CHAT_ENDED"}"""))) {
+            server.answer = { reply }
+            chats.loadSettings()
+            assertEquals(AnonChatFeature.OFF, store.state.value.feature)
+            assertTrue(store.state.value.chats.isEmpty())
+        }
+        server.reply(200, """{"direct":true,"random":false}""")
+        chats.loadSettings()
+        assertTrue(store.state.value.isOn)
+    }
 }

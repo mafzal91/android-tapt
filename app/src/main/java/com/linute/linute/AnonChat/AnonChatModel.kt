@@ -64,7 +64,7 @@ class AnonChatModel(app: Application, saved: SavedStateHandle) : AndroidViewMode
 
     private var load: Job? = null
 
-    /** A message without an answer, and nothing could say whether it arrived. */
+    /** A message without an answer. It can still arrive after the app looked for it, so it stays one. */
     private class Unsure(val text: String, val mineBefore: Set<String>)
 
     private var unsure: Unsure? = null
@@ -80,6 +80,23 @@ class AnonChatModel(app: Application, saved: SavedStateHandle) : AndroidViewMode
             draft = ""
             _page.value = Page(closed = true)
         }
+    }
+
+    /**
+     * Loads the chat when it comes to the screen, and each time events may have been missed. Until
+     * the answer is there, what the app knows is old.
+     */
+    suspend fun keepLoaded() {
+        chats.doubt(id)
+        store.state.map { it.missed }.distinctUntilChanged().collect {
+            load?.cancel()
+            load()
+        }
+    }
+
+    /** The screen goes. What was being typed when the chat ended was there to copy, and goes too. */
+    fun left() {
+        if (chat?.status == AnonChatStatus.ENDED) draft = ""
     }
 
     fun load() {
@@ -115,7 +132,8 @@ class AnonChatModel(app: Application, saved: SavedStateHandle) : AndroidViewMode
         .distinctUntilChanged()
         .collect { if (it != null) chats.read(id) }
 
-    fun accept() = answer { chats.accept(id) }
+    // The server may ask for the terms first
+    fun accept() = answer { terms.run { chats.accept(id) } }
 
     fun decline() = answer { chats.decline(id) }
 
@@ -137,11 +155,11 @@ class AnonChatModel(app: Application, saved: SavedStateHandle) : AndroidViewMode
     /** Yes to the question on the screen. */
     fun confirm() {
         when (_page.value.asking) {
-            AnonChatStep.LEAVE, AnonChatStep.CLEAR -> step(leaves = true) { chats.leave(id) }
-            AnonChatStep.BLOCK -> step(R.string.anon_blocked) { chats.block(id) }
-            AnonChatStep.UNBLOCK -> step { chats.unblock(id) }
-            AnonChatStep.REVEAL -> step { orLook(chats.reveal(id)) }
-            AnonChatStep.SWAP -> step { orLook(chats.offerReveal(id)) }
+            AnonChatStep.LEAVE, AnonChatStep.CLEAR -> step(leaves = true) { orLook { chats.leave(id) } }
+            AnonChatStep.BLOCK -> step(R.string.anon_blocked) { orLook { chats.block(id) } }
+            AnonChatStep.UNBLOCK -> step { orLook { chats.unblock(id) } }
+            AnonChatStep.REVEAL -> step { orLook { chats.reveal(id) } }
+            AnonChatStep.SWAP -> step { orLook { chats.offerReveal(id) } }
             AnonChatStep.ACCEPT_SWAP -> step { acceptSwap() }
             AnonChatStep.REPORT, null -> Unit
         }
@@ -153,7 +171,7 @@ class AnonChatModel(app: Application, saved: SavedStateHandle) : AndroidViewMode
         val offer = chat?.revealOffer
         _page.update { it.copy(endingOffer = true, endOfferFailed = false) }
         viewModelScope.launch {
-            val failed = orLook(chats.endRevealOffer(id)).isFailure
+            val failed = orLook { chats.endRevealOffer(id) }.isFailure
             _page.update { it.copy(endingOffer = false, endOfferFailed = failed && chat?.revealOffer == offer) }
         }
     }
@@ -163,15 +181,29 @@ class AnonChatModel(app: Application, saved: SavedStateHandle) : AndroidViewMode
      * yes has just become an offer that I never made, so it goes at once.
      */
     private suspend fun acceptSwap(): AnonAnswer<AnonChat> {
-        val answer = orLook(chats.offerReveal(id))
-        return if (chat?.revealOffer == AnonRevealOffer.MINE) orLook(chats.endRevealOffer(id)) else answer
+        val answer = orLook { chats.offerReveal(id) }
+        return if (chat?.revealOffer == AnonRevealOffer.MINE) orLook { chats.endRevealOffer(id) } else answer
     }
 
-    /** After a failure the chat may have changed all the same: by this call, or by the other person. */
-    private suspend fun orLook(answer: AnonAnswer<AnonChat>): AnonAnswer<AnonChat> {
-        if (answer.isFailure) chats.loadChat(id)
-        // The lines about it come from the socket too, if there is a connection
-        else if (answer is AnonAnswer.Ok) viewModelScope.launch { chats.loadMessages(id) }
+    /**
+     * Sends a call that can change who sees me, or end the chat. Its own answer counts. After a
+     * failure it may have worked all the same, so the app looks, and until it knows, nobody can write.
+     */
+    private suspend fun <T> orLook(send: suspend () -> AnonAnswer<T>): AnonAnswer<T> {
+        chats.doubt(id)
+        val answer = send()
+        if (answer.isFailure) {
+            chats.doubt(id)
+            val look = chats.loadChat(id)
+            _page.update { it.copy(loadFailed = look.isFailure && !it.closed) }
+        } else if (answer is AnonAnswer.Ok && chat != null) {
+            // Neither a block nor an unblock answers with the chat, but both leave it ended.
+            // The lines about a mask come from the socket too, if there is a connection.
+            viewModelScope.launch {
+                if (answer.value !is AnonChat) chats.loadChat(id)
+                chats.loadMessages(id)
+            }
+        }
         return answer
     }
 
@@ -210,21 +242,20 @@ class AnonChatModel(app: Application, saved: SavedStateHandle) : AndroidViewMode
     private suspend fun trySend(text: String): Sent {
         unsure?.let { before ->
             val arrived = hasArrived(before) ?: return Sent.NO
-            unsure = null
+            if (arrived) unsure = null
             if (arrived && before.text == text) return Sent.YES
         }
         val attempt = Unsure(text, mine().mapTo(HashSet()) { it.id })
         return when (terms.run { chats.say(id, text) }) {
-            is AnonAnswer.Ok -> Sent.YES
+            is AnonAnswer.Ok -> Sent.YES.also { unsure = null }
             is AnonAnswer.Refused -> {
                 chats.loadChat(id)
                 if (chat?.status == AnonChatStatus.OPEN) Sent.NO else Sent.QUIET
             }
             // It may have arrived all the same. Never send it again without looking.
             AnonAnswer.Lost, AnonAnswer.Failed -> when (hasArrived(attempt)) {
-                true -> Sent.YES
-                false -> Sent.NO
-                null -> Sent.NO.also { unsure = attempt }
+                true -> Sent.YES.also { unsure = null }
+                else -> Sent.NO.also { unsure = attempt }
             }
             AnonAnswer.TermsNeeded, AnonAnswer.FeatureOff, AnonAnswer.Locked, AnonAnswer.SignedOut -> Sent.QUIET
         }

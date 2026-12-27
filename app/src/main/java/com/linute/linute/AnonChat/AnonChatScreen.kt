@@ -60,21 +60,23 @@ fun AnonChatScreen(
     chat: AnonChat?,
     history: AnonHistory?,
     isGone: Boolean,
+    /** Whether [chat] is known to be as it is now. Until then nobody is told that they wear a mask. */
+    isSure: Boolean,
     page: AnonChatModel.Page,
     draft: String,
     on: AnonChatActions,
 ) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column {
-            TopBar(chat, on)
+            TopBar(chat, isSure, on)
             when {
                 isGone -> Centered { Text(stringResource(R.string.anon_chat_gone), textAlign = TextAlign.Center) }
                 chat != null && history != null -> {
-                    AnonRevealBar(chat, page, on)
+                    if (isSure) AnonRevealBar(chat, page, on)
                     if (page.loadFailed) LoadFailed(on.load)
                     Messages(chat, history, page, on.loadOlder, Modifier.weight(1f))
                     HorizontalDivider()
-                    Bottom(chat, page, draft, on)
+                    Bottom(chat, isSure, page, draft, on)
                 }
                 page.loadFailed -> Centered { LoadFailed(on.load) }
                 else -> Centered { CircularProgressIndicator() }
@@ -89,7 +91,7 @@ fun AnonChatScreen(
 }
 
 @Composable
-private fun TopBar(chat: AnonChat?, on: AnonChatActions) {
+private fun TopBar(chat: AnonChat?, isSure: Boolean, on: AnonChatActions) {
     AnonTopBar(
         title = {
             if (chat != null) {
@@ -108,7 +110,7 @@ private fun TopBar(chat: AnonChat?, on: AnonChatActions) {
         onBack = on.back,
         actions = { if (chat != null) AnonChatMenu(chat.menu, on.ask) },
     )
-    if (chat != null) {
+    if (chat != null && isSure) {
         Text(
             stringResource(if (chat.me.revealed) R.string.anon_me_seen else R.string.anon_me_hidden),
             Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(16.dp, 8.dp),
@@ -198,11 +200,11 @@ private fun Note(text: String, modifier: Modifier = Modifier) = Text(
 )
 
 @Composable
-private fun Bottom(chat: AnonChat, page: AnonChatModel.Page, draft: String, on: AnonChatActions) {
+private fun Bottom(chat: AnonChat, isSure: Boolean, page: AnonChatModel.Page, draft: String, on: AnonChatActions) {
     when {
         chat.isRequestToMe -> Request(chat, page, on)
         chat.status == AnonChatStatus.REQUESTED -> Note(stringResource(R.string.anon_request_sent))
-        chat.status == AnonChatStatus.OPEN -> TextBox(page, draft, on)
+        chat.status == AnonChatStatus.OPEN -> TextBox(isSure, page, draft, on)
         else -> Column {
             Note(stringResource(R.string.anon_ended))
             if (chat.blocked) {
@@ -236,7 +238,7 @@ private fun Request(chat: AnonChat, page: AnonChatModel.Page, on: AnonChatAction
 }
 
 @Composable
-private fun TextBox(page: AnonChatModel.Page, draft: String, on: AnonChatActions) {
+private fun TextBox(isSure: Boolean, page: AnonChatModel.Page, draft: String, on: AnonChatActions) {
     val length = AnonChatText.clean(draft).length
     val tooLong = length > AnonChatText.MESSAGE_LIMIT
     Column {
@@ -250,11 +252,12 @@ private fun TextBox(page: AnonChatModel.Page, draft: String, on: AnonChatActions
                 draft,
                 on.type,
                 Modifier.weight(1f),
+                enabled = isSure,
                 placeholder = { Text(stringResource(R.string.anon_type)) },
                 isError = tooLong,
                 maxLines = 5,
             )
-            IconButton(on.send, enabled = length > 0 && !tooLong && page.outgoing == null) {
+            IconButton(on.send, enabled = isSure && length > 0 && !tooLong && page.outgoing == null) {
                 Icon(painterResource(R.drawable.ic_send), stringResource(R.string.action_send))
             }
         }
