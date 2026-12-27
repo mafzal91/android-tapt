@@ -12,6 +12,7 @@ import android.view.View;
 import com.linute.linute.API.API_Methods;
 import com.linute.linute.API.DeviceInfoSingleton;
 import com.linute.linute.API.PushDevices;
+import com.linute.linute.AnonChat.AnonChatSettingsRow;
 import com.linute.linute.BuildConfig;
 import com.linute.linute.LoginAndSignup.CollegePickerActivity;
 import com.linute.linute.LoginAndSignup.PreLoginActivity;
@@ -158,6 +159,7 @@ public class SettingActivity extends BaseSocketActivity {
 
             bindPreferences();
             setOnClickListeners();
+            AnonChatSettingsRow.attach((SettingActivity) getActivity(), (PreferenceCategory) findPreference("privacy"));
         }
 
         private void bindPreferences() {

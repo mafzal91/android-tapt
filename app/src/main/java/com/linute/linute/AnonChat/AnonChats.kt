@@ -11,6 +11,10 @@ class AnonChats(private val client: AnonChatClient, private val store: AnonChatS
     suspend fun loadSettings(): AnonAnswer<AnonChatSettings> =
         call({ client.settings() }) { withSettings(it) }
 
+    /** Changes only the switches that are given. */
+    suspend fun saveSettings(direct: Boolean? = null, random: Boolean? = null): AnonAnswer<AnonChatSettings> =
+        call({ client.saveSettings(direct, random) }) { withSettings(it) }
+
     /**
      * Sends a call and puts its answer into the store. Every call goes through here, because each
      * of them can find out that the feature is off or that the account is locked.

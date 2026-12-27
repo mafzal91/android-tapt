@@ -168,6 +168,11 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
+            android:name=".AnonChat.AnonChatSettingsActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/AppTheme" />
+        <activity
             android:name=".MainContent.Settings.AttributionsActivity"
             android:screenOrientation="portrait" />
         <activity
