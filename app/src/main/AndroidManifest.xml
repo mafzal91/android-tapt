@@ -64,6 +64,7 @@
 
         <activity
             android:name=".MainContent.MainActivity"
+            android:exported="false"
             android:configChanges="keyboard|keyboardHidden|orientation"
             android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize" />

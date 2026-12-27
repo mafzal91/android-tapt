@@ -73,6 +73,16 @@ object AnonChatNotifications {
         return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
+    /**
+     * Call it when the main screen is made. Android hands an old tap over again when it makes the
+     * screen again, or when someone opens the app from the recent ones. That may not open the chat,
+     * because opening it marks it as read.
+     */
+    @JvmStatic
+    fun forgetOldTap(intent: Intent, isMadeAgain: Boolean) {
+        if (isMadeAgain || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) intent.removeExtra(EXTRA_CHAT)
+    }
+
     /** The chat is on the screen now. */
     fun remove(context: Context, chat: String) = NotificationManagerCompat.from(context).cancel(chat, ID)
 

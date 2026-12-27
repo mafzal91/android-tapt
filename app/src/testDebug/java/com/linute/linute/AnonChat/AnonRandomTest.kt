@@ -65,7 +65,10 @@ class AnonRandomTest {
             path.last() == "messages" -> Reply(200, """{"hasMore":false,"limit":50,"messages":$messages}""")
             path.size > 1 -> Reply(200, chats.first().toString())
             request.method == "POST" -> if (inPool) onAsk() else refuse(403, "NOT_IN_POOL")
-            else -> Reply(200, listJson(*chats.toTypedArray()).toString())
+            else -> {
+                val skip = request.url.queryParameter("skip")!!.toInt()
+                Reply(200, listJson(*chats.drop(skip).take(20).toTypedArray(), skip = skip, total = chats.size).toString())
+            }
         }
     }
 
@@ -193,5 +196,34 @@ class AnonRandomTest {
         tap("Send it")
         waitFor { isInChat }
         assertEquals(1, asks.size)
+    }
+
+    /** One that the app hasn't seen: 20 newer chats are before it in the list. */
+    private fun withAnOldOneFurtherDown() {
+        chats = (1..20).map { chatJson("n$it", last = messageJson(minute = 30)) } +
+            random("old", text).put("date", "2026-12-20T09:00:00.000Z")
+    }
+
+    @Test
+    fun anOldRequestWithTheSameWordsIsNotTakenForIt() {
+        withAnOldOneFurtherDown()
+        onAsk = { null }
+        tap("Send it")
+        waitForText("Didn't send. Try again.")
+        assertFalse(isInChat)
+        tap("Send it")
+        waitFor { asks.size == 2 }
+        waitForText("Didn't send. Try again.")
+        assertFalse(isInChat)
+    }
+
+    @Test
+    fun theNewOneIsFoundBesideAnOldOneWithTheSameWords() {
+        withAnOldOneFurtherDown()
+        onAsk = { chats = listOf(random(CHAT, text).put("date", "2026-12-26T23:00:00.000Z")) + chats; null }
+        tap("Send it")
+        waitFor { isInChat }
+        val open = rule.activity.supportFragmentManager.fragments.filterIsInstance<AnonChatFragment>().single()
+        assertEquals(CHAT, open.chat)
     }
 }

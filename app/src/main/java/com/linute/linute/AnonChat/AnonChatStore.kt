@@ -54,9 +54,14 @@ data class AnonChatState(
     val left: Set<String> = emptySet(),
     /** The chats the server has told about since anything could last have been missed. */
     val sure: Set<String> = emptySet(),
+    /**
+     * The chats with a call on its way that can change who sees me, once for each call. Until it is
+     * back, no other answer settles that, whichever screen asked.
+     */
+    val out: List<String> = emptyList(),
     /** Goes up with each doubt. An answer to an older question settles nothing. */
     val doubts: Int = 0,
-    /** Goes up when events may have been missed, so whatever is on the screen loads again. */
+    /** Goes up when something may have been missed, so whatever is on the screen loads again. */
     val missed: Int = 0,
     /** The socket is gone, and the other person can say yes to my offer without a word of it here. */
     val offline: Boolean = false,
@@ -75,10 +80,16 @@ data class AnonChatState(
      * off stays off, so that is always sure.
      */
     fun isSureAbout(chat: AnonChat): Boolean =
-        chat.me.revealed || chat.id in sure && !(offline && chat.revealOffer == AnonRevealOffer.MINE)
+        chat.me.revealed || chat.id in sure && chat.id !in out && !(offline && chat.revealOffer == AnonRevealOffer.MINE)
 
     /** Something is on its way that can change who sees me in this chat, or its answer got lost. */
     fun withDoubt(id: String) = copy(sure = sure - id, doubts = doubts + 1)
+
+    fun withCallOut(id: String) = withDoubt(id).copy(out = out + id)
+
+    /** Whatever shows the chat loads it again, because the call changed it, or may have. */
+    fun withCallBack(id: String, worked: Boolean) =
+        (if (worked) this else withDoubt(id)).copy(out = out - id, missed = missed + 1)
 
     /** The connection came or went. */
     fun withMissedEvents(offline: Boolean) =
@@ -123,7 +134,11 @@ data class AnonChatState(
         val end = if (isAll) Long.MIN_VALUE else page.chats.lastOrNull()?.lastActive ?: Long.MAX_VALUE
         val gone = chats.filter { it.lastActive > end && it.id !in here && it in before }
         return withFeatureOn()
-            .copy(chats = chats - gone.toSet(), histories = histories - gone.map { it.id }.toSet())
+            .copy(
+                chats = chats - gone.toSet(),
+                histories = histories - gone.map { it.id }.toSet(),
+                sure = sure - gone.map { it.id }.toSet(),
+            )
             .withChats(page.chats)
     }
 

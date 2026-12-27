@@ -184,4 +184,29 @@ class AnonChatStoreTest {
         assertFalse("an event says nothing about it", doubted.withChat(masked).isSureAbout(masked))
         assertTrue("a mask that is off stays off", doubted.isSureAbout(chat()))
     }
+
+    private val masked = chat().run { copy(me = me.copy(revealed = false)) }
+
+    @Test
+    fun onlyTheCallItselfEndsItsDoubt() {
+        val on = AnonChatState().withFeatureOn().run { withAnswer(masked, doubts) }
+        assertTrue(on.isSureAbout(masked))
+        val out = on.withCallOut(CHAT)
+        val asked = out.withAnswer(masked, out.doubts)
+        assertFalse("an answer to another call", asked.isSureAbout(masked))
+        assertFalse("lost", asked.withCallBack(CHAT, worked = false).isSureAbout(masked))
+        assertTrue(asked.withCallBack(CHAT, worked = true).isSureAbout(masked))
+        val two = out.withCallOut(CHAT).run { withAnswer(masked, doubts) }.withCallBack(CHAT, worked = true)
+        assertFalse("the other one is still out", two.isSureAbout(masked))
+    }
+
+    @Test
+    fun aListWithoutTheChatKeepsTheDoubt() {
+        val nothing = AnonChatPage(emptyList(), 0, 20, 0)
+        val on = AnonChatState().withFeatureOn().run { withAnswer(masked, doubts) }
+        for (state in listOf(on, on.withDoubt(CHAT), on.withCallOut(CHAT))) {
+            val back = state.withFirstPage(nothing, state.chats).also { assertTrue(it.chats.isEmpty()) }.withChat(masked)
+            assertFalse(back.isSureAbout(masked))
+        }
+    }
 }

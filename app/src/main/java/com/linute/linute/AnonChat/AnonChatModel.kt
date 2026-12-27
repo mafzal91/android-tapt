@@ -9,6 +9,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.linute.linute.R
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * One chat. The chat and its messages are in the store; this has what happens on the screen. Only
@@ -83,7 +85,7 @@ class AnonChatModel(app: Application, saved: SavedStateHandle) : AndroidViewMode
     }
 
     /**
-     * Loads the chat when it comes to the screen, and each time events may have been missed. Until
+     * Loads the chat when it comes to the screen, and each time something may have been missed. Until
      * the answer is there, what the app knows is old.
      */
     suspend fun keepLoaded() {
@@ -155,11 +157,11 @@ class AnonChatModel(app: Application, saved: SavedStateHandle) : AndroidViewMode
     /** Yes to the question on the screen. */
     fun confirm() {
         when (_page.value.asking) {
-            AnonChatStep.LEAVE, AnonChatStep.CLEAR -> step(leaves = true) { orLook { chats.leave(id) } }
-            AnonChatStep.BLOCK -> step(R.string.anon_blocked) { orLook { chats.block(id) } }
-            AnonChatStep.UNBLOCK -> step { orLook { chats.unblock(id) } }
-            AnonChatStep.REVEAL -> step { orLook { chats.reveal(id) } }
-            AnonChatStep.SWAP -> step { orLook { chats.offerReveal(id) } }
+            AnonChatStep.LEAVE, AnonChatStep.CLEAR -> step(leaves = true) { orLook { leave(id) } }
+            AnonChatStep.BLOCK -> step(R.string.anon_blocked) { orLook { block(id) } }
+            AnonChatStep.UNBLOCK -> step { orLook { unblock(id) } }
+            AnonChatStep.REVEAL -> step { orLook { reveal(id) } }
+            AnonChatStep.SWAP -> step { orLook { offerReveal(id) } }
             AnonChatStep.ACCEPT_SWAP -> step { acceptSwap() }
             AnonChatStep.REPORT, null -> Unit
         }
@@ -171,40 +173,31 @@ class AnonChatModel(app: Application, saved: SavedStateHandle) : AndroidViewMode
         val offer = chat?.revealOffer
         _page.update { it.copy(endingOffer = true, endOfferFailed = false) }
         viewModelScope.launch {
-            val failed = orLook { chats.endRevealOffer(id) }.isFailure
+            val failed = orLook { endRevealOffer(id) }.isFailure
             _page.update { it.copy(endingOffer = false, endOfferFailed = failed && chat?.revealOffer == offer) }
         }
     }
 
     /**
      * The server has one call for an offer and for a yes. If they took theirs back a moment ago, my
-     * yes has just become an offer that I never made, so it goes at once.
+     * yes has just become an offer that I never made, so it goes at once, also if the screen is gone.
      */
-    private suspend fun acceptSwap(): AnonAnswer<AnonChat> {
-        val answer = orLook { chats.offerReveal(id) }
-        return if (chat?.revealOffer == AnonRevealOffer.MINE) orLook { chats.endRevealOffer(id) } else answer
+    private suspend fun acceptSwap(): AnonAnswer<AnonChat> = withContext(NonCancellable) {
+        val answer = orLook { offerReveal(id) }
+        if (chat?.revealOffer == AnonRevealOffer.MINE) orLook { endRevealOffer(id) } else answer
     }
 
     /**
      * Sends a call that can change who sees me, or end the chat. Its own answer counts. After a
      * failure it may have worked all the same, so the app looks, and until it knows, nobody can write.
      */
-    private suspend fun <T> orLook(send: suspend () -> AnonAnswer<T>): AnonAnswer<T> {
-        chats.doubt(id)
-        val answer = send()
+    private suspend fun <T> orLook(send: suspend AnonChats.() -> AnonAnswer<T>): AnonAnswer<T> = withContext(NonCancellable) {
+        val answer = chats.changing(id, send)
         if (answer.isFailure) {
-            chats.doubt(id)
             val look = chats.loadChat(id)
             _page.update { it.copy(loadFailed = look.isFailure && !it.closed) }
-        } else if (answer is AnonAnswer.Ok && chat != null) {
-            // Neither a block nor an unblock answers with the chat, but both leave it ended.
-            // The lines about a mask come from the socket too, if there is a connection.
-            viewModelScope.launch {
-                if (answer.value !is AnonChat) chats.loadChat(id)
-                chats.loadMessages(id)
-            }
         }
-        return answer
+        answer
     }
 
     fun report(reason: AnonReportReason) = step(R.string.anon_report_done) { chats.report(id, reason) }
