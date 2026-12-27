@@ -254,4 +254,12 @@
     <string name="anon_terms_agree">I agree</string>
     <string name="anon_terms_not_now">Not now</string>
     <string name="anon_terms_changed">The rules just changed. Have another look.</string>
+
+    <!-- Anonymous chat: the settings -->
+    <string name="anon_chat_title">Anonymous chat</string>
+    <string name="anon_settings_direct">Let people message me anonymously</string>
+    <string name="anon_settings_direct_note">They\'ll know it\'s you. You won\'t know it\'s them. Spooky.</string>
+    <string name="anon_settings_random">Match me with random people</string>
+    <string name="anon_settings_random_note">You both wear a mask. You need this on to start a random chat too.</string>
+    <string name="anon_settings_failed">That didn\'t stick. Try again.</string>
 </resources>

@@ -39,7 +39,9 @@
 
     </PreferenceCategory>
 
-    <PreferenceCategory android:title="Privacy">
+    <PreferenceCategory
+        android:key="privacy"
+        android:title="Privacy">
         <Preference
             android:key="privacy policy"
             android:title="Privacy Policy" />
