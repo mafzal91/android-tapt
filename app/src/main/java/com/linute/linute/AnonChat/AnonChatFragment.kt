@@ -41,6 +41,7 @@ class AnonChatFragment : Fragment() {
                         chat = state.chat(model.id),
                         history = state.histories[model.id],
                         isGone = model.id in state.left,
+                        isSure = state.chat(model.id)?.let(state::isSureAbout) == true,
                         page = page,
                         draft = model.draft,
                         on = AnonChatActions(
@@ -66,7 +67,7 @@ class AnonChatFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val screen = viewLifecycleOwner
         screen.lifecycleScope.launch {
-            screen.repeatOnLifecycle(Lifecycle.State.STARTED) { model.load() }
+            screen.repeatOnLifecycle(Lifecycle.State.STARTED) { model.keepLoaded() }
         }
         screen.lifecycleScope.launch {
             screen.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -92,6 +93,11 @@ class AnonChatFragment : Fragment() {
                 close()
             }
         }
+    }
+
+    override fun onDestroyView() {
+        model.left()
+        super.onDestroyView()
     }
 
     private fun close() {

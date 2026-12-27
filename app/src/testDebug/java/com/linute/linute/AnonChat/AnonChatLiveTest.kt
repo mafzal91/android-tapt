@@ -290,4 +290,36 @@ class AnonChatLiveTest {
         assertTrue("Canary seen" in log)
         for (secret in listOf(CHAT, SECRET_ALIAS, SECRET_TEXT, SECRET_NAME, SECRET_PERSON, "psst")) assertFalse(secret, secret in log)
     }
+
+    @Test
+    fun readOnAnotherPhoneTheListLoadsAgain() {
+        connect()
+        assertEquals(1, store.chat(CHAT)!!.unread)
+        chat.messages = listOf(messageJson(read = true))
+        val before = server.requests.size
+        event("badge", JSONObject().put("anonChats", 1))
+        assertEquals("nothing to load", before, server.requests.size)
+        event("badge", JSONObject().put("anonChats", 0))
+        waitFor { store.chat(CHAT)!!.unread == 0 }
+    }
+
+    @Test
+    fun aLostConnectionIsNoted() {
+        connect()
+        assertFalse(store.offline)
+        event(Socket.EVENT_DISCONNECT, "transport close")
+        assertTrue(store.offline)
+        event(Socket.EVENT_CONNECT)
+        assertFalse(store.offline)
+    }
+
+    @Test
+    fun theBannerGoesWhenSomeoneSignsOut() {
+        connect()
+        event("anon message", messageEvent())
+        assertTrue(banner != null)
+        rule.runOnUiThread { Utils.resetUserInformation(server.preferences) }
+        waitFor { banner == null }
+        assertNull(AnonChats.onScreen)
+    }
 }

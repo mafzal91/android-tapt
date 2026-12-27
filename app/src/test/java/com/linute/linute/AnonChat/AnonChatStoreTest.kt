@@ -156,7 +156,7 @@ class AnonChatStoreTest {
         assertTrue(state.isOn)
         val off = state.withFeatureOff()
         assertFalse(off.isOn)
-        assertEquals(AnonChatState(feature = AnonChatFeature.OFF), off)
+        assertEquals(AnonChatState(feature = AnonChatFeature.OFF, ends = 1), off)
     }
 
     @Test
@@ -170,5 +170,18 @@ class AnonChatStoreTest {
 
         assertFalse(store.change(session) { withChat(chat()) })
         assertTrue(store.state.value.chats.isEmpty())
+    }
+
+    @Test
+    fun anAnswerFromBeforeADoubtSettlesNothing() {
+        val masked = chat().run { copy(me = me.copy(revealed = false)) }
+        val asked = AnonChatState().withFeatureOn()
+        val doubted = asked.withDoubt(CHAT)
+        val late = doubted.withAnswer(masked, asked.doubts)
+        assertFalse(late.isSureAbout(late.chat(CHAT)!!))
+        val now = late.withAnswer(masked, late.doubts)
+        assertTrue(now.isSureAbout(now.chat(CHAT)!!))
+        assertFalse("an event says nothing about it", doubted.withChat(masked).isSureAbout(masked))
+        assertTrue("a mask that is off stays off", doubted.isSureAbout(chat()))
     }
 }

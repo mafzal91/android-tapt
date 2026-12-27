@@ -83,6 +83,7 @@ class FakeAnonChat(private val server: FakeAnonServer) {
                 if (it.getString("from") == "them") JSONObject(it.toString()).put("read", true) else it
             }
             "accept", "decline" -> {
+                if (path.last() == "accept" && !termsAccepted) return refuse(428, "TERMS_NOT_ACCEPTED")
                 if (status == "ended") return refuse(409, "CHAT_ENDED")
                 if (status != "requested") return refuse(409, "NOT_A_REQUEST")
                 status = if (path.last() == "accept") "open" else "ended"
