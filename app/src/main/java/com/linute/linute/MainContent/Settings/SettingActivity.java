@@ -1,5 +1,6 @@
 package com.linute.linute.MainContent.Settings;
 
+import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
 import android.preference.Preference;
@@ -133,6 +134,24 @@ public class SettingActivity extends BaseSocketActivity {
     }
 
 
+    /** Also for the college picker, where the socket was never opened. */
+    public static void logOut(Activity activity) {
+        // while the login token still works
+        PushDevices.unregister(activity);
+        //clear saved information
+        Utils.resetUserInformation(activity.getSharedPreferences(LinuteConstants.SHARED_PREF_NAME, MODE_PRIVATE));
+        Utils.deleteTempSharedPreference(activity.getSharedPreferences(LinuteConstants.SHARED_TEMP_NAME, MODE_PRIVATE));
+
+        TaptSocket socket = TaptSocket.getInstance();
+        if (socket != null) socket.forceDisconnect();
+        TaptSocket.clear();
+
+        Intent i = new Intent(activity, PreLoginActivity.class);
+        i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NEW_TASK); //don't let them come back
+        activity.startActivity(i);
+        activity.finish();
+    }
+
     //fragment with our settings layout
     public static class LinutePreferenceFragment extends PreferenceFragment {
         Preference mEditProfileInfo;
@@ -195,22 +214,7 @@ public class SettingActivity extends BaseSocketActivity {
             mLogOut.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
                 @Override
                 public boolean onPreferenceClick(Preference preference) {
-                    // while the login token still works
-                    PushDevices.unregister(getActivity());
-                    //clear saved information
-                    Utils.resetUserInformation(getActivity()
-                            .getSharedPreferences(LinuteConstants.SHARED_PREF_NAME, MODE_PRIVATE));
-                    Utils.deleteTempSharedPreference(getActivity()
-                            .getSharedPreferences(LinuteConstants.SHARED_TEMP_NAME, MODE_PRIVATE));
-
-                    TaptSocket.getInstance().forceDisconnect();
-                    TaptSocket.clear();
-
-                    Intent i = new Intent(getActivity(), PreLoginActivity.class);
-                    i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NEW_TASK); //don't let them come back
-                    startActivity(i);
-                    getActivity().finish();
-
+                    logOut(getActivity());
                     return true;
                 }
             });

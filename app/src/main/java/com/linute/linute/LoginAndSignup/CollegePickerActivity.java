@@ -20,6 +20,7 @@ import android.widget.TextView;
 import com.linute.linute.API.LSDKCollege;
 import com.linute.linute.API.LSDKUser;
 import com.linute.linute.MainContent.MainActivity;
+import com.linute.linute.MainContent.Settings.SettingActivity;
 import com.linute.linute.R;
 import com.linute.linute.UtilsAndHelpers.DividerItemDecoration;
 import com.linute.linute.UtilsAndHelpers.LinuteConstants;
@@ -51,6 +52,7 @@ public class CollegePickerActivity extends AppCompatActivity implements SearchVi
     private SearchView mSearchView;
     private Call mSearchCall;
     private ProgressBar mProgressBar;
+    private View mLogOut;
 
     private static final String INIT_STRING = "Search for your college by entering your college's name into the search bar";
     private static final String ERROR_STRING = "Error communicating to the server";
@@ -67,6 +69,8 @@ public class CollegePickerActivity extends AppCompatActivity implements SearchVi
         mSearchView = (SearchView) findViewById(R.id.collegePicker_search_view);
         mProgressBar = (ProgressBar) findViewById(R.id.collegePicker_progress_bar);
 
+        mLogOut = findViewById(R.id.collegePicker_log_out);
+
         mEmptyView.setText(INIT_STRING);
 
         LinearLayoutManager llm = new LinearLayoutManager(this);
@@ -79,6 +83,20 @@ public class CollegePickerActivity extends AppCompatActivity implements SearchVi
         mRecyclerView.addItemDecoration(new DividerItemDecoration(this, null));
 
         setupSearchView();
+        if (!hasCollege()) offerWayOut();
+    }
+
+    /** Someone with a college came here from the settings, and can go back. */
+    private boolean hasCollege() {
+        SharedPreferences pref = getSharedPreferences(LinuteConstants.SHARED_PREF_NAME, MODE_PRIVATE);
+        return pref.getString("collegeName", null) != null && pref.getString("collegeId", null) != null;
+    }
+
+    private void offerWayOut() {
+        findViewById(R.id.collegePicker_way_out).setVisibility(View.VISIBLE);
+        TextView help = findViewById(R.id.collegePicker_help);
+        help.setText(getString(R.string.college_picker_help, LinuteConstants.SUPPORT_EMAIL));
+        mLogOut.setOnClickListener(view -> SettingActivity.logOut(this));
     }
 
     private void setupSearchView() {
@@ -294,6 +312,7 @@ public class CollegePickerActivity extends AppCompatActivity implements SearchVi
     private void showProgressBar(boolean show){
         mProgressBar.setVisibility(show ? View.VISIBLE : View.GONE);
         mRecyclerView.setVisibility(show ? View.INVISIBLE : View.VISIBLE);
+        mLogOut.setEnabled(!show); // the answer opens the app
     }
 
     private boolean saveCollege(LinuteUser.CollegeNameAndID college){
