@@ -16,9 +16,11 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import androidx.test.core.app.ApplicationProvider;
 
 import com.linute.linute.API.API_Methods;
+import com.linute.linute.API.DeviceInfoSingleton;
 import com.linute.linute.R;
 import com.linute.linute.UtilsAndHelpers.BaseFragment;
 import com.linute.linute.UtilsAndHelpers.LinuteConstants;
+import com.linute.linute.UtilsAndHelpers.VideoClasses.SingleVideoPlaybackManager;
 
 import org.junit.After;
 import org.junit.Before;
@@ -29,6 +31,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowToast;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.io.IOException;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -63,6 +66,9 @@ public class ProfileNotAvailableTest {
         context.getSharedPreferences(LinuteConstants.SHARED_PREF_NAME, Context.MODE_PRIVATE).edit()
                 .putString("userToken", "token").putString("userID", "me").commit();
         Settings.Secure.putString(context.getContentResolver(), Settings.Secure.ANDROID_ID, "device");
+        // Neither may depend on which test ran before
+        ReflectionHelpers.setStaticField(DeviceInfoSingleton.class, "mDeviceInfoSingleton", null);
+        SingleVideoPlaybackManager.initManager(context);
 
         API_Methods.CLIENT = new OkHttpClient.Builder().addInterceptor(chain -> {
             boolean profile = chain.request().url().pathSegments().contains("users");
