@@ -37,7 +37,10 @@ object AnonChatNotifications {
         app = context.applicationContext
     }
 
-    /** Shows a push, if it is one of these. The [channel] must exist. */
+    /**
+     * Shows a push. The [channel] must exist, and the service has checked whose it is right before:
+     * nothing is loaded here, so that still holds when it is shown.
+     */
     @SuppressLint("MissingPermission") // without it, Android shows nothing
     @JvmStatic
     fun show(context: Context, channel: String, push: Map<String, String>) {
@@ -45,8 +48,6 @@ object AnonChatNotifications {
         val text = push["message"].orEmpty()
         val account = context.getSharedPreferences(LinuteConstants.SHARED_PREF_NAME, Context.MODE_PRIVATE)
         if (chat.isEmpty() || text.isEmpty() || !account.getBoolean("isLoggedIn", false)) return
-        // The server says whose it is. An older one doesn't.
-        if ("to" in push && push["to"] != account.getString("userID", null)) return
         // Sent just before the app came back
         if (AnonChats.onScreen == chat) return
         // Sent before the app heard that the chat is over, or the whole feature

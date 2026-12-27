@@ -140,7 +140,7 @@ class AnonChatNotificationsTest {
         assertTrue(shown.isEmpty())
         // The account isn't known, though the phone says that there is one
         server.preferences.edit().putBoolean("isLoggedIn", true).commit()
-        push(more = mapOf("to" to "me"))
+        arrives(to = "me")
         assertTrue(shown.isEmpty())
     }
 
