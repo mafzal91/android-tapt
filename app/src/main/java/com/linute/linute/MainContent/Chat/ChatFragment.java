@@ -356,6 +356,7 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
         mLinearLayoutManager.setStackFromEnd(true);
         recList.setLayoutManager(mLinearLayoutManager);
         recList.setAdapter(mChatAdapter);
+        KeepsPlace.attach(recList, mLinearLayoutManager);
         recList.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
             @Override
             public void onLayoutChange(View view, int i, int i1, int i2, int i3, int i4, int i5, int i6, int i7) {
@@ -1034,6 +1035,8 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
                         final ArrayList<Chat> tempChatList = new ArrayList<>();
                         JSONArray listOfUnreadMessages = new JSONArray();
 
+                        // The new list replaces the old one and its dates
+                        mDateHeaders.clear();
                         parseMessagesJSON(messages, tempChatList, listOfUnreadMessages);
 
                         if (mSkip <= 0) {
@@ -1183,6 +1186,8 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
 
                                 final ArrayList<Chat> tempChatList = new ArrayList<>();
                                 JSONArray listOfUnreadMessages = new JSONArray();
+                                // The new list replaces the old one and its dates
+                                mDateHeaders.clear();
                                 parseMessagesJSON(messages, tempChatList, listOfUnreadMessages);
 
                                 JSONObject room = object.getJSONObject("room");
