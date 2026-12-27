@@ -1,0 +1,205 @@
+package com.linute.linute.API;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.provider.Settings;
+import android.util.Base64;
+
+import androidx.test.core.app.ApplicationProvider;
+
+import com.linute.linute.UtilsAndHelpers.LinuteConstants;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.json.JSONTokener;
+import org.junit.rules.ExternalResource;
+import org.robolectric.util.ReflectionHelpers;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Iterator;
+import java.util.List;
+import java.util.TreeMap;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+
+import okhttp3.Call;
+import okhttp3.Callback;
+import okhttp3.MediaType;
+import okhttp3.OkHttpClient;
+import okhttp3.Protocol;
+import okhttp3.Request;
+import okhttp3.Response;
+import okhttp3.ResponseBody;
+import okio.Buffer;
+
+/** Takes the app's requests instead of the real server, so a test can read what was sent. */
+public class FakeServer extends ExternalResource {
+
+    static final String ROOT = API_Methods.SCHEME + "://tapt.test/v9/";
+
+    /** For requests whose answer doesn't matter to the test. */
+    static final Callback IGNORE = new Callback() {
+        @Override
+        public void onFailure(Call call, IOException e) {
+        }
+
+        @Override
+        public void onResponse(Call call, Response response) {
+            response.close();
+        }
+    };
+
+    private final BlockingQueue<Request> mRequests = new LinkedBlockingQueue<>();
+    private OkHttpClient mRealClient;
+    private String mRealHost;
+    private String mRealVersion;
+    private String mRealUserId;
+
+    @Override
+    protected void before() {
+        mRealClient = API_Methods.CLIENT;
+        mRealHost = API_Methods.HOST;
+        mRealVersion = API_Methods.VERSION;
+        mRealUserId = API_Methods.USER_ID;
+
+        API_Methods.HOST = "tapt.test";
+        API_Methods.VERSION = "v9";
+        API_Methods.USER_ID = "me";
+        API_Methods.CLIENT = new OkHttpClient.Builder().addInterceptor(chain -> {
+            mRequests.add(chain.request());
+            return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                    .code(200).message("").body(ResponseBody.create("{}", MediaType.get("application/json"))).build();
+        }).build();
+
+        preferences().edit().clear().putString("userToken", "token").putString("userID", "me").commit();
+        useDevice("device");
+    }
+
+    @Override
+    protected void after() {
+        API_Methods.CLIENT.dispatcher().executorService().shutdown();
+        API_Methods.CLIENT = mRealClient;
+        API_Methods.HOST = mRealHost;
+        API_Methods.VERSION = mRealVersion;
+        API_Methods.USER_ID = mRealUserId;
+        forgetDevice();
+    }
+
+    static Context context() {
+        return ApplicationProvider.getApplicationContext();
+    }
+
+    static SharedPreferences preferences() {
+        return context().getSharedPreferences(LinuteConstants.SHARED_PREF_NAME, Context.MODE_PRIVATE);
+    }
+
+    static void useDevice(String id) {
+        forgetDevice();
+        Settings.Secure.putString(context().getContentResolver(), Settings.Secure.ANDROID_ID, id);
+        DeviceInfoSingleton.getInstance(context());
+    }
+
+    /** As in a process that hasn't opened LaunchActivity yet. */
+    static void forgetDevice() {
+        ReflectionHelpers.setStaticField(DeviceInfoSingleton.class, "mDeviceInfoSingleton", null);
+    }
+
+    Request next() throws InterruptedException {
+        Request request = mRequests.poll(10, TimeUnit.SECONDS);
+        assertNotNull("no request was sent", request);
+        return request;
+    }
+
+    /** The next request is a signed GET. Query is "name=value", in any order. */
+    void assertGet(String path, String... query) throws Exception {
+        Request request = next();
+        assertEquals("GET", request.method());
+        assertEquals(ROOT + path, request.url().newBuilder().query(null).build().toString());
+
+        List<String> sent = new ArrayList<>();
+        for (int i = 0; i < request.url().querySize(); i++) {
+            sent.add(request.url().queryParameterName(i) + "=" + request.url().queryParameterValue(i));
+        }
+        Collections.sort(sent);
+        Arrays.sort(query);
+        assertEquals(Arrays.asList(query), sent);
+        assertSigned(request, "token");
+    }
+
+    /** The next request is signed and has this JSON body, with its keys in any order. */
+    void assertSent(String method, String path, String json) throws Exception {
+        assertSentAs("token", method, path, json);
+    }
+
+    void assertSentAs(String token, String method, String path, String json) throws Exception {
+        assertSigned(assertBody(method, path, json), token);
+    }
+
+    /** The same, for the requests that go out before anyone is logged in. */
+    void assertSentUnsigned(String method, String path, String json) throws Exception {
+        Request request = assertBody(method, path, json);
+        assertEquals("no headers", 0, request.headers().size());
+    }
+
+    private Request assertBody(String method, String path, String json) throws Exception {
+        Request request = next();
+        assertEquals(method, request.method());
+        assertEquals(ROOT + path, request.url().toString());
+        assertEquals("application/json; charset=utf-8", String.valueOf(request.body().contentType()));
+        assertEquals(sorted(json), sorted(body(request)));
+        return request;
+    }
+
+    private static void assertSigned(Request request, String token) {
+        assertEquals("application/json", request.header("Content-Type"));
+        // trim: OkHttp drops the space at the end when the token is empty
+        assertEquals(("Basic " + Base64.encodeToString(token.getBytes(), Base64.NO_WRAP)).trim(),
+                request.header("authorization"));
+        assertEquals("Ver [v9] UserID [me] Android", request.header("User-Agent"));
+        assertEquals("device", request.header("UUID"));
+        assertEquals(4, request.headers().size());
+    }
+
+    void assertNothingMore() {
+        assertNull(mRequests.poll());
+    }
+
+    static String body(Request request) throws IOException {
+        Buffer buffer = new Buffer();
+        request.body().writeTo(buffer);
+        return buffer.readUtf8();
+    }
+
+    /** JSON as maps and lists, to compare without caring about the order of the keys. */
+    static Object sorted(String json) throws JSONException {
+        return sorted(new JSONTokener(json).nextValue());
+    }
+
+    private static Object sorted(Object value) throws JSONException {
+        if (value instanceof JSONObject) {
+            TreeMap<String, Object> map = new TreeMap<>();
+            for (Iterator<String> keys = ((JSONObject) value).keys(); keys.hasNext(); ) {
+                String key = keys.next();
+                map.put(key, sorted(((JSONObject) value).get(key)));
+            }
+            return map;
+        }
+        if (value instanceof JSONArray) {
+            List<Object> list = new ArrayList<>();
+            for (int i = 0; i < ((JSONArray) value).length(); i++) {
+                list.add(sorted(((JSONArray) value).get(i)));
+            }
+            return list;
+        }
+        return value;
+    }
+}
