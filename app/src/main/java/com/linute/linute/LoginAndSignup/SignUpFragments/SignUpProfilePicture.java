@@ -22,6 +22,7 @@ import android.widget.Button;
 import android.widget.ImageView;
 
 import com.bumptech.glide.Glide;
+import com.linute.linute.API.CodeProof;
 import com.linute.linute.API.LSDKUser;
 import com.linute.linute.LoginAndSignup.PreLoginActivity;
 import com.linute.linute.ProfileCamera.ProfileCameraActivity;
@@ -153,6 +154,7 @@ public class SignUpProfilePicture extends Fragment implements DialogInterface.On
         info.put("timeZone", Utils.getTimeZone());
         String college = mSignUpInfo.collegeIdToSend();
         if (college != null) info.put("college", college);
+        if (mSignUpInfo.getProof() != null) info.put("proof", mSignUpInfo.getProof());
 
         try {
             if (mSignUpInfo.getImage() != null) {
@@ -175,6 +177,7 @@ public class SignUpProfilePicture extends Fragment implements DialogInterface.On
 
     private void sendInfoToServer(HashMap<String, Object> params, final ProgressDialog dialog) {
         if (getActivity() == null) return;
+        final String proof = (String) params.get("proof");
 
         new LSDKUser(getActivity()).createUser(params, new Callback() {
             @Override
@@ -193,6 +196,7 @@ public class SignUpProfilePicture extends Fragment implements DialogInterface.On
             @Override
             public void onResponse(Call call, Response response) throws IOException {
                 if (response.isSuccessful()) {
+                    mSignUpInfo.setProof(null); // the account exists, it is used up
                     try {
                         String responseString = response.body().string();
                         PreLoginActivity activity = (PreLoginActivity) getActivity();
@@ -222,6 +226,7 @@ public class SignUpProfilePicture extends Fragment implements DialogInterface.On
 
 
                 } else {
+                    final int status = response.code();
                     final String body = response.body().string();
                     Log.e(TAG, "onResponse: " + body);
                     if (getActivity() != null) {
@@ -229,7 +234,8 @@ public class SignUpProfilePicture extends Fragment implements DialogInterface.On
                             @Override
                             public void run() {
                                 dialog.dismiss();
-                                Utils.showServerErrorToast(getActivity(), body);
+                                if (!CodeProof.showIfStale(getActivity(), proof, status))
+                                    Utils.showServerErrorToast(getActivity(), body);
                             }
                         });
                     }

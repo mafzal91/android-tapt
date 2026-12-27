@@ -38,13 +38,15 @@ public class SignUpInfoTest {
     }
 
     @Test
-    public void clearForgetsBothColleges() {
+    public void clearForgetsBothCollegesAndTheProof() {
         SignUpInfo info = new SignUpInfo();
         info.setCollege(PICKED);
         info.setAssignedCollege(ASSIGNED);
+        info.setProof("proof");
 
-        info.clearColleges();
+        info.clearPinAnswer();
 
+        assertNull(info.getProof());
         assertNull(info.getCollege());
         assertNull(info.getAssignedCollege());
         assertNull(info.collegeIdToSend());

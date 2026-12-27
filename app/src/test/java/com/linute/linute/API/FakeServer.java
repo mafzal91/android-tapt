@@ -59,6 +59,7 @@ public class FakeServer extends ExternalResource {
     };
 
     private final BlockingQueue<Request> mRequests = new LinkedBlockingQueue<>();
+    private final BlockingQueue<Object[]> mAnswers = new LinkedBlockingQueue<>();
     private OkHttpClient mRealClient;
     private String mRealHost;
     private String mRealVersion;
@@ -76,8 +77,11 @@ public class FakeServer extends ExternalResource {
         API_Methods.USER_ID = "me";
         API_Methods.CLIENT = new OkHttpClient.Builder().addInterceptor(chain -> {
             mRequests.add(chain.request());
+            Object[] answer = mAnswers.poll();
+            if (answer == null) answer = new Object[]{200, "{}"};
             return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
-                    .code(200).message("").body(ResponseBody.create("{}", MediaType.get("application/json"))).build();
+                    .code((int) answer[0]).message("")
+                    .body(ResponseBody.create((String) answer[1], MediaType.get("application/json"))).build();
         }).build();
 
         preferences().edit().clear().putString("userToken", "token").putString("userID", "me").commit();
@@ -111,6 +115,11 @@ public class FakeServer extends ExternalResource {
     /** As in a process that hasn't opened LaunchActivity yet. */
     static void forgetDevice() {
         ReflectionHelpers.setStaticField(DeviceInfoSingleton.class, "mDeviceInfoSingleton", null);
+    }
+
+    /** The answer to the next request that has none yet. Without one it is 200 and "{}". */
+    void answer(int status, String body) {
+        mAnswers.add(new Object[]{status, body});
     }
 
     Request next() throws InterruptedException {

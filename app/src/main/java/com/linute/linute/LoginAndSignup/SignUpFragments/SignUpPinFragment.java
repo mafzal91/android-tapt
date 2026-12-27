@@ -20,6 +20,7 @@ import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.linute.linute.API.CodeProof;
 import com.linute.linute.API.LSDKUser;
 import com.linute.linute.LoginAndSignup.College;
 import com.linute.linute.R;
@@ -71,8 +72,8 @@ public class SignUpPinFragment extends Fragment {
 
         mSignUpInfo = ((SignUpParentFragment) getParentFragment()).getSignUpInfo();
         // Coming here from the email step or back from a later step. The next correct code
-        // decides the college again.
-        mSignUpInfo.clearColleges();
+        // decides the college again, and brings a new proof.
+        mSignUpInfo.clearPinAnswer();
         vResend = (Button) root.findViewById(R.id.resend);
 
         vConfirm = (Button) root.findViewById(R.id.confirm);
@@ -179,6 +180,7 @@ public class SignUpPinFragment extends Fragment {
 
                         if (valid) {
                             final College assigned = assignedCollege(body);
+                            final String proof = CodeProof.from(body);
                             if (getActivity() != null) {
                                 getActivity().runOnUiThread(new Runnable() {
                                     @Override
@@ -187,6 +189,7 @@ public class SignUpPinFragment extends Fragment {
                                         if (!isAdded()) return;
                                         showProgress(false);
                                         mSignUpInfo.setAssignedCollege(assigned);
+                                        mSignUpInfo.setProof(proof);
                                         SignUpParentFragment frag = (SignUpParentFragment) getParentFragment();
                                         if (frag != null) {
                                             if (assigned != null) {
@@ -210,7 +213,7 @@ public class SignUpPinFragment extends Fragment {
                                 });
                         }
                     } catch (JSONException e) {
-                        e.printStackTrace();
+                        // Not logged: it can quote the answer, which holds the proof.
                         if (getActivity() != null)
                             getActivity().runOnUiThread(new Runnable() {
                                 @Override

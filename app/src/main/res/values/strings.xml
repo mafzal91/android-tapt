@@ -42,6 +42,7 @@
     <string name="profile_frag_friends">FRIENDS</string>
     <string name="profile_frag_hosted">HOSTED</string>
     <string name="profile_frag_attended">ATTENDED</string>
+    <string name="confirmation_stale">That code went stale. Grab a fresh one and try again.</string>
     <string name="error_communicating_server">Error communicating with server. Please try again.
     </string>
     <string name="title_activity_linute_settings">Settings</string>

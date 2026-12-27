@@ -15,6 +15,7 @@ import android.widget.EditText;
 import android.widget.ProgressBar;
 import android.widget.ViewFlipper;
 
+import com.linute.linute.API.CodeProof;
 import com.linute.linute.API.LSDKUser;
 import com.linute.linute.R;
 import com.linute.linute.UtilsAndHelpers.BaseSocketActivity;
@@ -251,7 +252,7 @@ public class ChangeEmailActivity extends BaseSocketActivity {
             public void onResponse(Call call, Response response) throws IOException {
                 if (response.isSuccessful()) {
 
-                    saveEmail();
+                    saveEmail(CodeProof.from(response));
 
                 } else {
                     runOnUiThread(new Runnable() {
@@ -270,12 +271,13 @@ public class ChangeEmailActivity extends BaseSocketActivity {
 
     }
 
-    private void saveEmail() {
+    private void saveEmail(final String proof) {
 
         LSDKUser user = new LSDKUser(this);
 
         Map<String, Object> userInfo = new HashMap<>();
         userInfo.put("email", mSavedEmail);
+        if (proof != null) userInfo.put("proof", proof);
 
         user.updateUserInfo(userInfo, null, new Callback() {
             @Override
@@ -317,12 +319,14 @@ public class ChangeEmailActivity extends BaseSocketActivity {
                                 });
                     }
                 } else {
+                    final int status = response.code();
                     Log.v(TAG, response.body().string());
                     runOnUiThread(
                             new Runnable() {
                                 @Override
                                 public void run() {
-                                    Utils.showServerErrorToast(ChangeEmailActivity.this);
+                                    if (!CodeProof.showIfStale(ChangeEmailActivity.this, proof, status))
+                                        Utils.showServerErrorToast(ChangeEmailActivity.this);
                                     showProgress(false);
                                 }
                             });

@@ -28,6 +28,7 @@ public class SignUpInfoParcelTest {
         assertNull(info.getImage());
         assertNull(info.getCollege());
         assertNull(info.getAssignedCollege());
+        assertNull(info.getProof());
     }
 
     @Test
@@ -37,6 +38,7 @@ public class SignUpInfoParcelTest {
         info.setLastName("Doe");
         info.setEmail("jo@example.com");
         info.setPassword("secret");
+        info.setProof("proof");
         info.setImage(Uri.parse("file:///picture.jpg"));
         info.setCollege(new College("Picked", "1", ""));
         info.setAssignedCollege(new College("Assigned", "2", ""));
@@ -47,6 +49,7 @@ public class SignUpInfoParcelTest {
         assertEquals("Doe", copy.getLastName());
         assertEquals("jo@example.com", copy.getEmail());
         assertEquals("secret", copy.getPassword());
+        assertEquals("proof", copy.getProof());
         assertEquals(Uri.parse("file:///picture.jpg"), copy.getImage());
         assertEquals("1", copy.getCollege().getCollegeId());
         assertEquals("2", copy.getAssignedCollege().getCollegeId());
@@ -57,6 +60,7 @@ public class SignUpInfoParcelTest {
         SignUpInfo copy = ParcelCopy.of(new SignUpInfo());
 
         assertEquals("", copy.getEmail());
+        assertNull(copy.getProof());
         assertNull(copy.getImage());
         assertNull(copy.getCollege());
         assertNull(copy.getAssignedCollege());
