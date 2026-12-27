@@ -74,7 +74,15 @@ class AnonRevealTest {
         rule.waitForIdle()
     }
 
+    /** Waits for all of it, so that no call from then sees what a test changes. */
     private fun open(offer: String = "none", revealed: Boolean = false, meRevealed: Boolean = false, status: String = "open") {
+        show(offer, revealed, meRevealed, status)
+        if (status == "open") waitFor { calls("POST", "read") > 0 }
+        waitForNoCalls()
+        rule.waitForIdle()
+    }
+
+    private fun show(offer: String = "none", revealed: Boolean = false, meRevealed: Boolean = false, status: String = "open") {
         chat.offer = offer
         chat.revealed = revealed
         chat.meRevealed = meRevealed
@@ -312,7 +320,6 @@ class AnonRevealTest {
     @Test
     fun aYesWhoseAnswerGotLostIsSettledByTheSameYes() {
         open("theirs")
-        waitForNoCalls()
         tap("Swap names")
         var lost = 0
         chat.loses = { it.url.encodedPath.endsWith("/accept") && lost++ == 0 }
@@ -457,7 +464,7 @@ class AnonRevealTest {
                 .withHistory(CHAT, null, AnonMessagePage(listOf(message("m1", 1)), false))
         }
         chat.fails = { true }
-        open(meRevealed = true) // on my other phone
+        show(meRevealed = true) // on my other phone
         waitForText("Try again")
         assertFalse(isThere(mask))
         box.assertIsNotEnabled()

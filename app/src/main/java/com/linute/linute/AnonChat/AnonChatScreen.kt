@@ -140,9 +140,10 @@ private fun Messages(
 
     val list = rememberLazyListState()
     // A list stays at the message it is at, and a new one would come in below the screen. This runs
-    // before the new one has its place. Whoever is reading older ones stays there.
-    DisposableEffect(messages.firstOrNull()?.id, page.outgoing) {
-        if (page.outgoing != null || !list.canScrollBackward) list.requestScrollToItem(0)
+    // before the new one has its place. Whoever is reading older ones stays there, until they write.
+    val newest = messages.firstOrNull()
+    DisposableEffect(newest?.id, page.outgoing) {
+        if (page.outgoing != null || newest?.mine == true || !list.canScrollBackward) list.requestScrollToItem(0)
         onDispose {}
     }
     LaunchedEffect(list) {

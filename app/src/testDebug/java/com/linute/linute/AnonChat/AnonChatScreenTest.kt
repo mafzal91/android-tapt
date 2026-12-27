@@ -70,6 +70,15 @@ class AnonChatScreenTest {
         rule.onNodeWithContentDescription("Send").performClick()
     }
 
+    /** Opens the chat and waits for all of it, so that no call from then sees what a test changes. */
+    private fun openToWrite() {
+        open()
+        waitForText("Say something...")
+        waitFor { reads > 0 }
+        waitForNoCalls()
+        rule.waitForIdle()
+    }
+
     private val isClosed get() = rule.activity.supportFragmentManager.fragments.none { it is AnonChatFragment }
 
     // Before the chat is accepted
@@ -346,7 +355,7 @@ class AnonChatScreenTest {
     @Test
     fun aMaskThatCameOffElsewhereStopsTheMessage() {
         chat.meRevealed = false
-        open()
+        openToWrite()
         waitForText("🕵️ You're wearing a mask")
         chat.meRevealed = true // on my other phone, and no event has come yet
         send("hello")
@@ -396,8 +405,7 @@ class AnonChatScreenTest {
 
     @Test
     fun itEndsWhileIAmTyping() {
-        open()
-        waitForText("Say something...")
+        openToWrite()
         chat.status = "ended"
         send("one more thing")
         waitForText("This chat ended.")
@@ -417,8 +425,7 @@ class AnonChatScreenTest {
 
     @Test
     fun closesQuietlyWhenTheFeatureIsSwitchedOff() {
-        open()
-        waitForText("Say something...")
+        openToWrite()
         server.answer = { FakeAnonServer.OFF }
         send("hello")
         waitFor { isClosed }
@@ -427,8 +434,7 @@ class AnonChatScreenTest {
 
     @Test
     fun closesWithAMessageForABannedAccount() {
-        open()
-        waitForText("Say something...")
+        openToWrite()
         server.reply(403, "{}")
         send("hello")
         waitFor { isClosed }
@@ -437,8 +443,7 @@ class AnonChatScreenTest {
 
     @Test
     fun closesWhenSomeoneSignsOut() {
-        open()
-        waitForText("Say something...")
+        openToWrite()
         rule.runOnUiThread { AnonChats.signedOut() }
         waitFor { isClosed }
     }
@@ -570,7 +575,7 @@ class AnonChatScreenTest {
     @Test
     fun aMessageGoesOutAsTheScreenSaidIt() {
         chat.meRevealed = false
-        open()
+        openToWrite()
         waitForText("🕵️ You're wearing a mask")
         box.performTextReplacement("hello")
         val press = rule.onNodeWithContentDescription("Send").fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
@@ -647,6 +652,19 @@ class AnonChatScreenTest {
         repeat(2) { rule.onNode(hasScrollToNodeAction()).performTouchInput { swipeDown() } }
         send("hello")
         waitFor { chat.messages.size == 41 && boxText().isNullOrEmpty() }
+        rule.waitForIdle()
+        rule.onNodeWithText("hello").assertIsDisplayed()
+    }
+
+    @Test
+    fun whatISayComesIntoViewAlsoWhenTheAnswerIsFasterThanTheScreen() {
+        openLongChat()
+        repeat(2) { rule.onNode(hasScrollToNodeAction()).performTouchInput { swipeDown() } }
+        rule.waitForIdle()
+        // The screen never had it as a message on its way
+        AnonChats.store.change(AnonChats.store.state.value.session) {
+            withMessage(CHAT, AnonMessage.from(messageJson("mine", 50, "me", text = "hello"))!!)
+        }
         rule.waitForIdle()
         rule.onNodeWithText("hello").assertIsDisplayed()
     }
