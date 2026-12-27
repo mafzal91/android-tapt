@@ -108,7 +108,7 @@ private fun TopBar(chat: AnonChat?, isSure: Boolean, on: AnonChatActions) {
             }
         },
         onBack = on.back,
-        actions = { if (chat != null) AnonChatMenu(chat.menu, on.ask) },
+        actions = { if (chat != null) AnonChatMenu(chat.menu(isSure), on.ask) },
     )
     if (chat != null && isSure) {
         Text(

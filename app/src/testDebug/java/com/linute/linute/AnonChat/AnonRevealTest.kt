@@ -1,11 +1,11 @@
 package com.linute.linute.AnonChat
 
+import android.os.Looper
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsEnabled
-import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -16,6 +16,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import okhttp3.Request
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -422,5 +424,93 @@ class AnonRevealTest {
         tap("Try again")
         waitForText("This chat ended.")
         box.assertDoesNotExist()
+    }
+
+    // A call that is still on its way
+
+    /** Holds the answer to [path] back until the latch opens. */
+    private fun hold(method: String, path: String): CountDownLatch {
+        val latch = CountDownLatch(1)
+        val fake = server.answer
+        server.answer = { request ->
+            if (request.method == method && request.url.encodedPath.endsWith("/$path")) latch.await(20, TimeUnit.SECONDS)
+            fake(request)
+        }
+        return latch
+    }
+
+    private val state get() = AnonChats.store.state.value
+
+    private fun openAgain() {
+        val loads = calls("GET", CHAT)
+        rule.runOnUiThread { rule.activity.addFragmentToContainer(AnonChatFragment.newInstance(CHAT)) }
+        waitFor { calls("GET", CHAT) > loads && calls("GET", "messages") > loads }
+        waitForText(SECRET_TEXT)
+    }
+
+    @Test
+    fun aSecondScreenWaitsForTheRevealOfTheFirst() {
+        open()
+        waitForText(mask)
+        val latch = hold("POST", "reveal")
+        tap("Take my mask off")
+        answer("Mask off")
+        waitFor { calls("POST", "reveal") == 1 }
+        openAgain()
+        assertFalse("the server's answer is from before the reveal", isThere(mask))
+        box.assertIsNotEnabled()
+        latch.countDown()
+        waitForText("They can see it's you")
+        box.assertIsEnabled()
+    }
+
+    @Test
+    fun aRevealGoesOnWhenItsScreenIsClosed() {
+        open()
+        waitForText(mask)
+        val latch = hold("POST", "reveal")
+        tap("Take my mask off")
+        answer("Mask off")
+        waitFor { calls("POST", "reveal") == 1 }
+        rule.runOnUiThread { rule.activity.supportFragmentManager.popBackStackImmediate() }
+        openAgain()
+        assertFalse(isThere(mask))
+        box.assertIsNotEnabled()
+        latch.countDown()
+        waitForText("They can see it's you")
+    }
+
+    @Test
+    fun aLostRevealIsClearedUpOnTheSecondScreen() {
+        open()
+        waitForText(mask)
+        val latch = hold("POST", "reveal")
+        tap("Take my mask off")
+        answer("Mask off")
+        waitFor { calls("POST", "reveal") == 1 }
+        openAgain()
+        chat.loses = { it.url.encodedPath.endsWith("/reveal") }
+        chat.fails = { it.method == "GET" }
+        latch.countDown()
+        waitForText("Try again")
+        assertFalse(isThere(mask))
+        box.assertIsNotEnabled()
+        chat.fails = { false }
+        tap("Try again")
+        waitForText("They can see it's you")
+    }
+
+    @Test
+    fun noMaskComesOffWhileMyNoIsOnItsWay() {
+        open("theirs")
+        waitForText(mask)
+        val latch = hold("DELETE", "reveal-offer")
+        tap("Not now")
+        waitFor { calls("DELETE", "reveal-offer") == 1 }
+        assertActions()
+        assertMenu(hasReveal = false)
+        latch.countDown()
+        waitFor { chat.offer == "none" }
+        waitFor { state.isSureAbout(state.chat(CHAT)!!) }
     }
 }

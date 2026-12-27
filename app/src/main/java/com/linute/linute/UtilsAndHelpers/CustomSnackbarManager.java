@@ -112,6 +112,8 @@ class CustomSnackbarManager {
                 cancelSnackbarLocked(mCurrentSnackbar, event);
             } else if (isNextSnackbarLocked(callback)) {
                 cancelSnackbarLocked(mNextSnackbar, event);
+                // Or it would still come up when the current one is gone
+                mNextSnackbar = null;
             }
         }
     }

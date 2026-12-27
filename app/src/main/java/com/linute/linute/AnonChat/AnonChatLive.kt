@@ -130,6 +130,7 @@ class AnonChatLive private constructor(private val activity: BaseTaptActivity) :
         val chat = AnonChat.from(event.getJSONObject("chat")) ?: return
         val message = AnonMessage.from(event.getJSONObject("message"))
         val kept = store.change(session) {
+            if (!isOn) return@change this
             val changed = withChat(chat)
             if (message == null) changed else changed.withMessage(chat.id, message)
         }
@@ -138,11 +139,13 @@ class AnonChatLive private constructor(private val activity: BaseTaptActivity) :
 
     private fun mineWasRead(event: JSONObject) {
         val chat = AnonChat.from(event.getJSONObject("chat")) ?: return
-        store.change(session) { withChat(chat).withMineRead(chat.id) }
+        store.change(session) { if (isOn) withChat(chat).withMineRead(chat.id) else this }
     }
 
     private fun showBanner(chat: AnonChat, words: String) = activity.runOnUiThread {
-        if (socket == null || AnonChats.onScreen == chat.id || store.state.value.session != session) return@runOnUiThread
+        // Since the event came, someone may have signed out or been banned
+        val isOver = store.state.value.run { session != this@AnonChatLive.session || !isOn }
+        if (socket == null || isOver || AnonChats.onScreen == chat.id) return@runOnUiThread
         val banner = CustomSnackbar.make(activity.findViewById<View>(android.R.id.content), words, CustomSnackbar.LENGTH_SHORT)
         banner.view.setBackgroundColor(ContextCompat.getColor(activity, R.color.secondaryColor))
         banner.view.setOnClickListener {

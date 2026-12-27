@@ -228,6 +228,7 @@ public class MainActivity extends BaseTaptActivity {
 
         Intent intent = getIntent();
         if (intent != null) {
+            AnonChatNotifications.forgetOldTap(intent, savedInstanceState != null);
             checkIntent(intent);
         }
 

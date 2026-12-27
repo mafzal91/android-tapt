@@ -44,13 +44,13 @@ enum class AnonReportReason(val number: Int, val title: Int) {
 }
 
 /** Someone who waits for an answer can only leave. Whoever was asked says no instead of leaving. */
-val AnonChat.menu: List<AnonChatStep>
-    get() = when {
+fun AnonChat.menu(isSure: Boolean): List<AnonChatStep> =
+    when {
         isRequestToMe -> listOf(AnonChatStep.BLOCK, AnonChatStep.REPORT)
         status == AnonChatStatus.REQUESTED -> listOf(AnonChatStep.LEAVE)
         status == AnonChatStatus.OPEN -> listOfNotNull(
-            // Otherwise it is a button in the chat
-            AnonChatStep.REVEAL.takeIf { revealing == AnonRevealing.ASKED },
+            // Otherwise it is a button in the chat. Not while my no to their offer is on its way.
+            AnonChatStep.REVEAL.takeIf { isSure && revealing == AnonRevealing.ASKED },
             AnonChatStep.LEAVE, AnonChatStep.BLOCK, AnonChatStep.REPORT,
         )
         // The way to unblock is a button in the chat

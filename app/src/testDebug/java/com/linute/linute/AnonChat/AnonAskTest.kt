@@ -222,8 +222,7 @@ class AnonAskTest {
 
     @Test
     fun withoutAnyAnswerItLooksBeforeItSendsAgain() {
-        onAsk = { arrive(); null }
-        listFails = true
+        onAsk = { arrive(); listFails = true; null }
         open()
         write()
         send()
@@ -336,6 +335,41 @@ class AnonAskTest {
         waitFor { rule.activity.findViewById<View>(R.id.anon_message)?.visibility == View.VISIBLE }
         rule.runOnUiThread { rule.activity.findViewById<View>(R.id.anon_message).performClick() }
         waitForText("Say it with a mask on")
+    }
+
+    @Test
+    fun theButtonGoesWhenTheFeatureGoesAway() {
+        turnOn()
+        assertEquals(View.VISIBLE, openProfile()!!.visibility)
+        AnonChats.store.change(AnonChats.store.state.value.session) { withFeatureOff() }
+        waitFor { rule.activity.findViewById<View>(R.id.anon_message)?.visibility == View.GONE }
+        assertEquals(3, options().size)
+    }
+
+    @Test
+    fun anOptionThatIsStillOnTheScreenOpensNothing() {
+        turnOn()
+        openProfile()
+        assertEquals(4, options().size)
+        AnonChats.store.change(AnonChats.store.state.value.session) { withFeatureOff() }
+        rule.runOnUiThread { shadowOf(optionList()).performItemClick(3) }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse(shown<AnonAskFragment>())
+    }
+
+    @Test
+    fun nothingIsSentWhenTheListCannotBeLoadedFirst() {
+        listFails = true
+        open()
+        write()
+        send()
+        waitForText("Didn't send. Try again.")
+        assertDraft()
+        assertEquals("a lost answer could not be cleared up", 0, asks.size)
+        listFails = false
+        send()
+        waitFor { shown<AnonChatFragment>() }
+        assertEquals(1, asks.size)
     }
 
     @Test

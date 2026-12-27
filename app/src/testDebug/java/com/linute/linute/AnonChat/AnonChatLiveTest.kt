@@ -19,6 +19,8 @@ import com.linute.linute.UtilsAndHelpers.CustomSnackbar
 import com.linute.linute.UtilsAndHelpers.Utils
 import io.socket.client.Socket
 import io.socket.emitter.Emitter
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -34,7 +36,6 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLog
 import org.robolectric.util.ReflectionHelpers
-import kotlin.concurrent.thread
 
 /** The socket's events, the banner, the dot and a tap on a notification. The socket never connects. */
 @RunWith(AndroidJUnit4::class)
@@ -94,7 +95,9 @@ class AnonChatLiveTest {
         this as? CustomSnackbar.SnackbarLayout
             ?: (this as? ViewGroup)?.run { (0 until childCount).firstNotNullOfOrNull { getChildAt(it).banner() } }
 
-    private val banner get() = rule.activity.window.decorView.banner()
+    // Asking the rule for it runs everything that waits on the main thread
+    private val activity by lazy { rule.activity }
+    private val banner get() = activity.window.decorView.banner()
     private val bannerText get() = banner?.findViewById<TextView>(R.id.snackbar_text)?.text?.toString()
 
     private fun openChat() {
@@ -321,5 +324,65 @@ class AnonChatLiveTest {
         rule.runOnUiThread { Utils.resetUserInformation(server.preferences) }
         waitFor { banner == null }
         assertNull(AnonChats.onScreen)
+    }
+
+    private val waiting: Any?
+        get() {
+            val type = Class.forName("com.linute.linute.UtilsAndHelpers.CustomSnackbarManager")
+            return ReflectionHelpers.getField(ReflectionHelpers.callStaticMethod<Any>(type, "getInstance"), "mNextSnackbar")
+        }
+
+    /** One banner on the screen, and a second one that waits until the first is gone. */
+    private fun twoBanners() {
+        connect()
+        event("anon message", messageEvent())
+        assertTrue(banner != null)
+        val second = messageEvent(messageJson("m3", 3, text = "SECOND"))
+        thread { socket.listeners("anon message").forEach { (it as Emitter.Listener).call(second) } }.join()
+        // One thing at a time, or the animations are over before anyone can sign out
+        repeat(100) { if (waiting == null) shadowOf(Looper.getMainLooper()).runOneTask() }
+        assertTrue(waiting != null && "SECOND" !in bannerText.orEmpty())
+    }
+
+    /** Whether the second one is ever there, until long after it would have gone again. */
+    private fun secondComes(): Boolean {
+        var seen = false
+        repeat(300) {
+            if (!shadowOf(Looper.getMainLooper()).isIdle) shadowOf(Looper.getMainLooper()).runOneTask()
+            else shadowOf(Looper.getMainLooper()).idleFor(20, TimeUnit.MILLISECONDS)
+            seen = seen || "SECOND" in bannerText.orEmpty()
+        }
+        return seen
+    }
+
+    @Test
+    fun theSecondBannerWaitsForTheFirst() {
+        twoBanners()
+        assertTrue("or the next two tests show nothing", secondComes())
+    }
+
+    @Test
+    fun aBannerThatWaitsNeverComesAfterSigningOut() {
+        twoBanners()
+        AnonChats.signedOut()
+        assertFalse(secondComes())
+    }
+
+    @Test
+    fun aBannerThatWaitsNeverComesAfterABan() {
+        twoBanners()
+        AnonChats.store.change(store.session) { withLocked() }
+        assertFalse(secondComes())
+    }
+
+    @Test
+    fun anEventJustBeforeABanSaysNothing() {
+        connect()
+        // The event has been read, and its banner still waits for the main thread
+        thread { socket.listeners("anon message").forEach { (it as Emitter.Listener).call(messageEvent()) } }.join()
+        AnonChats.store.change(store.session) { withLocked() }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertNull(banner)
+        assertTrue(store.chats.isEmpty())
     }
 }

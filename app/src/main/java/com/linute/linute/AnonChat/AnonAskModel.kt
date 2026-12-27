@@ -59,7 +59,18 @@ class AnonAskModel(app: Application) : AndroidViewModel(app) {
     var draft by mutableStateOf("")
 
     /** A request without an answer. It can still arrive after the app looked for it, so it stays one. */
-    private class Unsure(val text: String, val chatsBefore: Set<String>)
+    private class Unsure(val text: String, val before: Before)
+
+    /**
+     * The chats before the request. The list has the last active one first, so a chat that isn't
+     * [known] and began before [lastActive] is an old one from further down. Both are the server's times.
+     */
+    private class Before(chats: List<AnonChat>) {
+        val known = chats.mapTo(HashSet()) { it.id }
+        val lastActive = chats.maxOfOrNull { it.lastActive } ?: Long.MIN_VALUE
+
+        fun had(chat: AnonChat) = chat.id in known || chat.date < lastActive
+    }
 
     private var unsure: Unsure? = null
 
@@ -90,11 +101,19 @@ class AnonAskModel(app: Application) : AndroidViewModel(app) {
     fun went() = _page.update { it.copy(chat = null) }
 
     private suspend fun trySend(text: String): Page {
-        unsure?.let { before ->
+        val last = unsure
+        val before = if (last != null) {
             val chats = allChats() ?: return Page(problem = R.string.anon_not_sent)
-            find(before, chats)?.let { return Page(chat = Going(it.id, sent = true)) }
+            find(last, chats)?.let { return Page(chat = Going(it.id, sent = true)) }
+            chats
+        } else {
+            // If the answer gets lost, this is how to tell the new chat from an old one
+            when (val page = chats.loadChats()) {
+                is AnonAnswer.Ok -> page.value.chats
+                else -> return Page(problem = R.string.anon_not_sent.takeIf { page.isFailure })
+            }
         }
-        val attempt = Unsure(text, store.state.value.chats.mapTo(HashSet()) { it.id })
+        val attempt = Unsure(text, Before(before))
         return when (val answer = terms.run { ask(text) }) {
             is AnonAnswer.Ok -> Page(chat = Going(answer.value.id, sent = true))
             is AnonAnswer.Refused -> refused(answer.code)
@@ -145,7 +164,7 @@ class AnonAskModel(app: Application) : AndroidViewModel(app) {
 
     /** The chat that [request] started, if it did arrive. They may have said yes and answered by now. */
     private suspend fun find(request: Unsure, all: List<AnonChat>): AnonChat? = all.find { chat ->
-        chat.isGoing && chat.role == AnonChatRole.STARTER && chat.isWith(whom) && chat.id !in request.chatsBefore &&
+        chat.isGoing && chat.role == AnonChatRole.STARTER && chat.isWith(whom) && !request.before.had(chat) &&
             (chat.lastMessage.says(request.text) ||
                 (chats.loadMessages(chat.id) as? AnonAnswer.Ok)?.value?.messages.orEmpty().any { it.says(request.text) })
     }

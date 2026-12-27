@@ -2,6 +2,8 @@ package com.linute.linute.AnonChat
 
 import android.content.Context
 import com.linute.linute.MainContent.EventBuses.NotificationsCounterSingleton
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /** The one store of the app, and the calls that fill it. */
 class AnonChats(private val client: AnonChatClient, private val store: AnonChatStore = Companion.store) {
@@ -71,8 +73,23 @@ class AnonChats(private val client: AnonChatClient, private val store: AnonChatS
     suspend fun report(id: String, reason: AnonReportReason): AnonAnswer<Unit> =
         call({ client.report(id, reason.number) }) { this }
 
-    /** Before a call that can change who sees me, or whether I can write. */
+    /** What the app knows about the chat is old. */
     fun doubt(id: String) = store.change(store.state.value.session) { withDoubt(id) }
+
+    /**
+     * For a call that can change who sees me, or whether I can write. Every screen of the chat
+     * waits for it. It goes on when its own screen is gone, because the server may do it anyway.
+     */
+    suspend fun <T> changing(id: String, send: suspend AnonChats.() -> AnonAnswer<T>): AnonAnswer<T> = withContext(NonCancellable) {
+        val session = store.state.value.session
+        store.change(session) { withCallOut(id) }
+        var answer: AnonAnswer<T>? = null
+        try {
+            send().also { answer = it }
+        } finally {
+            store.change(session) { withCallBack(id, worked = answer is AnonAnswer.Ok) }
+        }
+    }
 
     /** A call that answers with the chat as it is now. */
     private suspend fun theChat(id: String, send: suspend () -> AnonAnswer<AnonChat>): AnonAnswer<AnonChat> {
