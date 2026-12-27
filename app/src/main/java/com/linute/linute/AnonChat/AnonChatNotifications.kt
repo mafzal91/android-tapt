@@ -45,6 +45,8 @@ object AnonChatNotifications {
         val text = push["message"].orEmpty()
         val account = context.getSharedPreferences(LinuteConstants.SHARED_PREF_NAME, Context.MODE_PRIVATE)
         if (chat.isEmpty() || text.isEmpty() || !account.getBoolean("isLoggedIn", false)) return
+        // The server says whose it is. An older one doesn't.
+        if ("to" in push && push["to"] != account.getString("userID", null)) return
         // Sent just before the app came back
         if (AnonChats.onScreen == chat) return
         // Sent before the app heard that the chat is over, or the whole feature

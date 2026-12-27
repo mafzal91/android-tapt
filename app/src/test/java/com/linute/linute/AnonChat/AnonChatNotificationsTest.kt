@@ -112,6 +112,38 @@ class AnonChatNotificationsTest {
         assertTrue(shown.isEmpty())
     }
 
+    /** All the way from Firebase, to an app that knows nothing yet but what the phone keeps. */
+    private fun arrives(to: String?) {
+        AnonChats.store.clear()
+        manager.cancelAll()
+        val push = bundleOf("action" to "anon chat", "chat" to CHAT, "message" to words)
+        if (to != null) push.putString("to", to)
+        Robolectric.setupService(MyFirebaseMessagingService::class.java).onMessageReceived(RemoteMessage(push))
+    }
+
+    @Test
+    fun onlyTheAccountItIsForSeesIt() {
+        server.preferences.edit().putString("userID", "me").commit()
+        arrives(to = "someone else")
+        assertTrue(shown.isEmpty())
+        arrives(to = "me")
+        assertEquals(setOf(CHAT), shown.keys)
+        arrives(to = null) // from a server that doesn't say it
+        assertEquals(setOf(CHAT), shown.keys)
+    }
+
+    @Test
+    fun itIsForNobodyWhenNobodyIsSignedIn() {
+        server.preferences.edit().putString("userID", "me").commit()
+        Utils.resetUserInformation(server.preferences)
+        arrives(to = "me")
+        assertTrue(shown.isEmpty())
+        // The account isn't known, though the phone says that there is one
+        server.preferences.edit().putBoolean("isLoggedIn", true).commit()
+        push(more = mapOf("to" to "me"))
+        assertTrue(shown.isEmpty())
+    }
+
     @Test
     fun aPushWithoutAChatOrATextIsLeftOut() {
         push(chat = "")
