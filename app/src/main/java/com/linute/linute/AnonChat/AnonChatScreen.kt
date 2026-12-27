@@ -52,6 +52,7 @@ class AnonChatActions(
     val dismiss: () -> Unit = {},
     val confirm: () -> Unit = {},
     val report: (AnonReportReason) -> Unit = {},
+    val endOffer: () -> Unit = {},
 )
 
 @Composable
@@ -69,6 +70,7 @@ fun AnonChatScreen(
             when {
                 isGone -> Centered { Text(stringResource(R.string.anon_chat_gone), textAlign = TextAlign.Center) }
                 chat != null && history != null -> {
+                    AnonRevealBar(chat, page, on)
                     if (page.loadFailed) LoadFailed(on.load)
                     Messages(chat, history, page, on.loadOlder, Modifier.weight(1f))
                     HorizontalDivider()
@@ -78,7 +80,11 @@ fun AnonChatScreen(
                 else -> Centered { CircularProgressIndicator() }
             }
         }
-        if (chat != null && page.asking != null) AnonChatQuestion(chat, page.asking, page, on)
+        if (chat != null && page.asking != null) {
+            // The other person may have changed the chat while the question was on the screen
+            if (page.stepping || chat.canStill(page.asking)) AnonChatQuestion(chat, page.asking, page, on)
+            else LaunchedEffect(page.asking) { on.dismiss() }
+        }
     }
 }
 

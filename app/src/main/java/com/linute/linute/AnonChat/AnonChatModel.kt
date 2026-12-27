@@ -40,6 +40,9 @@ class AnonChatModel(app: Application, saved: SavedStateHandle) : AndroidViewMode
         /** They said yes, and it is on its way. */
         val stepping: Boolean = false,
         val stepFailed: Boolean = false,
+        /** I'm taking my offer back, or saying no to theirs. */
+        val endingOffer: Boolean = false,
+        val endOfferFailed: Boolean = false,
         /** Something to say in passing, once. */
         val done: Int? = null,
         /** Leave the screen. */
@@ -137,8 +140,39 @@ class AnonChatModel(app: Application, saved: SavedStateHandle) : AndroidViewMode
             AnonChatStep.LEAVE, AnonChatStep.CLEAR -> step(leaves = true) { chats.leave(id) }
             AnonChatStep.BLOCK -> step(R.string.anon_blocked) { chats.block(id) }
             AnonChatStep.UNBLOCK -> step { chats.unblock(id) }
+            AnonChatStep.REVEAL -> step { orLook(chats.reveal(id)) }
+            AnonChatStep.SWAP -> step { orLook(chats.offerReveal(id)) }
+            AnonChatStep.ACCEPT_SWAP -> step { acceptSwap() }
             AnonChatStep.REPORT, null -> Unit
         }
+    }
+
+    /** Without a question, because it takes no mask off. */
+    fun endOffer() {
+        if (_page.value.endingOffer) return
+        val offer = chat?.revealOffer
+        _page.update { it.copy(endingOffer = true, endOfferFailed = false) }
+        viewModelScope.launch {
+            val failed = orLook(chats.endRevealOffer(id)).isFailure
+            _page.update { it.copy(endingOffer = false, endOfferFailed = failed && chat?.revealOffer == offer) }
+        }
+    }
+
+    /**
+     * The server has one call for an offer and for a yes. If they took theirs back a moment ago, my
+     * yes has just become an offer that I never made, so it goes at once.
+     */
+    private suspend fun acceptSwap(): AnonAnswer<AnonChat> {
+        val answer = orLook(chats.offerReveal(id))
+        return if (chat?.revealOffer == AnonRevealOffer.MINE) orLook(chats.endRevealOffer(id)) else answer
+    }
+
+    /** After a failure the chat may have changed all the same: by this call, or by the other person. */
+    private suspend fun orLook(answer: AnonAnswer<AnonChat>): AnonAnswer<AnonChat> {
+        if (answer.isFailure) chats.loadChat(id)
+        // The lines about it come from the socket too, if there is a connection
+        else if (answer is AnonAnswer.Ok) viewModelScope.launch { chats.loadMessages(id) }
+        return answer
     }
 
     fun report(reason: AnonReportReason) = step(R.string.anon_report_done) { chats.report(id, reason) }
@@ -151,7 +185,8 @@ class AnonChatModel(app: Application, saved: SavedStateHandle) : AndroidViewMode
         viewModelScope.launch {
             val worked = send() is AnonAnswer.Ok
             _page.update {
-                if (worked) it.copy(asking = null, stepping = false, done = done, closed = leaves)
+                val over = it.asking?.let { step -> chat?.canStill(step) } == false
+                if (worked || over) it.copy(asking = null, stepping = false, done = done, closed = leaves)
                 else it.copy(stepping = false, stepFailed = true)
             }
         }

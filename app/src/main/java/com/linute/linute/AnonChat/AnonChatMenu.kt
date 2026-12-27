@@ -24,8 +24,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.linute.linute.R
 
-/** What the menu of a chat offers. Each asks first. */
+/** What someone can do with a chat, in its menu or beside the masks. Each asks first. */
 enum class AnonChatStep(val title: Int) {
+    REVEAL(R.string.anon_reveal),
+    SWAP(R.string.anon_swap),
+    ACCEPT_SWAP(R.string.anon_swap),
     LEAVE(R.string.anon_leave),
     BLOCK(R.string.anon_block),
     UNBLOCK(R.string.anon_unblock),
@@ -45,7 +48,11 @@ val AnonChat.menu: List<AnonChatStep>
     get() = when {
         isRequestToMe -> listOf(AnonChatStep.BLOCK, AnonChatStep.REPORT)
         status == AnonChatStatus.REQUESTED -> listOf(AnonChatStep.LEAVE)
-        status == AnonChatStatus.OPEN -> listOf(AnonChatStep.LEAVE, AnonChatStep.BLOCK, AnonChatStep.REPORT)
+        status == AnonChatStatus.OPEN -> listOfNotNull(
+            // Otherwise it is a button in the chat
+            AnonChatStep.REVEAL.takeIf { revealing == AnonRevealing.ASKED },
+            AnonChatStep.LEAVE, AnonChatStep.BLOCK, AnonChatStep.REPORT,
+        )
         // The way to unblock is a button in the chat
         blocked -> listOf(AnonChatStep.REPORT, AnonChatStep.CLEAR)
         else -> listOf(AnonChatStep.REPORT, AnonChatStep.BLOCK, AnonChatStep.CLEAR)
@@ -77,7 +84,15 @@ internal fun AnonChatMenu(steps: List<AnonChatStep>, onAsk: (AnonChatStep) -> Un
 @Composable
 internal fun AnonChatQuestion(chat: AnonChat, step: AnonChatStep, page: AnonChatModel.Page, on: AnonChatActions) {
     if (step == AnonChatStep.REPORT) return ReportQuestion(page, on)
+    val title = when (step) {
+        AnonChatStep.REVEAL -> R.string.anon_reveal_question
+        AnonChatStep.SWAP -> R.string.anon_swap_question
+        else -> null
+    }
     val (question, yes) = when (step) {
+        AnonChatStep.REVEAL -> stringResource(R.string.anon_reveal_note) to R.string.anon_reveal_yes
+        AnonChatStep.SWAP -> stringResource(R.string.anon_swap_note) to R.string.anon_swap_offer
+        AnonChatStep.ACCEPT_SWAP -> stringResource(R.string.anon_swap_note) to R.string.anon_swap_yes
         AnonChatStep.LEAVE -> stringResource(R.string.anon_leave_question) to R.string.anon_leave_yes
         AnonChatStep.BLOCK -> stringResource(R.string.anon_block_question, chat.them.shownName) to step.title
         AnonChatStep.CLEAR ->
@@ -86,6 +101,7 @@ internal fun AnonChatQuestion(chat: AnonChat, step: AnonChatStep, page: AnonChat
     }
     AlertDialog(
         onDismissRequest = on.dismiss,
+        title = title?.let { { Text(stringResource(it)) } },
         text = {
             Lines {
                 Text(question)
@@ -95,7 +111,11 @@ internal fun AnonChatQuestion(chat: AnonChat, step: AnonChatStep, page: AnonChat
         },
         confirmButton = { TextButton(on.confirm, enabled = !page.stepping) { Text(stringResource(yes)) } },
         dismissButton = {
-            val no = if (step == AnonChatStep.LEAVE) R.string.anon_leave_no else android.R.string.cancel
+            val no = when (step) {
+                AnonChatStep.LEAVE -> R.string.anon_leave_no
+                AnonChatStep.REVEAL -> R.string.anon_reveal_no
+                else -> android.R.string.cancel
+            }
             TextButton(on.dismiss, enabled = !page.stepping) { Text(stringResource(no)) }
         },
     )
