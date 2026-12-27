@@ -33,6 +33,8 @@ import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
+import okhttp3.Request;
+
 /** Someone whose account has no college can log out of the college picker, or write to support. */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = android.app.Application.class)
@@ -47,8 +49,13 @@ public class CollegePickerWayOutTest {
     }
 
     private void assertLoggedOut(Activity activity) throws Exception {
-        // With the login it had
-        mServer.assertSent("DELETE", "devices/", "{\"udid\":\"device\"}");
+        // A screen may have asked for something else first
+        Request request = mServer.next();
+        while (!request.method().equals("DELETE")) request = mServer.next();
+        assertEquals(FakeServer.ROOT + "devices/", request.url().toString());
+        assertEquals(FakeServer.sorted("{\"udid\":\"device\"}"), FakeServer.sorted(FakeServer.body(request)));
+        assertEquals("with the login it had", API_Methods.authorization("token"), request.header("authorization"));
+
         SharedPreferences saved = FakeServer.preferences();
         assertFalse(saved.getBoolean("isLoggedIn", true));
         assertNull(saved.getString("userID", null));
