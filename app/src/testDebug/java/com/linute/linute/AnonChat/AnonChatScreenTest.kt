@@ -1,5 +1,6 @@
 package com.linute.linute.AnonChat
 
+import androidx.compose.ui.test.performScrollToIndex
 import android.os.Looper
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -564,5 +565,89 @@ class AnonChatScreenTest {
         rule.runOnUiThread { rule.activity.supportFragmentManager.popBackStackImmediate() }
         rule.waitForIdle()
         assertTrue(rule.activity.isInRecents)
+    }
+
+    @Test
+    fun aMessageGoesOutAsTheScreenSaidIt() {
+        chat.meRevealed = false
+        open()
+        waitForText("🕵️ You're wearing a mask")
+        box.performTextReplacement("hello")
+        val press = rule.onNodeWithContentDescription("Send").fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        rule.runOnUiThread {
+            // The app hears of it, and the screen still has the mask on
+            AnonChats.store.change(AnonChats.store.state.value.session) { withChat(chat(CHAT)!!.run { copy(me = me.copy(revealed = true)) }) }
+            press()
+        }
+        waitFor { chat.said.isNotEmpty() }
+        assertEquals(false, JSONObject(FakeAnonServer.bodyOf(chat.sent("POST", "/messages").first())).get("revealed"))
+    }
+
+    // What counts as read
+
+    private val reads get() = chat.sent("POST", "/read").size
+
+    private fun openLongChat() {
+        chat.messages = List(40) { messageJson("m%03d".format(it), it, text = "text $it", read = true) }
+        open()
+        waitForText("text 39")
+        waitForNoCalls()
+    }
+
+    /** One more from them, with its event. */
+    private fun theySay(id: String, minute: Int, text: String) {
+        val said = messageJson(id, minute, text = text)
+        chat.add(said)
+        AnonChats.store.change(AnonChats.store.state.value.session) {
+            withChat(chat(last = said)).withMessage(CHAT, AnonMessage.from(said)!!)
+        }
+        rule.waitForIdle()
+        waitForNoCalls()
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun aNewMessageComesIntoViewAndIsRead() {
+        openLongChat()
+        theySay("n1", 50, "new")
+        rule.onNodeWithText("new").assertIsDisplayed()
+        waitFor { reads == 1 }
+    }
+
+    @Test
+    fun aNewMessageBelowTheScreenIsNotReadYet() {
+        openLongChat()
+        repeat(2) { rule.onNode(hasScrollToNodeAction()).performTouchInput { swipeDown() } }
+        rule.waitForIdle()
+        assertFalse(isThere("text 39"))
+        theySay("n1", 50, "new")
+        assertFalse("the list stays where it is", isThere("new"))
+        assertEquals("nobody saw it", 0, reads)
+
+        rule.onNode(hasScrollToNodeAction()).performScrollToIndex(0)
+        rule.onNodeWithText("new").assertIsDisplayed()
+        waitFor { reads == 1 }
+    }
+
+    @Test
+    fun aMessageThatIsOnlyKnownFromTheListIsNotRead() {
+        chat.messages = listOf(messageJson(read = true))
+        open()
+        waitForText(SECRET_TEXT)
+        waitForNoCalls()
+        AnonChats.store.change(AnonChats.store.state.value.session) { withChat(chat(last = messageJson("m2", 2, text = "new"))) }
+        rule.waitForIdle()
+        waitForNoCalls()
+        assertEquals("nobody saw it", 0, reads)
+    }
+
+    @Test
+    fun whatISayComesIntoView() {
+        openLongChat()
+        repeat(2) { rule.onNode(hasScrollToNodeAction()).performTouchInput { swipeDown() } }
+        send("hello")
+        waitFor { chat.messages.size == 41 && boxText().isNullOrEmpty() }
+        rule.waitForIdle()
+        rule.onNodeWithText("hello").assertIsDisplayed()
     }
 }

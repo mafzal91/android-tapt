@@ -305,9 +305,27 @@ class AnonRevealTest {
         waitForText("They can see it's you")
         assertFalse(isThere(swapNote))
         val yes = chat.sent("POST", "/accept").map { FakeAnonServer.bodyOf(it) }
-        assertEquals(2, yes.size)
+        assertEquals("twice by itself, and once more by me", 3, yes.size)
         assertEquals("to the same offer", 1, yes.toSet().size)
     }
+
+    @Test
+    fun aYesWhoseAnswerGotLostIsSettledByTheSameYes() {
+        open("theirs")
+        waitForNoCalls()
+        tap("Swap names")
+        var lost = 0
+        chat.loses = { it.url.encodedPath.endsWith("/accept") && lost++ == 0 }
+        val before = server.requests.size
+        answer("Masks off")
+        waitForText("They can see it's you")
+        waitFor { !isThere(swapNote) }
+        val sent = server.requests.drop(before).take(2)
+        assertEquals("before anything is loaded", listOf("accept", "accept"), sent.map { it.url.pathSegments.last() })
+        assertEquals("to the same offer", 1, sent.map { FakeAnonServer.bodyOf(it) }.toSet().size)
+    }
+
+    private fun waitForNoCalls() = waitFor { com.linute.linute.API.API_Methods.CLIENT.dispatcher.runningCallsCount() == 0 }
 
     @Test
     fun theQuestionGoesWhenItIsTooLate() {

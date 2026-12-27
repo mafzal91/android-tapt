@@ -168,6 +168,7 @@ class AnonChatLive private constructor(private val activity: BaseTaptActivity) :
             banner.dismiss()
             if (store.state.value.isOn) activity.addFragmentToContainer(AnonChatFragment.newInstance(id))
         }
+        banner.view.hideFromRecents(activity)
         this.banner = banner
         banner.show()
     }

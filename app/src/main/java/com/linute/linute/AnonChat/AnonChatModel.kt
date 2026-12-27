@@ -67,6 +67,9 @@ class AnonChatModel(app: Application, saved: SavedStateHandle) : AndroidViewMode
     /** What is in the text box. It must never be saved, not even for a moment by Android. */
     var draft by mutableStateOf("")
 
+    /** The newest message that the screen has in view. */
+    private val shown = MutableStateFlow<String?>(null)
+
     private var load: Job? = null
 
     /** The last text I sent, until the app knows that it arrived. */
@@ -127,16 +130,22 @@ class AnonChatModel(app: Application, saved: SavedStateHandle) : AndroidViewMode
     /**
      * Tells the server that I read the messages, for as long as it runs. Run it only while the chat
      * is on the screen. The other person sees it, so it waits until the chat is accepted, and until
-     * the messages are loaded: after a failure, the new ones may not be among those on the screen.
+     * the newest message is loaded and in view: the server then marks all of them.
      */
-    suspend fun markRead() = combine(store.state, _page) { state, page ->
+    suspend fun markRead() = combine(store.state, _page, shown) { state, page, shown ->
+        val newest = state.histories[id]?.messages?.lastOrNull()?.takeIf { it.id == shown }
         state.chat(id)
-            ?.takeIf { it.status == AnonChatStatus.OPEN && it.unread > 0 && id in state.histories }
-            ?.takeIf { !page.loading && !page.loadFailed }
+            ?.takeIf { it.status == AnonChatStatus.OPEN && it.unread > 0 && !page.loading && !page.loadFailed }
+            // The chat can know of a newer one that isn't loaded
+            ?.takeIf { newest != null && (it.lastMessage == null || it.lastMessage <= newest) }
             ?.let { it.unread to it.lastMessage?.id }
     }
         .distinctUntilChanged()
         .collect { if (it != null) chats.read(id) }
+
+    fun shows(message: String?) {
+        shown.value = message
+    }
 
     // The server may ask for the terms first
     fun accept() = answer { terms.run { chats.accept(id) } }
@@ -212,8 +221,8 @@ class AnonChatModel(app: Application, saved: SavedStateHandle) : AndroidViewMode
         }
     }
 
-    fun send() {
-        val chat = chat ?: return
+    /** @param revealed what the screen said about me when I pressed Send */
+    fun send(revealed: Boolean) {
         if (_page.value.outgoing != null || !AnonChatText.fits(draft, AnonChatText.MESSAGE_LIMIT)) return
         val text = AnonChatText.clean(draft)
         // Other words are another message
@@ -222,7 +231,7 @@ class AnonChatModel(app: Application, saved: SavedStateHandle) : AndroidViewMode
         draft = ""
         _page.update { it.copy(outgoing = message, notSent = false) }
         viewModelScope.launch {
-            val answer = terms.run { chats.say(id, message, chat.me.revealed) }
+            val answer = terms.run { chats.say(id, message, revealed) }
             if (answer is AnonAnswer.Refused && !answer.saysHowItIs) chats.loadChat(id)
             // Back into the box, before whatever was typed since
             if (answer is AnonAnswer.Ok) unsent = null else draft = if (draft.isBlank()) text else "$text\n$draft"
