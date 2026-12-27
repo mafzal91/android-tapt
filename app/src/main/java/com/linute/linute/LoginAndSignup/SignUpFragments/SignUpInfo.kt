@@ -3,6 +3,7 @@ package com.linute.linute.LoginAndSignup.SignUpFragments
 import android.net.Uri
 import android.os.Parcel
 import android.os.Parcelable
+import com.linute.linute.API.CodeProof
 import com.linute.linute.LoginAndSignup.College
 
 /**
@@ -19,6 +20,9 @@ class SignUpInfo() : Parcelable {
 
     /** The invite's college, from the sign-up PIN check. Null when the invite has none. */
     var assignedCollege: College? = null
+
+    /** The confirmation of the email address, to send with the account. See [CodeProof]. */
+    var proof: String? = null
     var image: Uri? = null
     var password: String = ""
 
@@ -32,11 +36,13 @@ class SignUpInfo() : Parcelable {
         assignedCollege = parcel.readParcelable(College::class.java.classLoader)
         image = parcel.readParcelable(Uri::class.java.classLoader)
         password = parcel.readString().orEmpty()
+        proof = parcel.readString()
     }
 
-    // Both colleges belong to the address whose PIN was checked. Forget them before the PIN is
-    // checked again, so a changed address or a changed invite can't use an old answer.
-    fun clearColleges() {
+    // The colleges and the proof belong to the address whose PIN was checked. Forget them before the
+    // PIN is checked again, so a changed address or a changed invite can't use an old answer.
+    fun clearPinAnswer() {
+        proof = null
         assignedCollege = null
         college = null
     }
@@ -55,6 +61,7 @@ class SignUpInfo() : Parcelable {
         dest.writeParcelable(assignedCollege, 0)
         dest.writeParcelable(image, 0)
         dest.writeString(password)
+        dest.writeString(proof)
     }
 
     companion object {

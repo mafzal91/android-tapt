@@ -15,6 +15,7 @@ import android.widget.EditText;
 import android.widget.ProgressBar;
 import android.widget.ViewSwitcher;
 
+import com.linute.linute.API.CodeProof;
 import com.linute.linute.API.LSDKUser;
 import com.linute.linute.R;
 import com.linute.linute.UtilsAndHelpers.BaseSocketActivity;
@@ -262,7 +263,7 @@ public class ChangePhoneActivity extends BaseSocketActivity {
             @Override
             public void onResponse(Call call, Response response) throws IOException {
                 if (response.isSuccessful()){
-                    updateInformation(phone);
+                    updateInformation(phone, CodeProof.from(response));
                 }else {
                     runOnUiThread(new Runnable() {
                         @Override
@@ -280,9 +281,10 @@ public class ChangePhoneActivity extends BaseSocketActivity {
 
     }
 
-    private void updateInformation(String phone){
+    private void updateInformation(String phone, final String proof){
         Map<String, Object> userInfo = new HashMap<>();
         userInfo.put("phone", phone);
+        if (proof != null) userInfo.put("proof", proof);
 
         mUser.updateUserInfo(userInfo, null, new Callback() {
             @Override
@@ -310,8 +312,16 @@ public class ChangePhoneActivity extends BaseSocketActivity {
                         showServerErrorToast(mSecondViewButtons, mProgressBar2, mConfirmation);
                     }
                 } else {
+                    final int status = response.code();
                     Log.e(TAG, response.body().string());
-                    showServerErrorToast(mSecondViewButtons, mProgressBar2, mConfirmation);
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            showProgress(false, mSecondViewButtons, mProgressBar2, mConfirmation);
+                            if (!CodeProof.showIfStale(ChangePhoneActivity.this, proof, status))
+                                Utils.showServerErrorToast(ChangePhoneActivity.this);
+                        }
+                    });
                 }
             }
         });
