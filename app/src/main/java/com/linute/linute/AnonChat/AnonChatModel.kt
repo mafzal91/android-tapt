@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import com.linute.linute.R
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,6 +35,13 @@ class AnonChatModel(app: Application, saved: SavedStateHandle) : AndroidViewMode
         /** The message that is on its way. */
         val outgoing: String? = null,
         val notSent: Boolean = false,
+        /** What the person is asked to confirm. */
+        val asking: AnonChatStep? = null,
+        /** They said yes, and it is on its way. */
+        val stepping: Boolean = false,
+        val stepFailed: Boolean = false,
+        /** Something to say in passing, once. */
+        val done: Int? = null,
         /** Leave the screen. */
         val closed: Boolean = false,
     )
@@ -116,6 +124,36 @@ class AnonChatModel(app: Application, saved: SavedStateHandle) : AndroidViewMode
             // It may have worked, or was answered on another phone, so look
             if (answer.isFailure) chats.loadChat(id)
             _page.update { it.copy(answering = false, answerFailed = answer.isFailure && chat?.isRequestToMe == true) }
+        }
+    }
+
+    fun ask(step: AnonChatStep) = _page.update { it.copy(asking = step, stepFailed = false) }
+
+    fun dismiss() = _page.update { if (it.stepping) it else it.copy(asking = null, stepFailed = false) }
+
+    /** Yes to the question on the screen. */
+    fun confirm() {
+        when (_page.value.asking) {
+            AnonChatStep.LEAVE, AnonChatStep.CLEAR -> step(leaves = true) { chats.leave(id) }
+            AnonChatStep.BLOCK -> step(R.string.anon_blocked) { chats.block(id) }
+            AnonChatStep.UNBLOCK -> step { chats.unblock(id) }
+            AnonChatStep.REPORT, null -> Unit
+        }
+    }
+
+    fun report(reason: AnonReportReason) = step(R.string.anon_report_done) { chats.report(id, reason) }
+
+    fun saidDone() = _page.update { it.copy(done = null) }
+
+    private fun step(done: Int? = null, leaves: Boolean = false, send: suspend () -> AnonAnswer<*>) {
+        if (_page.value.stepping) return
+        _page.update { it.copy(stepping = true, stepFailed = false) }
+        viewModelScope.launch {
+            val worked = send() is AnonAnswer.Ok
+            _page.update {
+                if (worked) it.copy(asking = null, stepping = false, done = done, closed = leaves)
+                else it.copy(stepping = false, stepFailed = true)
+            }
         }
     }
 

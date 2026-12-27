@@ -297,4 +297,26 @@
     <string name="anon_seen">Seen</string>
     <string name="anon_chat_gone">This chat isn\'t here anymore.</string>
     <string name="anon_too_long">That\'s a bit much. Trim it down.</string>
+
+    <!-- Anonymous chat: leaving, blocking and reporting -->
+    <string name="anon_leave">Leave chat</string>
+    <string name="anon_leave_question">Leave this chat? It ends for both of you and disappears from your list.</string>
+    <string name="anon_leave_yes">Leave</string>
+    <string name="anon_leave_no">Stay</string>
+    <string name="anon_block">Block</string>
+    <string name="anon_block_question">Block %1$s? This chat ends, and you two can\'t start an anonymous chat again. We won\'t tell them.</string>
+    <string name="anon_blocked">Blocked.</string>
+    <string name="anon_unblock">Unblock</string>
+    <string name="anon_unblock_question">Unblock? This chat stays ended, but you two could chat anonymously again.</string>
+    <string name="anon_clear">Clear chat</string>
+    <string name="anon_clear_blocked_question">Clear this chat? They stay blocked, and you won\'t be able to unblock them later.</string>
+    <string name="anon_clear_question">Clear this chat from your list?</string>
+    <string name="anon_report">Report</string>
+    <string name="anon_report_question">What\'s wrong here?</string>
+    <string name="anon_report_note">Our team can read this chat and see who\'s behind the mask. They won\'t be told you reported it.</string>
+    <string name="anon_report_spam">Spam</string>
+    <string name="anon_report_inappropriate">Inappropriate</string>
+    <string name="anon_report_harassment">Harassment</string>
+    <string name="anon_report_done">Thanks. We\'ll take a look.</string>
+    <string name="anon_report_failed">That didn\'t go through. Try again.</string>
 </resources>

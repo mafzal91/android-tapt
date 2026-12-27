@@ -102,6 +102,11 @@ data class AnonChatState(
     fun withoutChat(id: String) =
         copy(chats = chats.filter { it.id != id }, histories = histories - id, left = left + id)
 
+    /** I blocked or unblocked them. Both leave the chat ended. */
+    fun withBlocked(id: String, blocked: Boolean) = copy(
+        chats = chats.map { if (it.id == id) it.copy(status = AnonChatStatus.ENDED, blocked = blocked, unread = 0) else it },
+    )
+
     /**
      * A new message, mine or theirs. Without an opened history only the row changes, because a
      * lone message would look like the whole chat.

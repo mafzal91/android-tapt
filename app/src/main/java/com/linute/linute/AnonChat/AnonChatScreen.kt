@@ -52,6 +52,10 @@ class AnonChatActions(
     val decline: () -> Unit = {},
     val type: (String) -> Unit = {},
     val send: () -> Unit = {},
+    val ask: (AnonChatStep) -> Unit = {},
+    val dismiss: () -> Unit = {},
+    val confirm: () -> Unit = {},
+    val report: (AnonReportReason) -> Unit = {},
 )
 
 @Composable
@@ -78,6 +82,7 @@ fun AnonChatScreen(
                 else -> Centered { CircularProgressIndicator() }
             }
         }
+        if (chat != null && page.asking != null) AnonChatQuestion(chat, page.asking, page, on)
     }
 }
 
@@ -108,6 +113,7 @@ private fun TopBar(chat: AnonChat?, on: AnonChatActions) {
                 )
             }
         },
+        actions = { if (chat != null) AnonChatMenu(chat.menu, on.ask) },
         // The activity already keeps clear of the bars
         windowInsets = WindowInsets(0, 0, 0, 0),
         colors = TopAppBarDefaults.topAppBarColors(
@@ -214,6 +220,11 @@ private fun Bottom(chat: AnonChat, page: AnonChatModel.Page, draft: String, on: 
         chat.status == AnonChatStatus.OPEN -> TextBox(page, draft, on)
         else -> Column {
             Note(stringResource(R.string.anon_ended))
+            if (chat.blocked) {
+                TextButton({ on.ask(AnonChatStep.UNBLOCK) }, Modifier.align(Alignment.CenterHorizontally)) {
+                    Text(stringResource(AnonChatStep.UNBLOCK.title))
+                }
+            }
             // What was being typed when it ended, to copy it
             if (draft.isNotBlank()) SelectionContainer { Text(draft, Modifier.padding(16.dp, 8.dp), maxLines = 8) }
         }
