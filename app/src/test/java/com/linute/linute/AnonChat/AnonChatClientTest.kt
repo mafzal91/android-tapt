@@ -57,22 +57,27 @@ class AnonChatClientTest {
 
     @Test
     fun sendsEachCallAsTheServerWantsIt() = runBlocking {
+        val hi = AnonOutgoing(" hi\n")
         val calls: List<Pair<suspend () -> Any, () -> Unit>> = listOf(
             suspend { client.settings() } to { assertSent("GET", "anon-chats/settings", null) },
             suspend { client.saveSettings(direct = true) } to { assertSent("PUT", "anon-chats/settings", """{"direct":true}""") },
             suspend { client.saveSettings(random = false) } to { assertSent("PUT", "anon-chats/settings", """{"random":false}""") },
-            suspend { client.ask("u1", " hi ") } to { assertSent("POST", "anon-chats", """{"user":"u1","text":"hi"}""") },
-            suspend { client.askRandom("hi") } to { assertSent("POST", "anon-chats", """{"random":true,"text":"hi"}""") },
+            suspend { client.ask("u1", hi) } to
+                { assertSent("POST", "anon-chats", """{"user":"u1","text":"hi","revealed":false,"sendId":"${hi.sendId}"}""") },
+            suspend { client.askRandom(hi) } to
+                { assertSent("POST", "anon-chats", """{"random":true,"text":"hi","revealed":false,"sendId":"${hi.sendId}"}""") },
             suspend { client.chats(20) } to { assertSent("GET", "anon-chats?limit=20&skip=20", null) },
             suspend { client.chat("c1") } to { assertSent("GET", "anon-chats/c1", null) },
             suspend { client.accept("c1") } to { assertSent("POST", "anon-chats/c1/accept", "{}") },
             suspend { client.decline("c1") } to { assertSent("POST", "anon-chats/c1/decline", "{}") },
             suspend { client.messages("c1") } to { assertSent("GET", "anon-chats/c1/messages?limit=50", null) },
             suspend { client.messages("c1", "m1") } to { assertSent("GET", "anon-chats/c1/messages?limit=50&before=m1", null) },
-            suspend { client.say("c1", "hey\n") } to { assertSent("POST", "anon-chats/c1/messages", """{"text":"hey"}""") },
+            suspend { client.say("c1", hi, revealed = true) } to
+                { assertSent("POST", "anon-chats/c1/messages", """{"text":"hi","revealed":true,"sendId":"${hi.sendId}"}""") },
             suspend { client.read("c1") } to { assertSent("POST", "anon-chats/c1/read", "{}") },
             suspend { client.reveal("c1") } to { assertSent("POST", "anon-chats/c1/reveal", "{}") },
             suspend { client.offerReveal("c1") } to { assertSent("POST", "anon-chats/c1/reveal-offer", "{}") },
+            suspend { client.acceptReveal("c1", "o1") } to { assertSent("POST", "anon-chats/c1/reveal-offer/accept", """{"offer":"o1"}""") },
             suspend { client.endRevealOffer("c1") } to { assertSent("DELETE", "anon-chats/c1/reveal-offer", null) },
             suspend { client.block("c1") } to { assertSent("POST", "anon-chats/c1/block", "{}") },
             suspend { client.unblock("c1") } to { assertSent("DELETE", "anon-chats/c1/block", null) },
@@ -94,7 +99,7 @@ class AnonChatClientTest {
         assertEquals(AnonChatSettings(direct = true, random = false), client.settings().value())
 
         server.reply(201, chatJson(status = "requested", role = "starter"))
-        assertEquals(chat(status = "requested", role = "starter"), client.ask("u1", "hi").value())
+        assertEquals(chat(status = "requested", role = "starter"), client.ask("u1", AnonOutgoing("hi")).value())
 
         server.reply(200, JSONObject().put("chats", JSONArray().put(chatJson()).put(chatJson("b", status = "paused")))
             .put("limit", 20).put("skip", 0).put("totalCount", 2))
@@ -104,7 +109,7 @@ class AnonChatClientTest {
         assertTrue(client.messages(CHAT).value().hasMore)
 
         server.reply(201, messageJson("m7", from = "me"))
-        assertEquals("m7", client.say(CHAT, "hi").value().id)
+        assertEquals("m7", client.say(CHAT, AnonOutgoing("hi"), revealed = false).value().id)
 
         server.reply(200, """{"blocked":true}""")
         assertTrue(client.block(CHAT).value())
@@ -152,13 +157,36 @@ class AnonChatClientTest {
     }
 
     @Test
-    fun aStartAndAMessageAreNeverSentTwice() = runBlocking {
-        client.ask("u1", "hi")
-        client.askRandom("hi")
-        client.say(CHAT, "hi")
-        assertTrue(server.requests.all { it.body!!.isOneShot() })
-        client.accept(CHAT)
-        assertFalse(server.requests.last().body!!.isOneShot())
+    fun aRefusalCanBringTheChatAsItIs() = runBlocking {
+        fun refusal(code: String, chat: Any) = JSONObject().put("code", code).put("error", SECRET_TEXT).put("chat", chat)
+        server.reply(409, refusal("OFFER_CHANGED", chatJson()))
+        assertEquals(AnonAnswer.Refused(AnonRefusal.OFFER_CHANGED, chat()), client.acceptReveal(CHAT, "o1"))
+        assertNoSecrets(client.acceptReveal(CHAT, "o1").toString())
+        server.reply(409, refusal("MASK_CHANGED", JSONObject().put("id", CHAT)))
+        assertEquals("a chat it can't read", AnonAnswer.Failed, client.say(CHAT, AnonOutgoing("hi"), revealed = false))
+    }
+
+    @Test
+    fun withoutAnAnswerTheSameTextGoesOnceMore() = runBlocking {
+        for (reply in listOf(null, FakeAnonServer.Reply(502, "bad gateway"))) {
+            server.answer = { reply }
+            for (send in listOf<suspend (AnonOutgoing) -> AnonAnswer<*>>(
+                { chats.ask("u1", it) }, { chats.askRandom(it) }, { chats.say(CHAT, it, revealed = false) },
+            )) {
+                val before = server.requests.size
+                send(AnonOutgoing("hi"))
+                val sent = server.requests.drop(before).map { FakeAnonServer.bodyOf(it) }
+                assertEquals(2, sent.size)
+                assertEquals(1, sent.toSet().size)
+            }
+        }
+    }
+
+    @Test
+    fun nothingIsSentAgainForTheNextAccount() = runBlocking {
+        server.answer = { AnonChats.signedOut(); null }
+        assertEquals(AnonAnswer.SignedOut, chats.say(CHAT, AnonOutgoing("hi"), revealed = false))
+        assertEquals(1, server.requests.size)
     }
 
     @Test
@@ -226,7 +254,7 @@ class AnonChatClientTest {
         for (reply in replies) {
             server.answer = { reply }
             assertNoSecrets(client.chat(CHAT).toString())
-            assertNoSecrets(client.say(CHAT, SECRET_TEXT).toString())
+            assertNoSecrets(client.say(CHAT, AnonOutgoing(SECRET_TEXT), revealed = false).toString())
         }
         val log = ShadowLog.getLogs().filter { it.type >= Log.VERBOSE }
         assertNoSecrets(log.joinToString("\n") { "${it.tag} ${it.msg} ${it.throwable?.stackTraceToString()}" })

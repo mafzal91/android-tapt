@@ -36,10 +36,7 @@ enum class AnonRevealing {
     ASKED,
 }
 
-/**
- * It comes from the chat as it is now, and not from what I did last: when both offer at the same
- * moment, that is a yes from each, and the answer to my offer is a chat without masks.
- */
+/** It comes from the chat as it is now, and not from what I did last. */
 val AnonChat.revealing: AnonRevealing
     get() = when {
         status != AnonChatStatus.OPEN || me.revealed -> AnonRevealing.NOTHING
@@ -51,12 +48,14 @@ val AnonChat.revealing: AnonRevealing
         }
     }
 
-/** Whether a question still makes sense, after the chat changed while it was on the screen. */
-fun AnonChat.canStill(step: AnonChatStep): Boolean = when (step) {
+/**
+ * Whether a question still makes sense, after the chat changed while it was on the screen.
+ * @param offer the one that was open when the question came
+ */
+fun AnonChat.canStill(step: AnonChatStep, offer: String?): Boolean = when (step) {
     AnonChatStep.REVEAL -> revealing != AnonRevealing.NOTHING
-    // Two questions, so that a yes to an offer they just took back doesn't become an offer of mine
     AnonChatStep.SWAP -> revealing == AnonRevealing.ME_OR_BOTH
-    AnonChatStep.ACCEPT_SWAP -> revealing == AnonRevealing.ASKED
+    AnonChatStep.ACCEPT_SWAP -> revealing == AnonRevealing.ASKED && offer != null && offer == offerId
     else -> true
 }
 

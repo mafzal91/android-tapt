@@ -16,6 +16,14 @@ class FakeAnonChat(private val server: FakeAnonServer) {
 
     /** Whose offer to swap names is open. */
     @Volatile var offer = "none"
+        set(value) {
+            if (value != "none") offers++
+            field = value
+        }
+    @Volatile private var offers = 0
+
+    /** Each new offer has its own. */
+    val offerId get() = if (offer == "none") null else "offer$offers"
     @Volatile var exists = true
     @Volatile var termsAccepted = true
 
@@ -57,10 +65,15 @@ class FakeAnonChat(private val server: FakeAnonServer) {
         getJSONObject("me").put("revealed", meRevealed)
         put("blocked", blocked)
         put("revealOffer", offer)
+        put("offerId", offerId ?: JSONObject.NULL)
         put("unread", if (status == "ended") 0 else messages.count { it.getString("from") == "them" && !it.getBoolean("read") })
     }
 
     private fun refuse(status: Int, code: String) = Reply(status, """{"code":"$code","error":"$SECRET_TEXT"}""")
+
+    /** With the chat as it is now. */
+    private fun changed(code: String) =
+        Reply(409, JSONObject().put("code", code).put("error", SECRET_TEXT).put("chat", view()).toString())
 
     @Synchronized
     private fun answer(request: Request): Reply? {
@@ -104,17 +117,22 @@ class FakeAnonChat(private val server: FakeAnonServer) {
                     offer = "none"
                 } else {
                     if (revealed || meRevealed) return refuse(409, "ALREADY_REVEALED")
-                    if (offer == "theirs") {
-                        revealed = true
-                        meRevealed = true
-                        offer = "none"
-                        line("them", "revealed", read = true)
-                        line("me", "revealed")
-                    } else {
+                    if (offer == "theirs") return changed("OFFER_CHANGED")
+                    if (offer == "none") {
                         offer = "mine"
                         line("me", "reveal_offer")
                     }
                 }
+            }
+            "reveal-offer/accept" -> {
+                if (status != "open") return refuse(409, "CHAT_ENDED")
+                val wanted = JSONObject(FakeAnonServer.bodyOf(request)).getString("offer")
+                if (offer != "theirs" || wanted != offerId) return changed("OFFER_CHANGED")
+                revealed = true
+                meRevealed = true
+                offer = "none"
+                line("them", "revealed", read = true)
+                line("me", "revealed")
             }
             "block" -> {
                 blocked = request.method == "POST"
@@ -139,10 +157,13 @@ class FakeAnonChat(private val server: FakeAnonServer) {
     }
 
     private fun say(request: Request): Reply {
+        val body = JSONObject(FakeAnonServer.bodyOf(request))
+        val sendId = body.getString("sendId")
+        messages.find { it.opt("sendId") == sendId }?.let { return Reply(201, it.toString()) }
         if (!termsAccepted) return refuse(428, "TERMS_NOT_ACCEPTED")
         if (status != "open") return refuse(409, "CHAT_ENDED")
-        val text = JSONObject(FakeAnonServer.bodyOf(request)).getString("text")
-        val message = messageJson("new${messages.size}", 30 + messages.size, "me", text = text)
+        if (body.getBoolean("revealed") != meRevealed) return changed("MASK_CHANGED")
+        val message = messageJson("new${messages.size}", 30 + messages.size, "me", text = body.getString("text"), sendId = sendId)
         messages = messages + message
         return Reply(201, message.toString())
     }

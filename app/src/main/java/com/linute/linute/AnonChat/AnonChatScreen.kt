@@ -84,7 +84,7 @@ fun AnonChatScreen(
         }
         if (chat != null && page.asking != null) {
             // The other person may have changed the chat while the question was on the screen
-            if (page.stepping || chat.canStill(page.asking)) AnonChatQuestion(chat, page.asking, page, on)
+            if (page.stepping || chat.canStill(page.asking, page.offer)) AnonChatQuestion(chat, page.asking, page, on)
             else LaunchedEffect(page.asking) { on.dismiss() }
         }
     }
@@ -134,7 +134,10 @@ private fun Messages(
 
     // From the bottom up, so the newest message is where the list starts
     LazyColumn(modifier.fillMaxWidth(), reverseLayout = true) {
-        if (page.outgoing != null) item { Bubble(page.outgoing, mine = true, Modifier.alpha(0.5f)) }
+        // Its event can come before the answer
+        if (page.outgoing != null && !history.has(page.outgoing)) {
+            item { Bubble(page.outgoing.text, mine = true, Modifier.alpha(0.5f)) }
+        }
         items(messages, key = { it.id }) { message ->
             val resources = LocalResources.current
             val words = message.words(chat, resources)

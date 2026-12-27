@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.swipeDown
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -256,54 +257,109 @@ class AnonChatScreenTest {
         assertEquals(listOf("hello"), chat.said)
     }
 
+    private val sendIds get() = chat.sent("POST", "/messages").map { JSONObject(FakeAnonServer.bodyOf(it)).getString("sendId") }
+
     @Test
-    fun aMessageThatArrivedIsNotSentAgain() {
+    fun aMessageWhoseAnswerGotLostIsThereOnce() {
         open()
         waitForText("Say something...")
-        chat.loses = { it.method == "POST" }
+        var lost = 0
+        chat.loses = { it.method == "POST" && it.url.encodedPath.endsWith("/messages") && lost++ == 0 }
         send("hello")
-        waitFor { AnonChats.store.state.value.histories[CHAT]!!.messages.any { it.text == "hello" } }
+        waitFor { boxText().isNullOrEmpty() && isThere("hello") && AnonChats.store.state.value.histories[CHAT]!!.messages.size == 2 }
         rule.waitForIdle()
         noText("Didn't send. Try again.")
-        assertTrue(boxText().isNullOrEmpty())
-        assertEquals(listOf("hello"), chat.said)
+        assertEquals("asked again", 2, chat.said.size)
+        assertEquals(1, sendIds.toSet().size)
+        assertEquals("said once", 2, chat.messages.size)
     }
 
     @Test
     fun aMessageThatDidNotArriveGoesBackIntoTheBox() {
-        // The same words from before are not the message that was lost
-        chat.messages = listOf(messageJson("old", from = "me", text = "hello"))
         open()
         waitForText("Say something...")
-        chat.fails = { it.url.pathSegments.last() == "messages" && it.method == "POST" }
+        chat.fails = { it.method == "POST" && it.url.encodedPath.endsWith("/messages") }
         send("hello")
         waitForText("Didn't send. Try again.")
         assertEquals("hello", boxText())
-        assertEquals("it never tries again by itself", 1, chat.said.size)
-
         chat.fails = { false }
         rule.onNodeWithContentDescription("Send").performClick()
         waitFor { chat.messages.size == 2 && boxText().isNullOrEmpty() }
         noText("Didn't send. Try again.")
-        assertEquals(2, chat.said.size)
+        assertEquals("the same message", 1, sendIds.toSet().size)
+
+        send("hello")
+        waitFor { chat.messages.size == 3 }
+        assertEquals("saying it again on purpose is another one", 2, sendIds.toSet().size)
     }
 
     @Test
-    fun looksFirstWhenNothingCouldSayWhetherItArrived() {
+    fun otherWordsAreAnotherMessage() {
         open()
         waitForText("Say something...")
-        // It arrives, but the answer and the look at the history are lost
-        chat.loses = { it.method == "POST" }
-        chat.fails = { it.method == "GET" }
+        chat.fails = { it.method == "POST" && it.url.encodedPath.endsWith("/messages") }
         send("hello")
         waitForText("Didn't send. Try again.")
-
-        chat.loses = { false }
         chat.fails = { false }
-        rule.onNodeWithContentDescription("Send").performClick()
+        send("hello there")
+        waitFor { chat.messages.size == 2 }
+        assertEquals("hello there", chat.messages.last().getString("text"))
+        assertEquals(2, sendIds.toSet().size)
+    }
+
+    @Test
+    fun aMessageThatArrivesLateLeavesTheBox() {
+        open()
+        waitForText("Say something...")
+        chat.loses = { it.method == "POST" && it.url.encodedPath.endsWith("/messages") }
+        send("hello")
+        waitForText("Didn't send. Try again.")
+        assertEquals("hello", boxText())
+        comeBack()
         waitFor { boxText().isNullOrEmpty() }
         noText("Didn't send. Try again.")
-        assertEquals("one is enough", listOf("hello"), chat.said)
+        rule.onNodeWithText("hello").assertIsDisplayed()
+    }
+
+    @Test
+    fun itsEventCanComeBeforeTheAnswer() {
+        open()
+        waitForText("Say something...")
+        val answer = server.answer
+        val go = java.util.concurrent.CountDownLatch(1)
+        server.answer = { request ->
+            answer(request).also {
+                if (request.method == "POST" && request.url.encodedPath.endsWith("/messages")) go.await(10, java.util.concurrent.TimeUnit.SECONDS)
+            }
+        }
+        send("hello")
+        waitFor { chat.messages.size == 2 }
+        val said = AnonMessage.from(chat.messages.last())!!
+        AnonChats.store.change(AnonChats.store.state.value.session) { withMessage(CHAT, said) }
+        rule.waitForIdle()
+        assertEquals(1, rule.onAllNodesWithText("hello").fetchSemanticsNodes().size)
+        go.countDown()
+        waitFor { boxText().isNullOrEmpty() }
+    }
+
+    @Test
+    fun aMaskThatCameOffElsewhereStopsTheMessage() {
+        chat.meRevealed = false
+        open()
+        waitForText("🕵️ You're wearing a mask")
+        chat.meRevealed = true // on my other phone, and no event has come yet
+        send("hello")
+        waitForText("They can see it's you")
+        noText("🕵️ You're wearing a mask")
+        waitFor { boxText() == "hello" }
+        rule.waitForIdle()
+        waitForNoCalls()
+        assertEquals("nothing went out", 1, chat.messages.size)
+        assertEquals("never again by itself", 1, chat.said.size)
+
+        rule.onNodeWithContentDescription("Send").performClick()
+        waitFor { chat.messages.size == 2 && boxText().isNullOrEmpty() }
+        assertEquals(true, JSONObject(FakeAnonServer.bodyOf(chat.sent("POST", "/messages").last())).get("revealed"))
     }
 
     @Test
@@ -417,22 +473,6 @@ class AnonChatScreenTest {
         waitFor { chat.status == "open" }
         waitFor { rule.onAllNodesWithText("House rules first").fetchSemanticsNodes().isEmpty() }
         box.assertIsDisplayed()
-    }
-
-    @Test
-    fun aMessageThatArrivesAfterTheAppLookedIsNotSentTwice() {
-        open()
-        waitForText(SECRET_TEXT)
-        chat.fails = { it.method == "POST" }
-        send("hello")
-        waitForText("Didn't send. Try again.")
-        chat.fails = { false }
-        // The server was only slow
-        chat.messages += messageJson("slow", 40, "me", text = "hello")
-        rule.onNodeWithContentDescription("Send").performClick()
-        waitForText("hello")
-        waitFor { boxText().isNullOrEmpty() }
-        assertTrue(chat.said.size == 1) // the one that failed
     }
 
     @Test

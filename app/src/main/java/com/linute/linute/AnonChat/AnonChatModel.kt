@@ -36,10 +36,12 @@ class AnonChatModel(app: Application, saved: SavedStateHandle) : AndroidViewMode
         val answering: Boolean = false,
         val answerFailed: Boolean = false,
         /** The message that is on its way. */
-        val outgoing: String? = null,
+        val outgoing: AnonOutgoing? = null,
         val notSent: Boolean = false,
         /** What the person is asked to confirm. */
         val asking: AnonChatStep? = null,
+        /** The offer to swap names that was open when the question came. A yes is to that one. */
+        val offer: String? = null,
         /** They said yes, and it is on its way. */
         val stepping: Boolean = false,
         val stepFailed: Boolean = false,
@@ -67,10 +69,8 @@ class AnonChatModel(app: Application, saved: SavedStateHandle) : AndroidViewMode
 
     private var load: Job? = null
 
-    /** A message without an answer. It can still arrive after the app looked for it, so it stays one. */
-    private class Unsure(val text: String, val mineBefore: Set<String>)
-
-    private var unsure: Unsure? = null
+    /** The last text I sent, until the app knows that it arrived. */
+    private var unsent: AnonOutgoing? = null
 
     private val chat get() = store.state.value.chat(id)
 
@@ -81,8 +81,10 @@ class AnonChatModel(app: Application, saved: SavedStateHandle) : AndroidViewMode
                 it.session != session || it.feature == AnonChatFeature.OFF || it.feature == AnonChatFeature.LOCKED
             }
             draft = ""
+            unsent = null
             _page.value = Page(closed = true)
         }
+        viewModelScope.launch { store.state.collect { clearArrived() } }
     }
 
     /**
@@ -152,7 +154,7 @@ class AnonChatModel(app: Application, saved: SavedStateHandle) : AndroidViewMode
         }
     }
 
-    fun ask(step: AnonChatStep) = _page.update { it.copy(asking = step, stepFailed = false) }
+    fun ask(step: AnonChatStep) = _page.update { it.copy(asking = step, offer = chat?.offerId, stepFailed = false) }
 
     fun dismiss() = _page.update { if (it.stepping) it else it.copy(asking = null, stepFailed = false) }
 
@@ -164,7 +166,7 @@ class AnonChatModel(app: Application, saved: SavedStateHandle) : AndroidViewMode
             AnonChatStep.UNBLOCK -> step { orLook { unblock(id) } }
             AnonChatStep.REVEAL -> step { orLook { reveal(id) } }
             AnonChatStep.SWAP -> step { orLook { offerReveal(id) } }
-            AnonChatStep.ACCEPT_SWAP -> step { acceptSwap() }
+            AnonChatStep.ACCEPT_SWAP -> _page.value.offer?.let { offer -> step { orLook { acceptReveal(id, offer) } } }
             AnonChatStep.REPORT, null -> Unit
         }
     }
@@ -181,21 +183,12 @@ class AnonChatModel(app: Application, saved: SavedStateHandle) : AndroidViewMode
     }
 
     /**
-     * The server has one call for an offer and for a yes. If they took theirs back a moment ago, my
-     * yes has just become an offer that I never made, so it goes at once, also if the screen is gone.
-     */
-    private suspend fun acceptSwap(): AnonAnswer<AnonChat> = withContext(NonCancellable) {
-        val answer = orLook { offerReveal(id) }
-        if (chat?.revealOffer == AnonRevealOffer.MINE) orLook { endRevealOffer(id) } else answer
-    }
-
-    /**
      * Sends a call that can change who sees me, or end the chat. Its own answer counts. After a
      * failure it may have worked all the same, so the app looks, and until it knows, nobody can write.
      */
     private suspend fun <T> orLook(send: suspend AnonChats.() -> AnonAnswer<T>): AnonAnswer<T> = withContext(NonCancellable) {
         val answer = chats.changing(id, send)
-        if (answer.isFailure) {
+        if (answer.isFailure && !answer.saysHowItIs) {
             val look = chats.loadChat(id)
             _page.update { it.copy(loadFailed = look.isFailure && !it.closed) }
         }
@@ -212,7 +205,7 @@ class AnonChatModel(app: Application, saved: SavedStateHandle) : AndroidViewMode
         viewModelScope.launch {
             val worked = send() is AnonAnswer.Ok
             _page.update {
-                val over = it.asking?.let { step -> chat?.canStill(step) } == false
+                val over = it.asking?.let { step -> chat?.canStill(step, it.offer) } == false
                 if (worked || over) it.copy(asking = null, stepping = false, done = done, closed = leaves)
                 else it.copy(stepping = false, stepFailed = true)
             }
@@ -220,48 +213,32 @@ class AnonChatModel(app: Application, saved: SavedStateHandle) : AndroidViewMode
     }
 
     fun send() {
+        val chat = chat ?: return
+        if (_page.value.outgoing != null || !AnonChatText.fits(draft, AnonChatText.MESSAGE_LIMIT)) return
         val text = AnonChatText.clean(draft)
-        if (_page.value.outgoing != null || !AnonChatText.fits(text, AnonChatText.MESSAGE_LIMIT)) return
+        // Other words are another message
+        val message = unsent?.takeIf { it.text == text } ?: AnonOutgoing(text)
+        unsent = message
         draft = ""
-        _page.update { it.copy(outgoing = text, notSent = false) }
+        _page.update { it.copy(outgoing = message, notSent = false) }
         viewModelScope.launch {
-            val result = trySend(text)
+            val answer = terms.run { chats.say(id, message, chat.me.revealed) }
+            if (answer is AnonAnswer.Refused && !answer.saysHowItIs) chats.loadChat(id)
             // Back into the box, before whatever was typed since
-            if (result != Sent.YES) draft = if (draft.isBlank()) text else "$text\n$draft"
-            _page.update { it.copy(outgoing = null, notSent = result == Sent.NO) }
+            if (answer is AnonAnswer.Ok) unsent = null else draft = if (draft.isBlank()) text else "$text\n$draft"
+            val isOpen = store.state.value.chat(id)?.status == AnonChatStatus.OPEN
+            _page.update { it.copy(outgoing = null, notSent = answer.isFailure && isOpen) }
+            clearArrived()
         }
     }
 
-    private enum class Sent { YES, NO, /** Not sent, and there is nothing to say about it. */ QUIET }
-
-    private suspend fun trySend(text: String): Sent {
-        unsure?.let { before ->
-            val arrived = hasArrived(before) ?: return Sent.NO
-            if (arrived) unsure = null
-            if (arrived && before.text == text) return Sent.YES
-        }
-        val attempt = Unsure(text, mine().mapTo(HashSet()) { it.id })
-        return when (terms.run { chats.say(id, text) }) {
-            is AnonAnswer.Ok -> Sent.YES.also { unsure = null }
-            is AnonAnswer.Refused -> {
-                chats.loadChat(id)
-                if (chat?.status == AnonChatStatus.OPEN) Sent.NO else Sent.QUIET
-            }
-            // It may have arrived all the same. Never send it again without looking.
-            AnonAnswer.Lost, AnonAnswer.Failed -> when (hasArrived(attempt)) {
-                true -> Sent.YES.also { unsure = null }
-                else -> Sent.NO.also { unsure = attempt }
-            }
-            AnonAnswer.TermsNeeded, AnonAnswer.FeatureOff, AnonAnswer.Locked, AnonAnswer.SignedOut -> Sent.QUIET
-        }
-    }
-
-    private fun mine() = store.state.value.histories[id]?.messages.orEmpty().filter { it.mine }
-
-    /** Null when the server can't be asked. */
-    private suspend fun hasArrived(message: Unsure): Boolean? {
-        val answer = chats.loadMessages(id) as? AnonAnswer.Ok ?: return null
-        return answer.value.messages.any { it.mine && it.text == message.text && it.id !in message.mineBefore }
+    /** A text without an answer can still arrive. Then it is in the chat, and not in the box as well. */
+    private fun clearArrived() {
+        val message = unsent ?: return
+        if (_page.value.outgoing != null || store.state.value.histories[id]?.has(message) != true) return
+        unsent = null
+        if (AnonChatText.clean(draft) == message.text) draft = ""
+        _page.update { it.copy(notSent = false) }
     }
 
     companion object {

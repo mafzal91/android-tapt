@@ -33,12 +33,12 @@ class AnonChats(private val client: AnonChatClient, private val store: AnonChatS
         onChat(id, { client.messages(id, before) }) { withHistory(id, before, it) }
 
     /** The first message to someone I picked. They see it, and not who wrote it. */
-    suspend fun ask(user: String, text: String): AnonAnswer<AnonChat> =
-        call({ client.ask(user, text) }) { withFeatureOn().withChat(it) }
+    suspend fun ask(user: String, message: AnonOutgoing): AnonAnswer<AnonChat> =
+        orAgain { call({ client.ask(user, message) }) { withFeatureOn().withChat(it) } }
 
     /** The same to someone from the pool. Both stay hidden. */
-    suspend fun askRandom(text: String): AnonAnswer<AnonChat> =
-        call({ client.askRandom(text) }) { withFeatureOn().withChat(it) }
+    suspend fun askRandom(message: AnonOutgoing): AnonAnswer<AnonChat> =
+        orAgain { call({ client.askRandom(message) }) { withFeatureOn().withChat(it) } }
 
     suspend fun accept(id: String): AnonAnswer<AnonChat> = theChat(id) { client.accept(id) }
 
@@ -47,14 +47,24 @@ class AnonChats(private val client: AnonChatClient, private val store: AnonChatS
     /** Only for a chat that is open and on the screen: the other person sees it. */
     suspend fun read(id: String): AnonAnswer<AnonChat> = theChat(id) { client.read(id) }
 
-    suspend fun say(id: String, text: String): AnonAnswer<AnonMessage> =
-        onChat(id, { client.say(id, text) }) { withMessage(id, it) }
+    /** @param revealed what the screen said about me when I sent it */
+    suspend fun say(id: String, message: AnonOutgoing, revealed: Boolean): AnonAnswer<AnonMessage> =
+        orAgain { onChat(id, { client.say(id, message, revealed) }) { withMessage(id, it) } }
+
+    /** Without an answer, the same text goes once more. The server says whether it was there already. */
+    private suspend fun <T> orAgain(send: suspend () -> AnonAnswer<T>): AnonAnswer<T> {
+        val answer = send()
+        return if (answer == AnonAnswer.Lost || answer == AnonAnswer.Failed) send() else answer
+    }
 
     /** Shows them who I am, for good. */
     suspend fun reveal(id: String): AnonAnswer<AnonChat> = theChat(id) { client.reveal(id) }
 
-    /** Offers to take both masks off, or says yes to their offer. */
+    /** Offers to take both masks off. */
     suspend fun offerReveal(id: String): AnonAnswer<AnonChat> = theChat(id) { client.offerReveal(id) }
+
+    /** Says yes to this [offer] of theirs, and to no other. */
+    suspend fun acceptReveal(id: String, offer: String): AnonAnswer<AnonChat> = theChat(id) { client.acceptReveal(id, offer) }
 
     /** Takes my offer back, or says no to theirs. */
     suspend fun endRevealOffer(id: String): AnonAnswer<AnonChat> = theChat(id) { client.endRevealOffer(id) }
@@ -87,7 +97,7 @@ class AnonChats(private val client: AnonChatClient, private val store: AnonChatS
         try {
             send().also { answer = it }
         } finally {
-            store.change(session) { withCallBack(id, worked = answer is AnonAnswer.Ok) }
+            store.change(session) { withCallBack(id, worked = answer?.saysHowItIs == true) }
         }
     }
 
@@ -113,14 +123,18 @@ class AnonChats(private val client: AnonChatClient, private val store: AnonChatS
         refused: AnonChatState.(AnonRefusal) -> AnonChatState = { this },
         keep: AnonChatState.(T) -> AnonChatState,
     ): AnonAnswer<T> {
-        val (session, ends) = store.state.value.run { session to ends }
+        val before = store.state.value
         val answer = send()
         var isLate = false
-        val kept = store.change(session) {
-            isLate = this.ends != ends
+        val kept = store.change(before.session) {
+            isLate = ends != before.ends
             when (answer) {
                 is AnonAnswer.Ok -> if (isLate) this else keep(answer.value)
-                is AnonAnswer.Refused -> refused(answer.code)
+                is AnonAnswer.Refused -> when {
+                    isLate -> this
+                    answer.chat != null -> withAnswer(answer.chat, before)
+                    else -> refused(answer.code)
+                }
                 AnonAnswer.FeatureOff -> withFeatureOff()
                 AnonAnswer.Locked -> withLocked()
                 else -> this

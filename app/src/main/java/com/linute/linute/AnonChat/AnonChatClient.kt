@@ -10,11 +10,9 @@ import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Headers
 import okhttp3.HttpUrl
-import okhttp3.MediaType
 import okhttp3.Request
-import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
-import okio.BufferedSink
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
@@ -40,14 +38,18 @@ class AnonChatClient(context: Context) {
             parse = AnonChatSettings::from,
         )
 
-    suspend fun ask(user: String, text: String): AnonAnswer<AnonChat> =
-        start(JSONObject().put("user", user), text)
+    suspend fun ask(user: String, message: AnonOutgoing): AnonAnswer<AnonChat> =
+        start(JSONObject().put("user", user), message)
 
-    suspend fun askRandom(text: String): AnonAnswer<AnonChat> =
-        start(JSONObject().put("random", true), text)
+    suspend fun askRandom(message: AnonOutgoing): AnonAnswer<AnonChat> =
+        start(JSONObject().put("random", true), message)
 
-    private suspend fun start(body: JSONObject, text: String) =
-        send("POST", listOf(CHATS), body = body.put("text", AnonChatText.clean(text)), once = true, parse = ::chat)
+    /** A request always starts behind the mask. */
+    private suspend fun start(body: JSONObject, message: AnonOutgoing) =
+        send("POST", listOf(CHATS), body = body.with(message, revealed = false), parse = ::chat)
+
+    private fun JSONObject.with(message: AnonOutgoing, revealed: Boolean) =
+        put("text", message.text).put("revealed", revealed).put("sendId", message.sendId)
 
     suspend fun chats(skip: Int = 0, limit: Int = 20): AnonAnswer<AnonChatPage> =
         send("GET", listOf(CHATS), mapOf("limit" to "$limit", "skip" to "$skip"), parse = AnonChatPage::from)
@@ -63,8 +65,12 @@ class AnonChatClient(context: Context) {
 
     suspend fun reveal(id: String): AnonAnswer<AnonChat> = change(id, "reveal")
 
-    /** Offers to reveal together, or says yes to their offer. */
+    /** Offers to reveal together. It never says yes to an offer of theirs. */
     suspend fun offerReveal(id: String): AnonAnswer<AnonChat> = change(id, "reveal-offer")
+
+    /** Says yes to exactly this [offer] of theirs. */
+    suspend fun acceptReveal(id: String, offer: String): AnonAnswer<AnonChat> =
+        send("POST", listOf(CHATS, id, "reveal-offer", "accept"), body = JSONObject().put("offer", offer), parse = ::chat)
 
     /** Takes my offer back, or says no to theirs. */
     suspend fun endRevealOffer(id: String): AnonAnswer<AnonChat> = change(id, "reveal-offer", "DELETE")
@@ -79,12 +85,11 @@ class AnonChatClient(context: Context) {
         return send("GET", listOf(CHATS, id, "messages"), query, parse = AnonMessagePage::from)
     }
 
-    suspend fun say(id: String, text: String): AnonAnswer<AnonMessage> =
-        send(
-            "POST", listOf(CHATS, id, "messages"),
-            body = JSONObject().put("text", AnonChatText.clean(text)),
-            once = true,
-        ) { AnonMessage.from(it) ?: throw JSONException("kind") }
+    /** @param revealed whether the screen says that they can see me. If that is wrong, nothing is sent. */
+    suspend fun say(id: String, message: AnonOutgoing, revealed: Boolean): AnonAnswer<AnonMessage> =
+        send("POST", listOf(CHATS, id, "messages"), body = JSONObject().with(message, revealed)) {
+            AnonMessage.from(it) ?: throw JSONException("kind")
+        }
 
     /** The answer is whether they are blocked now. */
     suspend fun block(id: String): AnonAnswer<Boolean> = block(id, "POST")
@@ -107,13 +112,11 @@ class AnonChatClient(context: Context) {
 
     private fun chat(json: JSONObject) = AnonChat.from(json) ?: throw JSONException("chat")
 
-    /** @param once never send it a second time, because the first may have arrived */
     private suspend fun <T> send(
         method: String,
         path: List<String>,
         query: Map<String, String> = emptyMap(),
         body: JSONObject? = null,
-        once: Boolean = false,
         parse: (JSONObject) -> T,
     ): AnonAnswer<T> {
         val url = HttpUrl.Builder().scheme(API_Methods.SCHEME).host(API_Methods.HOST).addPathSegment(API_Methods.VERSION)
@@ -126,7 +129,7 @@ class AnonChatClient(context: Context) {
             .url(url.build())
             .headers(headers())
             .cacheControl(CacheControl.Builder().noStore().build())
-            .method(method, json?.let { JsonBody(it.toString(), once) })
+            .method(method, json?.toString()?.toByteArray()?.toRequestBody(API_Methods.JSON))
             .build()
 
         return suspendCancellableCoroutine { waiting ->
@@ -156,21 +159,6 @@ class AnonChatClient(context: Context) {
         // The phone may not know a value, such as its device id
         for ((name, value) in API_Methods.getMainHeader(token)) headers.add(name, value.orEmpty())
         return headers.build()
-    }
-
-    private class JsonBody(json: String, private val once: Boolean) : RequestBody() {
-        private val bytes = json.toByteArray()
-
-        override fun contentType(): MediaType = API_Methods.JSON
-
-        override fun contentLength() = bytes.size.toLong()
-
-        // Otherwise OkHttp may send a request again by itself when the connection breaks
-        override fun isOneShot() = once
-
-        override fun writeTo(sink: BufferedSink) {
-            sink.write(bytes)
-        }
     }
 
     private companion object {
