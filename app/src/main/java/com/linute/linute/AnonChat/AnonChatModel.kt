@@ -1,0 +1,171 @@
+package com.linute.linute.AnonChat
+
+import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/**
+ * One chat. The chat and its messages are in the store; this has what happens on the screen. Only
+ * the chat's id is ever saved, so after Android closed the app everything is loaded again.
+ */
+class AnonChatModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app) {
+
+    data class Page(
+        val loading: Boolean = false,
+        val loadFailed: Boolean = false,
+        val loadingOlder: Boolean = false,
+        val olderFailed: Boolean = false,
+        /** An answer to the request is on its way. */
+        val answering: Boolean = false,
+        val answerFailed: Boolean = false,
+        /** The message that is on its way. */
+        val outgoing: String? = null,
+        val notSent: Boolean = false,
+        /** Leave the screen. */
+        val closed: Boolean = false,
+    )
+
+    val id: String = saved[CHAT]!!
+
+    private val client = AnonChatClient(app)
+    private val chats = AnonChats(client)
+    private val store = AnonChats.store
+    val terms = AnonTermsGate(client, viewModelScope)
+
+    private val _page = MutableStateFlow(Page())
+    val page: StateFlow<Page> = _page.asStateFlow()
+
+    /** What is in the text box. It must never be saved, not even for a moment by Android. */
+    var draft by mutableStateOf("")
+
+    private var load: Job? = null
+
+    /** A message without an answer, and nothing could say whether it arrived. */
+    private class Unsure(val text: String, val mineBefore: Set<String>)
+
+    private var unsure: Unsure? = null
+
+    private val chat get() = store.state.value.chat(id)
+
+    init {
+        val session = store.state.value.session
+        viewModelScope.launch {
+            store.state.first {
+                it.session != session || it.feature == AnonChatFeature.OFF || it.feature == AnonChatFeature.LOCKED
+            }
+            draft = ""
+            _page.value = Page(closed = true)
+        }
+    }
+
+    fun load() {
+        if (load?.isActive == true) return
+        _page.update { it.copy(loading = true, loadFailed = false, olderFailed = false) }
+        load = viewModelScope.launch {
+            val chat = chats.loadChat(id)
+            val answer = if (chat is AnonAnswer.Ok) chats.loadMessages(id) else chat
+            _page.update { it.copy(loading = false, loadFailed = answer.isFailure) }
+        }
+    }
+
+    fun loadOlder() {
+        val history = store.state.value.histories[id] ?: return
+        if (!history.hasMore || _page.value.loadingOlder) return
+        _page.update { it.copy(loadingOlder = true, olderFailed = false) }
+        viewModelScope.launch {
+            val answer = chats.loadMessages(id, before = history.messages.first().id)
+            _page.update { it.copy(loadingOlder = false, olderFailed = answer.isFailure) }
+        }
+    }
+
+    /**
+     * Tells the server that I read the messages, for as long as it runs. Run it only while the chat
+     * is on the screen. The other person sees it, so it waits until the chat is accepted.
+     */
+    suspend fun markRead() = store.state
+        .map { state ->
+            state.chat(id)
+                ?.takeIf { it.status == AnonChatStatus.OPEN && it.unread > 0 && id in state.histories }
+                ?.let { it.unread to it.lastMessage?.id }
+        }
+        .distinctUntilChanged()
+        .collect { if (it != null) chats.read(id) }
+
+    fun accept() = answer { chats.accept(id) }
+
+    fun decline() = answer { chats.decline(id) }
+
+    private fun answer(send: suspend () -> AnonAnswer<AnonChat>) {
+        if (_page.value.answering) return
+        _page.update { it.copy(answering = true, answerFailed = false) }
+        viewModelScope.launch {
+            val answer = send()
+            // It may have worked, or was answered on another phone, so look
+            if (answer.isFailure) chats.loadChat(id)
+            _page.update { it.copy(answering = false, answerFailed = answer.isFailure && chat?.isRequestToMe == true) }
+        }
+    }
+
+    fun send() {
+        val text = AnonChatText.clean(draft)
+        if (_page.value.outgoing != null || !AnonChatText.fits(text, AnonChatText.MESSAGE_LIMIT)) return
+        draft = ""
+        _page.update { it.copy(outgoing = text, notSent = false) }
+        viewModelScope.launch {
+            val result = trySend(text)
+            // Back into the box, before whatever was typed since
+            if (result != Sent.YES) draft = if (draft.isBlank()) text else "$text\n$draft"
+            _page.update { it.copy(outgoing = null, notSent = result == Sent.NO) }
+        }
+    }
+
+    private enum class Sent { YES, NO, /** Not sent, and there is nothing to say about it. */ QUIET }
+
+    private suspend fun trySend(text: String): Sent {
+        unsure?.let { before ->
+            val arrived = hasArrived(before) ?: return Sent.NO
+            unsure = null
+            if (arrived && before.text == text) return Sent.YES
+        }
+        val attempt = Unsure(text, mine().mapTo(HashSet()) { it.id })
+        return when (terms.run { chats.say(id, text) }) {
+            is AnonAnswer.Ok -> Sent.YES
+            is AnonAnswer.Refused -> {
+                chats.loadChat(id)
+                if (chat?.status == AnonChatStatus.OPEN) Sent.NO else Sent.QUIET
+            }
+            // It may have arrived all the same. Never send it again without looking.
+            AnonAnswer.Lost, AnonAnswer.Failed -> when (hasArrived(attempt)) {
+                true -> Sent.YES
+                false -> Sent.NO
+                null -> Sent.NO.also { unsure = attempt }
+            }
+            AnonAnswer.TermsNeeded, AnonAnswer.FeatureOff, AnonAnswer.Locked, AnonAnswer.SignedOut -> Sent.QUIET
+        }
+    }
+
+    private fun mine() = store.state.value.histories[id]?.messages.orEmpty().filter { it.mine }
+
+    /** Null when the server can't be asked. */
+    private suspend fun hasArrived(message: Unsure): Boolean? {
+        val answer = chats.loadMessages(id) as? AnonAnswer.Ok ?: return null
+        return answer.value.messages.any { it.mine && it.text == message.text && it.id !in message.mineBefore }
+    }
+
+    companion object {
+        const val CHAT = "chat"
+    }
+}

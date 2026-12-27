@@ -1,0 +1,80 @@
+package com.linute.linute.AnonChat
+
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.core.os.bundleOf
+import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.withStarted
+import com.linute.linute.Compose.TaptTheme
+import com.linute.linute.UtilsAndHelpers.Utils
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+/** One anonymous chat. Its arguments hold the chat's id and nothing else. */
+class AnonChatFragment : Fragment() {
+
+    private val model: AnonChatModel by lazy { ViewModelProvider(this)[AnonChatModel::class.java] }
+
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?) =
+        ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                val state by AnonChats.store.state.collectAsState()
+                val page by model.page.collectAsState()
+                TaptTheme {
+                    AnonChatScreen(
+                        chat = state.chat(model.id),
+                        history = state.histories[model.id],
+                        isGone = model.id in state.left,
+                        page = page,
+                        draft = model.draft,
+                        on = AnonChatActions(
+                            back = ::close,
+                            load = model::load,
+                            loadOlder = model::loadOlder,
+                            accept = model::accept,
+                            decline = model::decline,
+                            type = { model.draft = it },
+                            send = model::send,
+                        ),
+                    )
+                    AnonTermsDialog(model.terms)
+                }
+            }
+        }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        val screen = viewLifecycleOwner
+        screen.lifecycleScope.launch {
+            screen.repeatOnLifecycle(Lifecycle.State.STARTED) { model.load() }
+        }
+        screen.lifecycleScope.launch {
+            screen.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.markRead() }
+        }
+        screen.lifecycleScope.launch {
+            model.page.first { it.closed }
+            screen.withStarted {
+                if (AnonChats.store.state.value.feature == AnonChatFeature.LOCKED) Utils.showServerErrorToast(context)
+                close()
+            }
+        }
+    }
+
+    private fun close() {
+        if (!parentFragmentManager.isStateSaved) parentFragmentManager.popBackStack()
+    }
+
+    companion object {
+        fun newInstance(chat: String) = AnonChatFragment().apply { arguments = bundleOf(AnonChatModel.CHAT to chat) }
+    }
+}

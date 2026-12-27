@@ -1,5 +1,6 @@
 package com.linute.linute.AnonChat
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,7 +36,13 @@ import com.linute.linute.UtilsAndHelpers.Utils
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AnonListScreen(chats: List<AnonChat>, page: AnonListModel.Page, onLoad: () -> Unit, onLoadMore: () -> Unit) {
+fun AnonListScreen(
+    chats: List<AnonChat>,
+    page: AnonListModel.Page,
+    onLoad: () -> Unit,
+    onLoadMore: () -> Unit,
+    onOpen: (AnonChat) -> Unit,
+) {
     val (requests, others) = chats.partition { it.isRequestToMe }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -43,8 +50,8 @@ fun AnonListScreen(chats: List<AnonChat>, page: AnonListModel.Page, onLoad: () -
             LazyColumn(Modifier.fillMaxSize()) {
                 if (page.failed) item { Failed(onLoad) }
                 if (chats.isEmpty() && page.loaded && !page.failed) item { Empty() }
-                group(R.string.anon_list_requests, requests)
-                group(R.string.anon_list_chats, others)
+                group(R.string.anon_list_requests, requests, onOpen)
+                group(R.string.anon_list_chats, others, onOpen)
                 if (page.moreFailed) {
                     item { Failed(onLoadMore) }
                 } else if (page.hasMore && !page.loading) {
@@ -59,7 +66,7 @@ fun AnonListScreen(chats: List<AnonChat>, page: AnonListModel.Page, onLoad: () -
     }
 }
 
-private fun LazyListScope.group(title: Int, chats: List<AnonChat>) {
+private fun LazyListScope.group(title: Int, chats: List<AnonChat>, onOpen: (AnonChat) -> Unit) {
     if (chats.isEmpty()) return
     item {
         Text(
@@ -69,17 +76,17 @@ private fun LazyListScope.group(title: Int, chats: List<AnonChat>) {
             style = MaterialTheme.typography.titleSmall,
         )
     }
-    items(chats, key = { it.id }) { ChatRow(it) }
+    items(chats, key = { it.id }) { ChatRow(it) { onOpen(it) } }
 }
 
 @Composable
-private fun ChatRow(chat: AnonChat) {
+private fun ChatRow(chat: AnonChat, onOpen: () -> Unit) {
     val resources = LocalResources.current
     val spoken = chat.them.spokenName(resources)
     val weight = if (chat.unread > 0) FontWeight.Bold else FontWeight.Normal
 
     Row(
-        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(16.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(16.dp),
         Arrangement.spacedBy(16.dp),
         Alignment.CenterVertically,
     ) {
