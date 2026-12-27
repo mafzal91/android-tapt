@@ -34,6 +34,10 @@ class AnonChats(private val client: AnonChatClient, private val store: AnonChatS
     suspend fun ask(user: String, text: String): AnonAnswer<AnonChat> =
         call({ client.ask(user, text) }) { withFeatureOn().withChat(it) }
 
+    /** The same to someone from the pool. Both stay hidden. */
+    suspend fun askRandom(text: String): AnonAnswer<AnonChat> =
+        call({ client.askRandom(text) }) { withFeatureOn().withChat(it) }
+
     suspend fun accept(id: String): AnonAnswer<AnonChat> = onChat(id, { client.accept(id) }) { withChat(it) }
 
     suspend fun decline(id: String): AnonAnswer<AnonChat> = onChat(id, { client.decline(id) }) { withChat(it) }

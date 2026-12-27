@@ -28,13 +28,13 @@ import kotlinx.coroutines.launch
 class AnonAskFragment : Fragment() {
 
     /** Set by whoever opens the screen, and gone if Android makes it again. */
-    private var person: AnonAskPerson? = null
+    private var whom: AnonAskWhom? = null
 
     private val model: AnonAskModel by lazy { ViewModelProvider(this)[AnonAskModel::class.java] }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        person?.let { model.person = it }
+        whom?.let { model.whom = it }
     }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?) =
@@ -44,11 +44,16 @@ class AnonAskFragment : Fragment() {
                 val page by model.page.collectAsState()
                 TaptTheme {
                     AnonAskScreen(
-                        note = stringResource(R.string.anon_ask_note, model.person?.name.orEmpty()),
+                        note = when (val whom = model.whom) {
+                            is AnonAskWhom.Person -> stringResource(R.string.anon_ask_note, whom.name)
+                            AnonAskWhom.Anyone -> stringResource(R.string.anon_random_note)
+                            null -> ""
+                        },
                         page = page,
                         draft = model.draft,
                         onType = { model.draft = it },
                         onSend = model::send,
+                        onJoin = model::join,
                         onBack = ::close,
                     )
                     AnonTermsDialog(model.terms)
@@ -62,7 +67,7 @@ class AnonAskFragment : Fragment() {
             model.page.collect { page ->
                 screen.withStarted {
                     when {
-                        page.closed || model.person == null -> {
+                        page.closed || model.whom == null -> {
                             if (AnonChats.store.state.value.feature == AnonChatFeature.LOCKED) Utils.showServerErrorToast(context)
                             close()
                         }
@@ -89,7 +94,7 @@ class AnonAskFragment : Fragment() {
     }
 
     companion object {
-        private fun newInstance(person: AnonAskPerson) = AnonAskFragment().apply { this.person = person }
+        private fun newInstance(whom: AnonAskWhom) = AnonAskFragment().apply { this.whom = whom }
 
         /** Whether [me] may write to this person behind a mask. The server says whether they want that. */
         @JvmStatic
@@ -98,7 +103,9 @@ class AnonAskFragment : Fragment() {
 
         @JvmStatic
         fun open(activity: BaseTaptActivity, user: LinuteUser) =
-            activity.addFragmentToContainer(newInstance(AnonAskPerson(user.userID, user.firstName.orEmpty())))
+            activity.addFragmentToContainer(newInstance(AnonAskWhom.Person(user.userID, user.firstName.orEmpty())))
+
+        fun openRandom(activity: BaseTaptActivity) = activity.addFragmentToContainer(newInstance(AnonAskWhom.Anyone))
 
         /** Runs [change] when the feature is turned on or off while a profile is on the screen. */
         @JvmStatic

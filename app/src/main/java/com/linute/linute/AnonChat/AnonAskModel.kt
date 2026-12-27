@@ -15,8 +15,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Whom a request goes to. */
-class AnonAskPerson(val id: String, val name: String) {
-    override fun toString() = "AnonAskPerson"
+sealed interface AnonAskWhom {
+    class Person(val id: String, val name: String) : AnonAskWhom {
+        override fun toString() = "Person"
+    }
+
+    /** Someone from the pool, whom the server picks. */
+    data object Anyone : AnonAskWhom
 }
 
 /**
@@ -29,6 +34,9 @@ class AnonAskModel(app: Application) : AndroidViewModel(app) {
         val sending: Boolean = false,
         /** Why it wasn't sent, as a string resource. */
         val problem: Int? = null,
+        /** Whoever wants to meet someone random has to be in the pool too. */
+        val notInPool: Boolean = false,
+        val joining: Boolean = false,
         /** The chat to go to. */
         val chat: Going? = null,
         /** Leave the screen. */
@@ -38,7 +46,7 @@ class AnonAskModel(app: Application) : AndroidViewModel(app) {
     /** @param sent it is the request I just sent, and not one that was there before */
     data class Going(val id: String, val sent: Boolean)
 
-    var person: AnonAskPerson? = null
+    var whom: AnonAskWhom? = null
 
     private val client = AnonChatClient(app)
     private val chats = AnonChats(client)
@@ -98,15 +106,35 @@ class AnonAskModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private suspend fun ask(text: String) = chats.ask(person!!.id, text)
+    private suspend fun ask(text: String) = when (val whom = whom!!) {
+        is AnonAskWhom.Person -> chats.ask(whom.id, text)
+        AnonAskWhom.Anyone -> chats.askRandom(text)
+    }
+
+    /** Turns on random matches. The text waits until they send it. */
+    fun join() {
+        if (_page.value.joining) return
+        _page.update { it.copy(joining = true, problem = null) }
+        viewModelScope.launch {
+            var answer = chats.saveSettings(random = true)
+            // It may have been saved all the same, so look
+            if (answer == AnonAnswer.Lost) answer = chats.loadSettings()
+            val joined = answer is AnonAnswer.Ok && answer.value.random
+            _page.update {
+                it.copy(joining = false, notInPool = !joined, problem = if (joined) null else R.string.anon_settings_failed)
+            }
+        }
+    }
 
     private suspend fun refused(code: AnonRefusal): Page = when (code) {
         AnonRefusal.NOT_AVAILABLE -> Page(problem = R.string.anon_ask_not_available)
+        AnonRefusal.NOT_IN_POOL -> Page(notInPool = true)
+        AnonRefusal.NO_ONE_AROUND -> Page(problem = R.string.anon_random_nobody)
         AnonRefusal.SLOW_DOWN -> Page(problem = R.string.anon_ask_slow_down)
         // The server doesn't say which chat. It only says this when I know who they are there.
         AnonRefusal.ALREADY_CHATTING -> Page(
             problem = R.string.anon_ask_already,
-            chat = allChats()?.find { it.isGoing && it.them.user?.id == person?.id }?.let { Going(it.id, sent = false) },
+            chat = allChats()?.find { it.isGoing && it.isWith(whom) }?.let { Going(it.id, sent = false) },
         )
         else -> Page(problem = R.string.anon_not_sent)
     }
@@ -115,8 +143,13 @@ class AnonAskModel(app: Application) : AndroidViewModel(app) {
 
     /** The request that says [text], if it did arrive. */
     private fun AnonChat.isMyRequest(text: String): Boolean =
-        isGoing && role == AnonChatRole.STARTER && lastMessage?.run { mine && this.text == text } == true &&
-            kind == AnonChatKind.DIRECT && them.user?.id == person?.id
+        isGoing && role == AnonChatRole.STARTER && lastMessage?.run { mine && this.text == text } == true && isWith(whom)
+
+    private fun AnonChat.isWith(whom: AnonAskWhom?): Boolean = when (whom) {
+        is AnonAskWhom.Person -> them.user?.id == whom.id
+        AnonAskWhom.Anyone -> kind == AnonChatKind.RANDOM
+        null -> false
+    }
 
     /** The whole list, or null when the server can't be asked. */
     private suspend fun allChats(): List<AnonChat>? {

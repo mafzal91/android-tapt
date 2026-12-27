@@ -47,9 +47,11 @@ object AnonInbox {
         list.show {
             val state by AnonChats.store.state.collectAsState()
             val page by model.page.collectAsState()
-            AnonListScreen(state.chats, page, model::load, model::loadMore) { chat ->
-                (inbox.activity as? BaseTaptActivity)?.addFragmentToContainer(AnonChatFragment.newInstance(chat.id))
-            }
+            AnonListScreen(
+                state.chats, page, model::load, model::loadMore,
+                onOpen = { (inbox.activity as? BaseTaptActivity)?.addFragmentToContainer(AnonChatFragment.newInstance(it.id)) },
+                onMeetSomeone = { (inbox.activity as? BaseTaptActivity)?.let(AnonAskFragment::openRandom) },
+            )
         }
 
         val isOn = AnonChats.store.state.map { it.isOn }

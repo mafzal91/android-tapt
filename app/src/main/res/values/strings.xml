@@ -331,6 +331,14 @@
     <string name="anon_ask_already">You two already have a chat going.</string>
     <string name="anon_ask_slow_down">Easy there. Give it some time and try again later.</string>
 
+    <!-- Meeting someone random -->
+    <string name="anon_random">Meet someone random</string>
+    <string name="anon_random_note">You\'ll both wear a mask. Your match has to say yes first.</string>
+    <string name="anon_random_not_in">You\'re not in the mix yet</string>
+    <string name="anon_random_not_in_note">Turn on random matches first. Then other people can find you too.</string>
+    <string name="anon_random_join">Count me in</string>
+    <string name="anon_random_nobody">Nobody\'s around right now. Try again later.</string>
+
     <!-- Taking masks off -->
     <string name="anon_reveal">Take my mask off</string>
     <string name="anon_reveal_question">Take your mask off?</string>
