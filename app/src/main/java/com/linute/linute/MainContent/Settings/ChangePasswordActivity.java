@@ -236,7 +236,7 @@ public class ChangePasswordActivity extends BaseSocketActivity implements View.O
                         runOnUiThread(new Runnable() {
                             @Override
                             public void run() {
-                                Toast.makeText(ChangePasswordActivity.this, "Password updated", Toast.LENGTH_SHORT).show();
+                                Toast.makeText(ChangePasswordActivity.this, R.string.password_change_done, Toast.LENGTH_LONG).show();
                                 ChangePasswordActivity.this.finish();
                             }
                         });
