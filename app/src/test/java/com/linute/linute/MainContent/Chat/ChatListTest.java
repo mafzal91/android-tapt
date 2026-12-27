@@ -35,9 +35,12 @@ import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.annotation.Config;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -55,6 +58,8 @@ public class ChatListTest {
     private final OkHttpClient mRealClient = API_Methods.CLIENT;
     private final AtomicInteger mLoaded = new AtomicInteger();
     private volatile int mMessages;
+    /** The server answers once this is open. */
+    private CountDownLatch mAnswer = new CountDownLatch(0);
 
     private MainActivity mActivity;
     private ChatFragment mChat;
@@ -72,7 +77,14 @@ public class ChatListTest {
         API_Methods.HOST = "127.0.0.1";
         API_Methods.CLIENT = new OkHttpClient.Builder().addInterceptor(chain -> {
             boolean chat = chain.request().url().encodedPath().endsWith("/messages");
-            if (chat) mLoaded.incrementAndGet();
+            if (chat) {
+                try {
+                    mAnswer.await();
+                } catch (InterruptedException e) {
+                    throw new IOException(e);
+                }
+                mLoaded.incrementAndGet();
+            }
             return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
                     .code(chat ? 200 : 500).message("")
                     .body(ResponseBody.create(chat ? chat().toString() : "{}", MediaType.get("application/json"))).build();
@@ -111,13 +123,17 @@ public class ChatListTest {
     }
 
     private void open(int messages) throws Exception {
+        start(messages);
+        waitForLoad(1);
+    }
+
+    private void start(int messages) {
         mMessages = messages;
         mActivity = Robolectric.buildActivity(MainActivity.class).setup().get();
         mActivity.getSupportFragmentManager().executePendingTransactions();
         mChat = ChatFragment.newInstance("room", "Jo", "Doe", "them");
         mActivity.addFragmentToContainer(mChat);
         mActivity.getSupportFragmentManager().executePendingTransactions();
-        waitForLoad(1);
     }
 
     private void waitForLoad(int times) throws Exception {
@@ -134,16 +150,29 @@ public class ChatListTest {
         shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.SECONDS);
     }
 
-    /** The keyboard takes away the lower part of the window. */
+    /** The keyboard takes away the lower part of the window, sometimes in more than one step. */
     private void setHeight(int height) {
         ViewGroup.LayoutParams params = mChat.getView().getLayoutParams();
         params.height = height;
         mChat.getView().setLayoutParams(params);
-        settle();
     }
 
     private void openKeyboard() {
-        setHeight(mChat.getView().getHeight() / 2);
+        int height = mChat.getView().getHeight();
+        for (int step = 1; step <= 5; step++) {
+            setHeight(height - height / 10 * step);
+            shadowOf(Looper.getMainLooper()).idle();
+        }
+        settle();
+    }
+
+    /** Looks at the list after each single layout, before anything could put it right. */
+    private List<String> placesWithoutTheNewest() {
+        List<String> wrong = new ArrayList<>();
+        list().addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> {
+            if (lastRow() > 0 && lastVisible() != lastRow()) wrong.add((b - t) + " high: " + lastVisible() + " of " + lastRow());
+        });
+        return wrong;
     }
 
     private RecyclerView list() {
@@ -172,13 +201,17 @@ public class ChatListTest {
         return dates;
     }
 
+    private static final List<String> NONE = Collections.emptyList();
+
     @Test
-    public void theKeyboardLeavesTheNewestMessageVisible() throws Exception {
+    public void theNewestMessageStaysVisibleWhileTheKeyboardOpens() throws Exception {
         open(30);
         assertEquals(lastRow(), lastVisible());
+        List<String> wrong = placesWithoutTheNewest();
 
         openKeyboard();
         assertEquals(lastRow(), lastVisible());
+        assertEquals(NONE, wrong);
     }
 
     @Test
@@ -186,35 +219,44 @@ public class ChatListTest {
         open(7);
         assertEquals(lastRow() + 1, list().getChildCount());
         assertEquals(lastRow(), lastVisible());
+        List<String> wrong = placesWithoutTheNewest();
 
         openKeyboard();
         assertTrue("the messages may not fit any more", firstVisible() > 1);
         assertEquals(lastRow(), lastVisible());
+        assertEquals(NONE, wrong);
     }
 
-    /** On a phone the height can change more than once before the list has moved. */
+    /** After a cold start the messages can come before, while or after the keyboard opens. */
     @Test
-    public void alsoWhenTheKeyboardOpensInSteps() throws Exception {
-        open(30);
-        View chat = mChat.getView();
-        int height = chat.getHeight();
-        layOut(chat, height * 3 / 4);
-        layOut(chat, height * 3 / 4);
-        layOut(chat, height / 2);
+    public void alsoWhenTheMessagesComeMeanwhile() throws Exception {
+        for (int stepsBefore = 0; stepsBefore <= 5; stepsBefore++) {
+            mLoaded.set(0);
+            mAnswer = new CountDownLatch(1);
+            start(7);
+            shadowOf(Looper.getMainLooper()).idle();
+            List<String> wrong = placesWithoutTheNewest();
+            int height = mChat.getView().getHeight();
+            for (int step = 1; step <= 5; step++) {
+                if (step == stepsBefore + 1) answerNow();
+                setHeight(height - height / 10 * step);
+                shadowOf(Looper.getMainLooper()).idle();
+            }
+            if (stepsBefore == 5) answerNow();
+            waitForLoad(1);
 
-        setHeight(height / 2);
-        assertEquals(lastRow(), lastVisible());
+            assertEquals(stepsBefore + " steps before", lastRow(), lastVisible());
+            assertEquals(stepsBefore + " steps before", NONE, wrong);
+        }
     }
 
-    /** Right away, before anything that was posted runs. */
-    private static void layOut(View view, int height) {
-        view.requestLayout();
-        view.findViewById(R.id.chat_list).requestLayout();
-        view.measure(View.MeasureSpec.makeMeasureSpec(view.getWidth(), View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
-        view.layout(view.getLeft(), view.getTop(), view.getRight(), view.getTop() + height);
+    /** The answer is there, but the main thread hasn't handled it yet. */
+    private void answerNow() throws Exception {
+        mAnswer.countDown();
+        for (int i = 0; i < 500 && (mLoaded.get() == 0 || API_Methods.CLIENT.dispatcher().runningCallsCount() > 0); i++) Thread.sleep(10);
     }
 
+    /** The lowest message they see stays right above the keyboard. */
     @Test
     public void whoReadsOlderMessagesStaysThere() throws Exception {
         open(30);
@@ -225,14 +267,18 @@ public class ChatListTest {
         int height = mChat.getView().getHeight();
         int first = firstVisible();
         int top = list().getChildAt(0).getTop();
-        assertFalse(lastVisible() == lastRow());
+        int last = lastVisible();
+        assertFalse(last == lastRow());
+        List<Integer> seen = new ArrayList<>();
+        list().addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> seen.add(lastVisible()));
 
         openKeyboard();
-        assertEquals(first, firstVisible());
-        assertEquals(top, list().getChildAt(0).getTop());
+        assertTrue(seen.size() >= 5);
+        assertEquals(Collections.nCopies(seen.size(), last), seen);
 
         setHeight(height);
-        assertEquals(first, firstVisible());
+        settle();
+        assertEquals("back as it was", first, firstVisible());
         assertEquals(top, list().getChildAt(0).getTop());
     }
 
@@ -243,9 +289,11 @@ public class ChatListTest {
         settle();
         list().scrollBy(0, 10000);
         settle();
+        List<String> wrong = placesWithoutTheNewest();
 
         openKeyboard();
         assertEquals(lastRow(), lastVisible());
+        assertEquals(NONE, wrong);
     }
 
     @Test

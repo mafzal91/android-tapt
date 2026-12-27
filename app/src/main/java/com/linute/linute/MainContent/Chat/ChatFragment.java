@@ -356,7 +356,6 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
         mLinearLayoutManager.setStackFromEnd(true);
         recList.setLayoutManager(mLinearLayoutManager);
         recList.setAdapter(mChatAdapter);
-        KeepsPlace.attach(recList, mLinearLayoutManager);
         recList.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
             @Override
             public void onLayoutChange(View view, int i, int i1, int i2, int i3, int i4, int i5, int i6, int i7) {
