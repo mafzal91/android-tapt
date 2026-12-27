@@ -37,6 +37,7 @@ public class LinuteUser {
     private String mFriendship;
     private boolean mIsSubscribed;
     private boolean mIsBlocked;
+    private boolean mAllowsAnonChat;
     private String mPoints;
     private String mUserToken;
     private boolean mInformationLoaded;
@@ -113,6 +114,8 @@ public class LinuteUser {
         mFollowers = getIntFromJson("numberOfFollowers", userInfo);
         mFollowing = getIntFromJson("numberOfFollowing", userInfo);
         mIsBlocked = getBooleon("isBlocked", userInfo);
+        // Servers without anonymous chat don't send it
+        mAllowsAnonChat = userInfo.optBoolean("allowsAnonChat");
         mInformationLoaded = true;
 
         mPoints = getStringFromJson("points", userInfo);
@@ -419,6 +422,10 @@ public class LinuteUser {
 
     public void setBlocked(boolean blocked) {
         mIsBlocked = blocked;
+    }
+
+    public boolean allowsAnonChat() {
+        return mAllowsAnonChat;
     }
 
     public String getFriend() {

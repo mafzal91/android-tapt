@@ -24,6 +24,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.bumptech.glide.Glide;
+import com.linute.linute.AnonChat.AnonAskFragment;
 import com.linute.linute.API.API_Methods;
 import com.linute.linute.API.LSDKEvents;
 import com.linute.linute.API.LSDKPeople;
@@ -56,6 +57,7 @@ import org.json.JSONObject;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -189,15 +191,16 @@ public class TaptUserProfileFragment extends BaseFragment implements ProfileAdap
             @Override
             public void onClick(View view) {
                 if (mProfileInfoHasLoaded && getActivity() != null) {
-                    String[] options = new String[]{
+                    ArrayList<String> options = new ArrayList<>(Arrays.asList(
                             mLinuteUser.isBlocked() ? "Unblock user" : "Block user",
                             "Report",
                             mLinuteUser.isSubscribed() ? "Stop post notifications" : "Get post notifications"
-                    };
+                    ));
+                    if (AnonAskFragment.canAsk(mLinuteUser, mViewerId)) options.add(getString(R.string.anon_ask));
 
                     mAlertDialog = new AlertDialog
                             .Builder(getActivity())
-                            .setItems(options, new DialogInterface.OnClickListener() {
+                            .setItems(options.toArray(new String[0]), new DialogInterface.OnClickListener() {
                                 @Override
                                 public void onClick(DialogInterface dialog, int which) {
                                     switch (which) {
@@ -206,6 +209,9 @@ public class TaptUserProfileFragment extends BaseFragment implements ProfileAdap
                                             return;
                                         case 1:
                                             reportUserConfirmation();
+                                            return;
+                                        case 3:
+                                            messageAnonymously();
                                             return;
                                         default:
                                             subscribeConfirmation();
@@ -216,6 +222,8 @@ public class TaptUserProfileFragment extends BaseFragment implements ProfileAdap
                 }
             }
         });
+
+        mProfileAdapter.setOnClickAnon(view -> messageAnonymously());
 
         mProfileAdapter.setLoadMorePosts(
                 new LoadMoreViewHolder.OnLoadMore() {
@@ -289,6 +297,12 @@ public class TaptUserProfileFragment extends BaseFragment implements ProfileAdap
 
 
         return rootView;
+    }
+
+    @Override
+    public void onViewCreated(View view, Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+        AnonAskFragment.whenFeatureChanges(this, () -> mProfileAdapter.notifyItemChanged(0));
     }
 
     private boolean mLoadingMore = false;
@@ -513,6 +527,12 @@ public class TaptUserProfileFragment extends BaseFragment implements ProfileAdap
         });
     }
 
+
+    private void messageAnonymously() {
+        BaseTaptActivity activity = (BaseTaptActivity) getActivity();
+        // The feature may have been turned off since the button was drawn
+        if (activity != null && AnonAskFragment.canAsk(mLinuteUser, mViewerId)) AnonAskFragment.open(activity, mLinuteUser);
+    }
 
     private void subscribeConfirmation() {
         if (getActivity() == null || mOwnerIsViewer || !mProfileInfoHasLoaded) return;

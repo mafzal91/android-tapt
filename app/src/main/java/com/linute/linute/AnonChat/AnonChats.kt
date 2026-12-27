@@ -30,6 +30,10 @@ class AnonChats(private val client: AnonChatClient, private val store: AnonChatS
     suspend fun loadMessages(id: String, before: String? = null): AnonAnswer<AnonMessagePage> =
         onChat(id, { client.messages(id, before) }) { withHistory(id, before, it) }
 
+    /** The first message to someone I picked. They see it, and not who wrote it. */
+    suspend fun ask(user: String, text: String): AnonAnswer<AnonChat> =
+        call({ client.ask(user, text) }) { withFeatureOn().withChat(it) }
+
     suspend fun accept(id: String): AnonAnswer<AnonChat> = onChat(id, { client.accept(id) }) { withChat(it) }
 
     suspend fun decline(id: String): AnonAnswer<AnonChat> = onChat(id, { client.decline(id) }) { withChat(it) }
