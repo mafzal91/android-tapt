@@ -48,6 +48,7 @@ class AnonChatFragment : Fragment() {
                             back = ::close,
                             load = model::load,
                             loadOlder = model::loadOlder,
+                            shows = model::shows,
                             accept = model::accept,
                             decline = model::decline,
                             type = { model.draft = it },

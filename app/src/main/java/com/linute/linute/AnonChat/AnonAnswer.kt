@@ -60,6 +60,8 @@ sealed interface AnonAnswer<out T> {
             val code = json?.opt("code") as? String
             val refusal = AnonRefusal.entries.find { it.name == code }
             return when {
+                // Whatever its code, nobody knows what became of the call
+                status >= 500 -> Failed
                 code == "TERMS_NOT_ACCEPTED" -> TermsNeeded
                 refusal != null -> try {
                     Refused(refusal, json?.optJSONObject("chat")?.let(AnonChat::from))

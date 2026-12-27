@@ -51,7 +51,7 @@ class AnonChats(private val client: AnonChatClient, private val store: AnonChatS
     suspend fun say(id: String, message: AnonOutgoing, revealed: Boolean): AnonAnswer<AnonMessage> =
         orAgain { onChat(id, { client.say(id, message, revealed) }) { withMessage(id, it) } }
 
-    /** Without an answer, the same text goes once more. The server says whether it was there already. */
+    /** Without an answer, the same call goes once more. The server says whether it had worked already. */
     private suspend fun <T> orAgain(send: suspend () -> AnonAnswer<T>): AnonAnswer<T> {
         val answer = send()
         return if (answer == AnonAnswer.Lost || answer == AnonAnswer.Failed) send() else answer
@@ -64,7 +64,8 @@ class AnonChats(private val client: AnonChatClient, private val store: AnonChatS
     suspend fun offerReveal(id: String): AnonAnswer<AnonChat> = theChat(id) { client.offerReveal(id) }
 
     /** Says yes to this [offer] of theirs, and to no other. */
-    suspend fun acceptReveal(id: String, offer: String): AnonAnswer<AnonChat> = theChat(id) { client.acceptReveal(id, offer) }
+    suspend fun acceptReveal(id: String, offer: String): AnonAnswer<AnonChat> =
+        orAgain { theChat(id) { client.acceptReveal(id, offer) } }
 
     /** Takes my offer back, or says no to theirs. */
     suspend fun endRevealOffer(id: String): AnonAnswer<AnonChat> = theChat(id) { client.endRevealOffer(id) }

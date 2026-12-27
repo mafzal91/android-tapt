@@ -139,6 +139,10 @@ class AnonChatClientTest {
             Triple(404, FakeAnonServer.OFF.body, AnonAnswer.FeatureOff),
             Triple(401, "{}", AnonAnswer.SignedOut),
             Triple(500, coded("SOMETHING_BROKE"), AnonAnswer.Failed),
+            // Whatever the code, a server error settles nothing
+            Triple(500, coded("NOT_FOUND"), AnonAnswer.Failed),
+            Triple(503, coded("CHAT_ENDED"), AnonAnswer.Failed),
+            Triple(503, coded("TERMS_NOT_ACCEPTED"), AnonAnswer.Failed),
             Triple(502, "<html>", AnonAnswer.Failed),
             Triple(200, "<html>", AnonAnswer.Failed),
             Triple(200, """{"id":"$SECRET_PERSON"}""", AnonAnswer.Failed),
@@ -239,6 +243,21 @@ class AnonChatClientTest {
 
         assertEquals(AnonAnswer.SignedOut, answer.await())
         assertEquals(AnonChatFeature.UNKNOWN, state.feature)
+    }
+
+    @Test
+    fun aLateNoToTheLastAccountLeavesTheNextOneAlone() = runBlocking {
+        for (late in listOf(FakeAnonServer.Reply(401, "{}"), FakeAnonServer.Reply(403, "{}"), FakeAnonServer.Reply(410, "{}"), FakeAnonServer.OFF)) {
+            server.answer = {
+                Utils.resetUserInformation(server.preferences)
+                server.preferences.edit().putString("userToken", "next").putBoolean("isLoggedIn", true).commit()
+                AnonChats.store.change(state.session) { withFeatureOn().withChat(chat()) }
+                late
+            }
+            assertEquals(AnonAnswer.SignedOut, chats.loadChat(CHAT))
+            assertTrue("${late.status}", state.isOn)
+            assertEquals(1, state.chats.size)
+        }
     }
 
     @Test

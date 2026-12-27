@@ -2,6 +2,8 @@ package com.linute.linute.AnonChat
 
 import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -128,6 +130,9 @@ class AnonChatMenuTest {
         assertFalse(isClosed)
         assertEquals(1, AnonChats.store.state.value.chats.size)
 
+        // The app also looks how the chat is now, and that must not see the next step
+        waitFor { rule.onAllNodes(hasText("Leave") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        waitFor { com.linute.linute.API.API_Methods.CLIENT.dispatcher.runningCallsCount() == 0 }
         chat.fails = { false }
         chat.exists = false // the first try had arrived
         tap("Leave")

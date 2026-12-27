@@ -486,4 +486,35 @@ class AnonChatLiveTest {
             assertFalse(counter.hasMessage())
         }
     }
+
+    @Test
+    fun theRecentAppsDoNotShowTheBanner() {
+        connect()
+        assertTrue(activity.isInRecents)
+        event("anon message", messageEvent())
+        assertTrue(banner != null)
+        assertFalse(activity.isInRecents)
+        removeBanner()
+        assertTrue(activity.isInRecents)
+    }
+
+    @Test
+    fun theSecondBannerIsNotInTheRecentAppsEither() {
+        twoBanners()
+        repeat(300) {
+            shadowOf(Looper.getMainLooper()).idleFor(20, TimeUnit.MILLISECONDS)
+            assertEquals(banner == null, activity.isInRecents)
+        }
+        assertNull(banner)
+    }
+
+    @Test
+    fun aBannerThatGoesLeavesAnOpenChatHidden() {
+        connect()
+        openChat()
+        event("anon message", messageEvent(view = chatJson("other", last = messageJson("m2", 2))))
+        assertTrue(banner != null)
+        removeBanner()
+        assertFalse(activity.isInRecents)
+    }
 }

@@ -209,6 +209,16 @@ class AnonChatNotificationsTest {
     }
 
     @Test
+    fun theOthersStayWhenTheFeatureGoes() {
+        val other = Notification.Builder(server.context).setSmallIcon(R.drawable.ic_stat_untitled_4_01).build()
+        push()
+        manager.notify(1, other) // the same number as these
+        manager.notify("FCM-Notification:1", 0, other) // what Firebase shows by itself
+        answered(FakeAnonServer.OFF.status, FakeAnonServer.OFF.body)
+        assertEquals(setOf(null, "FCM-Notification:1"), shown.keys)
+    }
+
+    @Test
     fun aLateOneForAChatThatIsOverIsLeftOut() {
         fun knowing(change: AnonChatState.() -> AnonChatState) {
             AnonChats.store.clear()
