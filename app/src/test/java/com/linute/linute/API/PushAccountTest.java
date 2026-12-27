@@ -18,6 +18,9 @@ import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.annotation.Config;
 
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.util.Map;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -119,5 +122,48 @@ public class PushAccountTest {
             assertEquals(action, 1, shownAfter(action, null));
             if (action.equals(GLOBAL)) mServer.next();
         }
+    }
+
+    /** The same, but this happens while the push waits for its picture. */
+    private int shownWhenLoading(String to, Runnable whileLoading) throws Exception {
+        try (ServerSocket pictures = new ServerSocket(0, 50, InetAddress.getLoopbackAddress())) {
+            System.setProperty("https.proxyPort", String.valueOf(pictures.getLocalPort()));
+            FutureTask<Void> loading = new FutureTask<>(() -> {
+                try (Socket picture = pictures.accept()) {
+                    whileLoading.run();
+                    pictures.close();
+                } // Now loading fails, and the push goes on without a picture
+                return null;
+            });
+            new Thread(loading).start();
+            int shown = shownAfter("follower", to);
+            loading.get(10, TimeUnit.SECONDS);
+            return shown;
+        }
+    }
+
+    private static void signOut() {
+        Utils.resetUserInformation(FakeServer.preferences());
+    }
+
+    private static void switchAccount() {
+        FakeServer.preferences().edit().putString("userID", "someone else").commit();
+    }
+
+    @Test
+    public void nothingIsShownWhenTheAccountChangesWhileThePictureLoads() throws Exception {
+        assertEquals(0, shownWhenLoading("me", PushAccountTest::switchAccount));
+        signIn();
+        assertEquals(0, shownWhenLoading("me", PushAccountTest::signOut));
+        signIn();
+        assertEquals(1, shownWhenLoading("me", () -> {}));
+    }
+
+    /** From a server that doesn't say whose it is: only signing out counts, as when it comes. */
+    @Test
+    public void withoutAnAccountOnlySigningOutWhileThePictureLoadsCounts() throws Exception {
+        assertEquals(1, shownWhenLoading(null, PushAccountTest::switchAccount));
+        signIn();
+        assertEquals(0, shownWhenLoading(null, PushAccountTest::signOut));
     }
 }

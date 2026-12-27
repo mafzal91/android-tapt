@@ -97,17 +97,7 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
             data.putString(entry.getKey(), entry.getValue());
         }
 
-        //doesn't post notifications if user is logged out
-        SharedPreferences pref = getSharedPreferences(LinuteConstants.SHARED_PREF_NAME, MODE_PRIVATE);
-        String me = pref.getString("userID", null);
-        if (me == null) {
-            return;
-        }
-        // The server says whose it is. An older one doesn't.
-        if (data.containsKey("to")
-                && !(me.equals(data.getString("to")) && pref.getBoolean("isLoggedIn", false))) {
-            return;
-        }
+        if (!isForThisAccount(data)) return;
 
         String action = data.getString("action");
         if("notification global".equals(action)){
@@ -152,6 +142,17 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
         // [END_EXCLUDE]
     }
     // [END receive_message]
+
+    /** Whether to show this push to whoever is signed in now. */
+    private boolean isForThisAccount(Bundle data) {
+        //doesn't post notifications if user is logged out
+        SharedPreferences pref = getSharedPreferences(LinuteConstants.SHARED_PREF_NAME, MODE_PRIVATE);
+        String me = pref.getString("userID", null);
+        if (me == null) return false;
+        // The server says whose it is. An older one doesn't.
+        return !data.containsKey("to")
+                || (me.equals(data.getString("to")) && pref.getBoolean("isLoggedIn", false));
+    }
 
     /**
      * Create and show a simple notification containing the received FCM message.
@@ -236,6 +237,8 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
 
         final int notifId = notificationId.intValue();
         Notification notifications = notificationBuilder.build();
+        // Loading the picture can take a while, and the account may have changed since
+        if (!isForThisAccount(data)) return;
         NotificationManagerCompat.from(this).notify(notificationId.intValue(), notifications);
     }
 
