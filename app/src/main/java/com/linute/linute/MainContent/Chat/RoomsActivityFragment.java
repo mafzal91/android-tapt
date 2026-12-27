@@ -17,6 +17,7 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import com.bumptech.glide.Glide;
+import com.linute.linute.AnonChat.AnonInbox;
 import com.linute.linute.API.API_Methods;
 import com.linute.linute.API.LSDKChat;
 import com.linute.linute.MainContent.EventBuses.NewMessageBus;
@@ -216,6 +217,8 @@ public class RoomsActivityFragment extends BaseFragment implements RoomsAdapter.
         llm.setOrientation(LinearLayoutManager.VERTICAL);
         recList.setLayoutManager(llm);
         recList.setAdapter(mRoomsAdapter);
+
+        AnonInbox.attach(this, view);
     }
 
     @Override

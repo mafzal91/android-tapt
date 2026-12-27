@@ -15,6 +15,14 @@ class AnonChats(private val client: AnonChatClient, private val store: AnonChatS
     suspend fun saveSettings(direct: Boolean? = null, random: Boolean? = null): AnonAnswer<AnonChatSettings> =
         call({ client.saveSettings(direct, random) }) { withSettings(it) }
 
+    /** One page of the list. The first one also takes out the chats that are gone. */
+    suspend fun loadChats(skip: Int = 0): AnonAnswer<AnonChatPage> {
+        val before = store.state.value.chats
+        return call({ client.chats(skip) }) {
+            if (skip == 0) withFirstPage(it, before) else withFeatureOn().withChats(it.chats)
+        }
+    }
+
     /**
      * Sends a call and puts its answer into the store. Every call goes through here, because each
      * of them can find out that the feature is off or that the account is locked.
@@ -28,7 +36,8 @@ class AnonChats(private val client: AnonChatClient, private val store: AnonChatS
         val kept = store.change(session) {
             when (answer) {
                 is AnonAnswer.Ok -> keep(answer.value)
-                AnonAnswer.FeatureOff, AnonAnswer.Locked -> withFeatureOff()
+                AnonAnswer.FeatureOff -> withFeatureOff()
+                AnonAnswer.Locked -> withLocked()
                 else -> this
             }
         }

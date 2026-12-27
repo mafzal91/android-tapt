@@ -15,42 +15,63 @@
         android:theme="@style/ThemeOverlay.AppCompat.Dark"
     />
 
-    <TextView
-        android:id="@+id/rooms_empty_text"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_centerHorizontal="true"
-        android:layout_marginTop="100dp"
-        android:layout_marginLeft="@dimen/margin_empty_screen"
-        android:gravity="center_horizontal"
-        android:layout_marginRight="@dimen/margin_empty_screen"
-        android:drawableTop="@drawable/ic_mail"
-        android:text="@string/empty_fragment_rooms"
-        android:textSize="@dimen/header_font_size"
-        android:textAlignment="center"
-        android:visibility="gone" />
-
-    <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
-        android:id="@+id/swipe_refresh_rooms"
+    <!-- Shown by AnonInbox while the server has anonymous chat -->
+    <androidx.compose.ui.platform.ComposeView
+        android:id="@+id/anon_tabs"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_below="@id/rooms_toolbar">
+        android:layout_below="@id/rooms_toolbar"
+        android:visibility="gone" />
 
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/rooms_list"
+    <androidx.compose.ui.platform.ComposeView
+        android:id="@+id/anon_list"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_below="@id/anon_tabs"
+        android:visibility="gone" />
+
+    <RelativeLayout
+        android:id="@+id/rooms_messages"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_below="@id/anon_tabs">
+
+        <TextView
+            android:id="@+id/rooms_empty_text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_centerHorizontal="true"
+            android:layout_marginTop="100dp"
+            android:layout_marginLeft="@dimen/margin_empty_screen"
+            android:gravity="center_horizontal"
+            android:layout_marginRight="@dimen/margin_empty_screen"
+            android:drawableTop="@drawable/ic_mail"
+            android:text="@string/empty_fragment_rooms"
+            android:textSize="@dimen/header_font_size"
+            android:textAlignment="center"
+            android:visibility="gone" />
+
+        <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+            android:id="@+id/swipe_refresh_rooms"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:layout_below="@id/rooms_toolbar" />
+            android:layout_height="wrap_content">
 
-    </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rooms_list"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+        </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 
 
-    <com.linute.linute.UtilsAndHelpers.CircleButton
-        android:id="@+id/fab"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_margin="@dimen/fab_margin"
-        android:layout_alignParentBottom="true"
-        android:layout_alignParentEnd="true"/>
+        <com.linute.linute.UtilsAndHelpers.CircleButton
+            android:id="@+id/fab"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_margin="@dimen/fab_margin"
+            android:layout_alignParentBottom="true"
+            android:layout_alignParentEnd="true"/>
+
+    </RelativeLayout>
 
 </RelativeLayout>

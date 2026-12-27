@@ -34,7 +34,12 @@ class AnonChatStore {
     fun clear() = _state.update { AnonChatState(session = it.session + 1) }
 }
 
-enum class AnonChatFeature { UNKNOWN, ON, OFF }
+enum class AnonChatFeature {
+    UNKNOWN, ON, OFF,
+
+    /** The account is banned or deleted. */
+    LOCKED,
+}
 
 data class AnonChatState(
     /** Goes up each time someone signs out. */
@@ -55,10 +60,16 @@ data class AnonChatState(
 
     fun chat(id: String): AnonChat? = chats.find { it.id == id }
 
-    fun withSettings(settings: AnonChatSettings) = copy(feature = AnonChatFeature.ON, settings = settings)
+    /** The server answered one of the feature's own calls. */
+    fun withFeatureOn() = copy(feature = AnonChatFeature.ON)
+
+    fun withSettings(settings: AnonChatSettings) = withFeatureOn().copy(settings = settings)
 
     /** The server doesn't have the feature now. Nothing of it stays. */
     fun withFeatureOff() = AnonChatState(session = session, feature = AnonChatFeature.OFF)
+
+    /** The account may not use it any more, so nothing of it stays either. */
+    fun withLocked() = AnonChatState(session = session, feature = AnonChatFeature.LOCKED)
 
     /** Adds a chat, or puts it in the place of the copy the app has. */
     fun withChat(chat: AnonChat): AnonChatState = withChats(listOf(chat))
@@ -71,6 +82,21 @@ data class AnonChatState(
             if (old == null || !chat.isOlderThan(old)) byId[chat.id] = chat
         }
         return copy(chats = byId.values.sortedWith(compareByDescending<AnonChat> { it.lastActive }.thenByDescending { it.id }))
+    }
+
+    /**
+     * The start of the list, loaded again. A chat that should be on this page and isn't was left on
+     * another phone. [before] is the list from when the call was sent: whatever came or changed
+     * since then is newer than this page and stays.
+     */
+    fun withFirstPage(page: AnonChatPage, before: List<AnonChat>): AnonChatState {
+        val here = page.chats.mapTo(HashSet()) { it.id }
+        val isAll = page.skip + page.limit >= page.totalCount
+        val end = if (isAll) Long.MIN_VALUE else page.chats.lastOrNull()?.lastActive ?: Long.MAX_VALUE
+        val gone = chats.filter { it.lastActive > end && it.id !in here && it in before }
+        return withFeatureOn()
+            .copy(chats = chats - gone.toSet(), histories = histories - gone.map { it.id }.toSet())
+            .withChats(page.chats)
     }
 
     fun withoutChat(id: String) =

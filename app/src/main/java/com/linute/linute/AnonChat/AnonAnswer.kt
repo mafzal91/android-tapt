@@ -34,6 +34,9 @@ sealed interface AnonAnswer<out T> {
     /** Anything else. */
     data object Failed : AnonAnswer<Nothing>
 
+    /** It didn't work, and trying again may help. The others have their own way out of the screen. */
+    val isFailure: Boolean get() = this is Refused || this == Lost || this == Failed
+
     companion object {
 
         /** The code decides, not the status alone: a 403 or 404 without a code means something else. */

@@ -262,4 +262,25 @@
     <string name="anon_settings_random">Match me with random people</string>
     <string name="anon_settings_random_note">You both wear a mask. You need this on to start a random chat too.</string>
     <string name="anon_settings_failed">That didn\'t stick. Try again.</string>
+
+    <!-- Anonymous chat: the list -->
+    <string name="anon_tab_messages">Messages</string>
+    <string name="anon_tab_anonymous">Anonymous</string>
+    <string name="anon_list_requests">Requests</string>
+    <string name="anon_list_chats">Chats</string>
+    <string name="anon_list_waiting">Waiting for an answer</string>
+    <string name="anon_list_empty_title">No secrets here yet</string>
+    <string name="anon_list_empty">Message someone anonymously from their profile, or meet someone random.</string>
+    <string name="anon_list_failed">Couldn\'t load your chats. Try again.</string>
+    <string name="anon_ended">This chat ended.</string>
+    <!-- For TalkBack: someone whose name isn't shown, for example "Hidden, Sneaky Llama" -->
+    <string name="anon_hidden">Hidden, %1$s</string>
+
+    <!-- Anonymous chat: what happened, as lines in the chat -->
+    <string name="anon_revealed_me">You took your mask off 🎭</string>
+    <string name="anon_revealed_them">%1$s took their mask off 🎭</string>
+    <string name="anon_offer_me">You offered to swap names</string>
+    <string name="anon_offer_them">%1$s offered to swap names</string>
+    <string name="anon_declined_me">You\'re keeping your mask on for now</string>
+    <string name="anon_declined_them">%1$s is keeping their mask on for now</string>
 </resources>

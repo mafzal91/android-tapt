@@ -1,5 +1,6 @@
 package com.linute.linute.AnonChat
 
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** Things that must never show up in a log, a report or a screen while someone is hidden. */
@@ -39,6 +40,10 @@ fun chatJson(
     )
     .put("revealOffer", "none").put("lastMessage", last ?: JSONObject.NULL).put("unread", 1)
     .put("blocked", false).put("date", "2026-12-26T09:00:00.000Z")
+
+/** A page of the list, as the server writes it. */
+fun listJson(vararg chats: JSONObject, skip: Int = 0, limit: Int = 20, total: Int = chats.size): JSONObject =
+    JSONObject().put("chats", JSONArray(chats.toList())).put("skip", skip).put("limit", limit).put("totalCount", total)
 
 fun personJson(): JSONObject = JSONObject()
     .put("id", SECRET_PERSON).put("firstName", SECRET_NAME).put("lastName", JSONObject.NULL)
