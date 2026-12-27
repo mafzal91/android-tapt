@@ -13,6 +13,7 @@ import android.widget.TextView;
 import com.bumptech.glide.RequestManager;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.bumptech.glide.signature.ObjectKey;
+import com.linute.linute.AnonChat.AnonAskFragment;
 import com.linute.linute.MainContent.Chat.ChatFragment;
 import com.linute.linute.MainContent.DiscoverFragment.ImageFeedHolder;
 import com.linute.linute.MainContent.DiscoverFragment.Post;
@@ -66,6 +67,7 @@ public class ProfileAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     private OnSwitchLayoutClicked mOnSwitchLayoutClicked;
     private BaseFeedAdapter.PostAction mPostAction;
     private View.OnClickListener mOnClickMore;
+    private View.OnClickListener mOnClickAnon;
     private LoadMoreViewHolder.OnLoadMore mLoadMorePosts;
 
 
@@ -85,6 +87,11 @@ public class ProfileAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
 
     public void setOnClickMore(View.OnClickListener onClickMore) {
         mOnClickMore = onClickMore;
+    }
+
+    /** The button shows only for someone who can be asked. */
+    public void setOnClickAnon(View.OnClickListener onClickAnon) {
+        mOnClickAnon = onClickAnon;
     }
 
     public void setPostAction(BaseFeedAdapter.PostAction action) {
@@ -245,6 +252,7 @@ public class ProfileAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         ImageView vProfilePicture;
         View vMessageButton;
         View vMoreButton;
+        View vAnonButton;
         TextView vUserName;
         TextView vCollegeName;
         TextView vStatusText;
@@ -262,6 +270,7 @@ public class ProfileAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             vProfilePicture = (ImageView) itemView.findViewById(R.id.profile_image);
             vMessageButton = itemView.findViewById(R.id.message);
             vMoreButton = itemView.findViewById(R.id.more);
+            vAnonButton = itemView.findViewById(R.id.anon_message);
             vUserName = (TextView) itemView.findViewById(R.id.name);
             vCollegeName = (TextView) itemView.findViewById(R.id.college);
             vStatusText = (TextView) itemView.findViewById(R.id.bio);
@@ -311,6 +320,7 @@ public class ProfileAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             });
 
             vMoreButton.setOnClickListener(mOnClickMore);
+            vAnonButton.setOnClickListener(mOnClickAnon);
 
             followerContainer.setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -336,6 +346,8 @@ public class ProfileAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
 
             String full = mUser.getFirstName() + " " + mUser.getLastName();
             vUserName.setText(full);
+            vAnonButton.setVisibility(
+                    mOnClickAnon != null && AnonAskFragment.canAsk(user, mUserId) ? View.VISIBLE : View.GONE);
 
             if (mUserId.equals(user.getUserID())){
                 vMoreButton.setVisibility(View.INVISIBLE);

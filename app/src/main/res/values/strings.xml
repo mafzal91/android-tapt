@@ -320,6 +320,17 @@
     <string name="anon_report_done">Thanks. We\'ll take a look.</string>
     <string name="anon_report_failed">That didn\'t go through. Try again.</string>
 
+    <!-- Asking someone -->
+    <string name="anon_ask">Message anonymously</string>
+    <string name="anon_ask_title">Say it with a mask on</string>
+    <string name="anon_ask_note">%1$s sees your message, not your name. They have to say yes before you can say more.</string>
+    <string name="anon_ask_type">What\'s on your mind?</string>
+    <string name="anon_ask_send">Send it</string>
+    <string name="anon_ask_sent">Sent. Now we wait...</string>
+    <string name="anon_ask_not_available">They\'re not up for anonymous chats right now.</string>
+    <string name="anon_ask_already">You two already have a chat going.</string>
+    <string name="anon_ask_slow_down">Easy there. Give it some time and try again later.</string>
+
     <!-- The banner in the open app. These are the words of the server's push. -->
     <string name="anon_alert_request">🕵️ Someone\'s got something to say... anonymously</string>
     <string name="anon_alert_message">🕵️ %1$s: %2$s</string>
