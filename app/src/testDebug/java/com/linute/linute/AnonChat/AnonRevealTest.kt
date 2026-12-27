@@ -1,6 +1,7 @@
 package com.linute.linute.AnonChat
 
 import android.os.Looper
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
@@ -278,7 +279,7 @@ class AnonRevealTest {
         rule.runOnUiThread {
             val screen = rule.activity.supportFragmentManager.fragments.filterIsInstance<AnonChatFragment>().single()
             val model = ViewModelProvider(screen)[AnonChatModel::class.java]
-            model.ask(AnonChatStep.ACCEPT_SWAP)
+            model.ask(AnonChatStep.ACCEPT_SWAP, theirs)
             // Both before the screen could close the question
             AnonChats.store.change(AnonChats.store.state.value.session) { withChat(chat(CHAT)!!.copy(offerId = "newer")) }
             model.confirm()
@@ -286,6 +287,23 @@ class AnonRevealTest {
         waitFor { calls("POST", "accept") == 1 }
         val yes = JSONObject(FakeAnonServer.bodyOf(chat.sent("POST", "/accept").single()))
         assertEquals(theirs, yes.getString("offer"))
+    }
+
+    @Test
+    fun aButtonAsksAboutTheOfferItWasDrawnWith() {
+        open("theirs")
+        val button = rule.onNodeWithText("Swap names").fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        rule.runOnUiThread {
+            // The press comes before the screen could draw the new offer
+            AnonChats.store.change(AnonChats.store.state.value.session) { withChat(chat(CHAT)!!.copy(offerId = "newer")) }
+            button()
+        }
+        rule.waitForIdle()
+        assertFalse(isThere(swapNote))
+        assertActions(asked, "Swap names", "Not now")
+
+        tap("Swap names")
+        assertTrue("the new one can be answered", isThere(swapNote))
     }
 
     @Test

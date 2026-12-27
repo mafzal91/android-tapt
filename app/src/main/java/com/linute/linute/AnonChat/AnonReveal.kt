@@ -50,7 +50,7 @@ val AnonChat.revealing: AnonRevealing
 
 /**
  * Whether a question still makes sense, after the chat changed while it was on the screen.
- * @param offer the one that was open when the question came
+ * @param offer the one that the question is about
  */
 fun AnonChat.canStill(step: AnonChatStep, offer: String?): Boolean = when (step) {
     AnonChatStep.REVEAL -> revealing != AnonRevealing.NOTHING
@@ -81,7 +81,7 @@ internal fun AnonRevealBar(chat: AnonChat, page: AnonChatModel.Page, on: AnonCha
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
             when (revealing) {
                 AnonRevealing.ASKED -> {
-                    Button({ on.ask(AnonChatStep.ACCEPT_SWAP) }, enabled = !page.endingOffer) { Text(stringResource(R.string.anon_swap)) }
+                    Button({ on.askToAccept(chat.offerId) }, enabled = !page.endingOffer) { Text(stringResource(R.string.anon_swap)) }
                     OutlinedButton(on.endOffer, enabled = !page.endingOffer) { Text(stringResource(R.string.anon_swap_no)) }
                 }
                 else -> {

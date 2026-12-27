@@ -40,7 +40,7 @@ class AnonChatModel(app: Application, saved: SavedStateHandle) : AndroidViewMode
         val notSent: Boolean = false,
         /** What the person is asked to confirm. */
         val asking: AnonChatStep? = null,
-        /** The offer to swap names that was open when the question came. A yes is to that one. */
+        /** Their offer to swap names that the question is about. A yes is to that one. */
         val offer: String? = null,
         /** They said yes, and it is on its way. */
         val stepping: Boolean = false,
@@ -163,7 +163,8 @@ class AnonChatModel(app: Application, saved: SavedStateHandle) : AndroidViewMode
         }
     }
 
-    fun ask(step: AnonChatStep) = _page.update { it.copy(asking = step, offer = chat?.offerId, stepFailed = false) }
+    /** @param offer the one the button was drawn with, if the question is about their offer */
+    fun ask(step: AnonChatStep, offer: String? = null) = _page.update { it.copy(asking = step, offer = offer, stepFailed = false) }
 
     fun dismiss() = _page.update { if (it.stepping) it else it.copy(asking = null, stepFailed = false) }
 
