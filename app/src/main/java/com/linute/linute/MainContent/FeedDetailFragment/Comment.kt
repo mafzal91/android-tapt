@@ -84,7 +84,7 @@ class Comment : Parcelable {
 
         dateLong = readDate(json)
         val images = json.getJSONArray("images")
-        imageUrl = orNull { images.getString(0) }
+        imageUrl = if (images.length() == 0) null else orNull { images.getString(0) }
         type = (if (imageUrl == null) COMMENT_TEXT else COMMENT_IMAGE).toInt()
 
         // All three or none
