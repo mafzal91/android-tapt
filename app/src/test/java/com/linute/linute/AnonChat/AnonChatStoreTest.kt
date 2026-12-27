@@ -56,6 +56,32 @@ class AnonChatStoreTest {
     }
 
     @Test
+    fun theFirstPageTakesOutWhatIsGone() {
+        fun at(id: String, minute: Int) = chat(id, last = messageJson(minute = minute))
+        fun page(vararg chats: AnonChat, total: Int) = AnonChatPage(chats.toList(), 0, chats.size, total)
+        val a = at("a", 9)
+        val b = at("b", 8)
+        val c = at("c", 7)
+        val old = at("old", 1)
+        val state = empty.withChats(listOf(a, b, c, old)).withHistory("b", null, page(message("m1", 1)))
+
+        // "b" belongs between the two. "old" may be on a later page.
+        val part = state.withFirstPage(page(a, c, total = 3), state.chats)
+        assertEquals(listOf("a", "c", "old"), part.chats.map { it.id })
+        assertTrue(part.histories.isEmpty())
+        assertEquals(listOf("a", "c"), state.withFirstPage(page(a, c, total = 2), state.chats).chats.map { it.id })
+
+        // These came or changed after the call was sent
+        val now = state.withChat(at("new", 10)).withMessage("b", message("m9", 9))
+        val late = now.withFirstPage(page(a, c, total = 2), state.chats)
+        assertEquals(listOf("new", "b", "a", "c"), late.chats.map { it.id })
+
+        // A page of kinds this app doesn't know says nothing about the others
+        val unknown = AnonChatPage(emptyList(), 0, 2, 6)
+        assertEquals(state.chats, state.withFirstPage(unknown, state.chats).chats)
+    }
+
+    @Test
     fun aLeftChatStaysAway() {
         val state = empty.withChat(chat()).withHistory(CHAT, null, page(message("m1", 1))).withoutChat(CHAT)
         assertNull(state.chat(CHAT))
