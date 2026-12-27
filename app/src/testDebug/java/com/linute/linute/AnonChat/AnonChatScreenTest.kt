@@ -151,6 +151,34 @@ class AnonChatScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "w320dp-h570dp", fontScale = 2f)
+    fun largeTextOnASmallPhone() {
+        assertEquals(2f, rule.activity.resources.configuration.fontScale)
+        chat.meRevealed = false
+        open()
+        waitForText("🕵️ You're wearing a mask")
+        waitForText(SECRET_TEXT)
+        rule.onNodeWithText("🕵️ You're wearing a mask").assertIsDisplayed()
+        rule.onNodeWithText("Swap names").assertIsDisplayed()
+        rule.onNodeWithText("Take my mask off").assertIsDisplayed()
+        rule.onNodeWithText(SECRET_TEXT).assertIsDisplayed()
+        send("hello")
+        waitForText("hello")
+        assertEquals(listOf("hello"), chat.said)
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h570dp", fontScale = 2f)
+    fun largeTextOnARequest() {
+        chat.status = "requested"
+        open()
+        waitForText("Sure, let's talk")
+        rule.onNodeWithText("No thanks").assertIsDisplayed()
+        rule.onNodeWithText("Sure, let's talk").assertIsDisplayed().performClick()
+        waitFor { chat.status == "open" }
+    }
+
+    @Test
     fun seenIsOnMyLastMessageOnly() {
         chat.messages = listOf(
             messageJson("1", 1, "me", text = "one", read = true),

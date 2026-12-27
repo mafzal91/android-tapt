@@ -76,8 +76,8 @@ class AnonChatLiveTest {
     /** Events come on the socket's own thread. */
     private fun event(name: String, vararg what: Any) {
         thread { socket.listeners(name).forEach { (it as Emitter.Listener).call(*what) } }.join()
+        // Not rule.waitForIdle(): without a Compose screen it first waits two seconds for one
         shadowOf(Looper.getMainLooper()).idle()
-        rule.waitForIdle()
     }
 
     private fun connect() {

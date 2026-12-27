@@ -28,6 +28,9 @@ class FakeAnonChat(private val server: FakeAnonServer) {
     /** Never reaches the server. */
     @Volatile var fails: (Request) -> Boolean = { false }
 
+    /** What a report gets instead of a yes. */
+    @Volatile var reportAnswer: Reply? = null
+
     /** Oldest first. */
     @Volatile var messages = listOf(messageJson())
 
@@ -70,7 +73,7 @@ class FakeAnonChat(private val server: FakeAnonServer) {
         if (path == listOf("terms")) return Reply(200, """{"url":"https://tapt.test/terms","version":"1"}""")
         if (path == listOf("terms", "accept")) return Reply(200, "{}").also { termsAccepted = true }
         if (path == listOf("anon-chats", "settings")) return Reply(200, """{"direct":true,"random":true}""")
-        if (path == listOf("reports")) return Reply(200, "{}")
+        if (path == listOf("reports")) return reportAnswer ?: Reply(200, "{}")
         if (path == listOf("anon-chats")) return Reply(200, listJson(*(if (exists) arrayOf(view()) else emptyArray())).toString())
         if (!exists) return refuse(404, "NOT_FOUND")
         when (path.drop(2).joinToString("/")) {

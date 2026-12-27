@@ -207,6 +207,41 @@ class AnonChatMenuTest {
     }
 
     @Test
+    fun noThanksForAReportThatWasNotSaved() {
+        open()
+        menu("Report")
+        val refusals = listOf(
+            // The chat isn't mine any more, or the feature was switched off
+            FakeAnonServer.Reply(404, """{"code":"NOT_FOUND","error":"$SECRET_TEXT"}"""),
+            FakeAnonServer.OFF,
+            FakeAnonServer.Reply(500, "{}"),
+        )
+        refusals.forEachIndexed { index, refusal ->
+            chat.reportAnswer = refusal
+            rule.onNodeWithText("Harassment").performScrollTo().performClick()
+            waitFor { chat.sent("POST", "/reports").size == index + 1 }
+            waitForText("That didn't go through. Try again.")
+            rule.onNodeWithText("What's wrong here?").assertIsDisplayed()
+            assertNull(ShadowToast.getLatestToast())
+        }
+        assertFalse(isClosed)
+    }
+
+    @Test
+    fun decliningBlockingReportingAndLeavingDoNotNeedTheTerms() {
+        chat.termsAccepted = false
+        open("requested")
+        menu("Report")
+        rule.onNodeWithText("Harassment").performScrollTo().performClick()
+        waitForToast("Thanks. We'll take a look.")
+        waitFor { !isThere("What's wrong here?") }
+        rule.onNodeWithText("No thanks").performClick()
+        waitFor { chat.status == "ended" }
+        assertFalse(isThere("House rules first"))
+        assertEquals(0, chat.sent("POST", "/terms/accept").size)
+    }
+
+    @Test
     fun eachReasonHasTheNumberOfTheServer() {
         assertEquals(
             mapOf("Spam" to 0, "Inappropriate" to 1, "Harassment" to 2),
