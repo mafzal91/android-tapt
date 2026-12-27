@@ -23,6 +23,7 @@ import com.linute.linute.R
 import okhttp3.Request
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -236,5 +237,19 @@ class AnonInboxTest {
         rule.waitForIdle()
         assertEquals(View.GONE, view(R.id.anon_list).visibility)
         rule.onNodeWithText(SECRET_ALIAS).assertDoesNotExist()
+    }
+
+    @Test
+    fun theRecentAppsDoNotShowTheAnonymousPart() {
+        chats = listOf(chatJson())
+        waitForText("Messages")
+        rule.waitForIdle()
+        assertTrue(rule.activity.isInRecents)
+        openList()
+        waitForText(SECRET_ALIAS)
+        assertFalse(rule.activity.isInRecents)
+        rule.onNodeWithText("Messages").performClick()
+        rule.waitForIdle()
+        assertTrue(rule.activity.isInRecents)
     }
 }

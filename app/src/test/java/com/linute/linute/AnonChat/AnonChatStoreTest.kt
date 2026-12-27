@@ -66,19 +66,19 @@ class AnonChatStoreTest {
         val state = empty.withChats(listOf(a, b, c, old)).withHistory("b", null, page(message("m1", 1)))
 
         // "b" belongs between the two. "old" may be on a later page.
-        val part = state.withFirstPage(page(a, c, total = 3), state.chats)
+        val part = state.withFirstPage(page(a, c, total = 3), state)
         assertEquals(listOf("a", "c", "old"), part.chats.map { it.id })
         assertTrue(part.histories.isEmpty())
-        assertEquals(listOf("a", "c"), state.withFirstPage(page(a, c, total = 2), state.chats).chats.map { it.id })
+        assertEquals(listOf("a", "c"), state.withFirstPage(page(a, c, total = 2), state).chats.map { it.id })
 
         // These came or changed after the call was sent
         val now = state.withChat(at("new", 10)).withMessage("b", message("m9", 9))
-        val late = now.withFirstPage(page(a, c, total = 2), state.chats)
+        val late = now.withFirstPage(page(a, c, total = 2), state)
         assertEquals(listOf("new", "b", "a", "c"), late.chats.map { it.id })
 
         // A page of kinds this app doesn't know says nothing about the others
         val unknown = AnonChatPage(emptyList(), 0, 2, 6)
-        assertEquals(state.chats, state.withFirstPage(unknown, state.chats).chats)
+        assertEquals(state.chats, state.withFirstPage(unknown, state).chats)
     }
 
     @Test
@@ -142,7 +142,7 @@ class AnonChatStoreTest {
     fun whatWasReadStaysRead() {
         val state = empty.withChat(chat(last = messageJson("m2", 2, from = "me")))
             .withHistory(CHAT, null, page(message("m1", 1), message("m2", 2, from = "me")))
-            .withMineRead(CHAT)
+            .withMineRead(CHAT, message("m2", 2, from = "me"))
         assertTrue(state.chat(CHAT)!!.lastMessage!!.read)
         assertEquals("only mine", listOf(false, true), state.histories.getValue(CHAT).messages.map { it.read })
 
@@ -177,9 +177,9 @@ class AnonChatStoreTest {
         val masked = chat().run { copy(me = me.copy(revealed = false)) }
         val asked = AnonChatState().withFeatureOn()
         val doubted = asked.withDoubt(CHAT)
-        val late = doubted.withAnswer(masked, asked.doubts)
+        val late = doubted.withAnswer(masked, asked)
         assertFalse(late.isSureAbout(late.chat(CHAT)!!))
-        val now = late.withAnswer(masked, late.doubts)
+        val now = late.withAnswer(masked, late)
         assertTrue(now.isSureAbout(now.chat(CHAT)!!))
         assertFalse("an event says nothing about it", doubted.withChat(masked).isSureAbout(masked))
         assertTrue("a mask that is off stays off", doubted.isSureAbout(chat()))
@@ -189,24 +189,59 @@ class AnonChatStoreTest {
 
     @Test
     fun onlyTheCallItselfEndsItsDoubt() {
-        val on = AnonChatState().withFeatureOn().run { withAnswer(masked, doubts) }
+        val on = AnonChatState().withFeatureOn().run { withAnswer(masked, this) }
         assertTrue(on.isSureAbout(masked))
         val out = on.withCallOut(CHAT)
-        val asked = out.withAnswer(masked, out.doubts)
+        val asked = out.withAnswer(masked, out)
         assertFalse("an answer to another call", asked.isSureAbout(masked))
         assertFalse("lost", asked.withCallBack(CHAT, worked = false).isSureAbout(masked))
         assertTrue(asked.withCallBack(CHAT, worked = true).isSureAbout(masked))
-        val two = out.withCallOut(CHAT).run { withAnswer(masked, doubts) }.withCallBack(CHAT, worked = true)
+        val two = out.withCallOut(CHAT).run { withAnswer(masked, this) }.withCallBack(CHAT, worked = true)
         assertFalse("the other one is still out", two.isSureAbout(masked))
     }
 
     @Test
     fun aListWithoutTheChatKeepsTheDoubt() {
         val nothing = AnonChatPage(emptyList(), 0, 20, 0)
-        val on = AnonChatState().withFeatureOn().run { withAnswer(masked, doubts) }
+        val on = AnonChatState().withFeatureOn().run { withAnswer(masked, this) }
         for (state in listOf(on, on.withDoubt(CHAT), on.withCallOut(CHAT))) {
-            val back = state.withFirstPage(nothing, state.chats).also { assertTrue(it.chats.isEmpty()) }.withChat(masked)
+            val back = state.withFirstPage(nothing, state).also { assertTrue(it.chats.isEmpty()) }.withChat(masked)
             assertFalse(back.isSureAbout(masked))
         }
+    }
+
+    @Test
+    fun aDeletedPersonStaysHiddenAfterTheEnd() {
+        val named = chat(status = "ended", revealed = true, user = personJson())
+        val hidden = chat(status = "ended")
+        assertEquals(hidden, empty.withChat(named).withChat(hidden).chat(CHAT))
+        assertEquals("an older answer", hidden, empty.withChat(hidden).withChat(named).chat(CHAT))
+        assertEquals("also in the list", hidden, empty.withChat(hidden).run { withFirstPage(page(named), this) }.chat(CHAT))
+    }
+
+    private fun page(chat: AnonChat) = AnonChatPage(listOf(chat), 0, 20, 1)
+
+    @Test
+    fun anOlderAnswerDoesNotUndoABlock() {
+        val ended = chat(status = "ended")
+        val other = chat("b", status = "ended")
+        val asked = empty.withChats(listOf(ended, other))
+        val blocked = asked.withBlocked(CHAT, true)
+        assertTrue(blocked.withFirstPage(page(ended), asked).chat(CHAT)!!.blocked)
+        assertTrue(blocked.withAnswer(ended, asked).chat(CHAT)!!.blocked)
+        val undone = blocked.withBlocked(CHAT, false)
+        assertFalse("nor an unblock", undone.withAnswer(ended.copy(blocked = true), blocked).chat(CHAT)!!.blocked)
+        assertFalse("a newer answer counts", blocked.withAnswer(ended, blocked).chat(CHAT)!!.blocked)
+        assertTrue("as does one about another chat", blocked.withAnswer(other.copy(blocked = true), asked).chat("b")!!.blocked)
+    }
+
+    @Test
+    fun whatISentAfterTheyReadIsNotSeen() {
+        val m1 = message("m1", 1, from = "me")
+        val state = empty.withChat(chat(last = messageJson("m2", 2, from = "me")))
+            .withHistory(CHAT, null, page(m1, message("m2", 2, from = "me")))
+            .withMineRead(CHAT, m1)
+        assertEquals(listOf(true, false), state.histories.getValue(CHAT).messages.map { it.read })
+        assertFalse(state.chat(CHAT)!!.lastMessage!!.read)
     }
 }

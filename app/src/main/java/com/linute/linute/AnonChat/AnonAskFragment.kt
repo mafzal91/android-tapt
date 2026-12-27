@@ -13,7 +13,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.withStarted
+import androidx.lifecycle.withResumed
 import com.linute.linute.Compose.TaptTheme
 import com.linute.linute.R
 import com.linute.linute.UtilsAndHelpers.BaseTaptActivity
@@ -63,9 +63,11 @@ class AnonAskFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val screen = viewLifecycleOwner
+        hideFromRecents()
         screen.lifecycleScope.launch {
             model.page.collect { page ->
-                screen.withStarted {
+                // Not earlier: coming back to the app, the main screen opens nothing before it is resumed
+                screen.withResumed {
                     when {
                         page.closed || model.whom == null -> {
                             if (AnonChats.store.state.value.feature == AnonChatFeature.LOCKED) Utils.showServerErrorToast(context)

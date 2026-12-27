@@ -40,6 +40,9 @@ class AnonChatLive private constructor(private val activity: BaseTaptActivity) :
     private var counting: Job? = null
     private var banner: CustomSnackbar? = null
 
+    /** The messages that had their banner. The same event can come twice. */
+    private val said = HashSet<String>()
+
     /** The account the socket belongs to. */
     @Volatile
     private var session = 0
@@ -123,34 +126,47 @@ class AnonChatLive private constructor(private val activity: BaseTaptActivity) :
         val chat = AnonChat.from(event) ?: return
         val isNew = store.state.value.chat(chat.id) == null
         val kept = store.change(session) { if (isOn) withChat(chat) else this }
-        if (kept && isNew && chat.isRequestToMe) showBanner(chat, activity.getString(R.string.anon_alert_request))
+        if (kept && isNew) showBanner(chat.id) { if (isRequestToMe) activity.getString(R.string.anon_alert_request) else null }
     }
 
     private fun messageCame(event: JSONObject) {
         val chat = AnonChat.from(event.getJSONObject("chat")) ?: return
         val message = AnonMessage.from(event.getJSONObject("message"))
+        val wasThere = store.state.value.histories[chat.id]?.messages.orEmpty().any { it.id == message?.id }
         val kept = store.change(session) {
             if (!isOn) return@change this
             val changed = withChat(chat)
             if (message == null) changed else changed.withMessage(chat.id, message)
         }
-        if (kept && message != null) message.alert(chat, activity.resources)?.let { showBanner(chat, it) }
+        if (kept && message != null && !wasThere && said.add(message.id)) {
+            showBanner(chat.id) { if (status == AnonChatStatus.ENDED) null else message.alert(this, activity.resources) }
+        }
     }
 
     private fun mineWasRead(event: JSONObject) {
         val chat = AnonChat.from(event.getJSONObject("chat")) ?: return
-        store.change(session) { if (isOn) withChat(chat).withMineRead(chat.id) else this }
+        // When my last message is unread again, I sent it after they read the others
+        val last = chat.lastMessage?.takeIf { !it.mine || it.read }
+        store.change(session) {
+            if (!isOn) return@change this
+            withChat(chat).let { if (last == null) it else it.withMineRead(chat.id, last) }
+        }
     }
 
-    private fun showBanner(chat: AnonChat, words: String) = activity.runOnUiThread {
+    /**
+     * The [words] are made from the chat in the store and not from the event's copy, which can be
+     * older and still name someone who is hidden again.
+     */
+    private fun showBanner(id: String, words: AnonChat.() -> String?) = activity.runOnUiThread {
         // Since the event came, someone may have signed out or been banned
         val isOver = store.state.value.run { session != this@AnonChatLive.session || !isOn }
-        if (socket == null || isOver || AnonChats.onScreen == chat.id) return@runOnUiThread
-        val banner = CustomSnackbar.make(activity.findViewById<View>(android.R.id.content), words, CustomSnackbar.LENGTH_SHORT)
+        if (socket == null || isOver || AnonChats.onScreen == id) return@runOnUiThread
+        val text = store.state.value.chat(id)?.words() ?: return@runOnUiThread
+        val banner = CustomSnackbar.make(activity.findViewById<View>(android.R.id.content), text, CustomSnackbar.LENGTH_SHORT)
         banner.view.setBackgroundColor(ContextCompat.getColor(activity, R.color.secondaryColor))
         banner.view.setOnClickListener {
             banner.dismiss()
-            if (store.state.value.isOn) activity.addFragmentToContainer(AnonChatFragment.newInstance(chat.id))
+            if (store.state.value.isOn) activity.addFragmentToContainer(AnonChatFragment.newInstance(id))
         }
         this.banner = banner
         banner.show()

@@ -19,6 +19,7 @@ import com.linute.linute.UtilsAndHelpers.CustomSnackbar
 import com.linute.linute.UtilsAndHelpers.Utils
 import io.socket.client.Socket
 import io.socket.emitter.Emitter
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import org.json.JSONObject
@@ -384,5 +385,105 @@ class AnonChatLiveTest {
         shadowOf(Looper.getMainLooper()).idle()
         assertNull(banner)
         assertTrue(store.chats.isEmpty())
+    }
+
+    private fun removeBanner() = rule.runOnUiThread { (banner!!.parent as ViewGroup).removeView(banner) }
+
+    @Test
+    fun aLateMessageDoesNotNameSomeoneWhoIsHiddenAgain() {
+        connect()
+        val named = chatJson(revealed = true, user = personJson(), last = messageJson("m2", 2))
+        AnonChats.store.change(store.session) { withChat(chat(status = "ended")) }
+        event("anon message", messageEvent(view = named))
+        assertNull("the chat is over", banner)
+        assertNull(store.chat(CHAT)!!.them.user)
+    }
+
+    @Test
+    fun theBannerNamesTheChatAsTheStoreHasIt() {
+        connect()
+        AnonChats.store.change(store.session) { withChat(chat(revealed = true, user = personJson(), last = messageJson("m1", 1))) }
+        event("anon message", messageEvent()) // made before the reveal
+        assertEquals("🕵️ $SECRET_NAME: psst", bannerText)
+    }
+
+    @Test
+    fun theSameMessageTwiceHasOneBanner() {
+        connect()
+        event("anon message", messageEvent())
+        removeBanner()
+        event("anon message", messageEvent())
+        assertNull(banner)
+        event("anon message", messageEvent(messageJson("m3", 3, text = "next")))
+        assertEquals("🕵️ $SECRET_ALIAS: next", bannerText)
+    }
+
+    @Test
+    fun aMessageThatWasOnTheScreenHasNoBannerLater() {
+        connect()
+        openChat()
+        rule.runOnUiThread { rule.activity.supportFragmentManager.popBackStackImmediate() }
+        waitFor { AnonChats.onScreen == null }
+        event("anon message", messageEvent(messageJson()))
+        assertNull(banner)
+    }
+
+    @Test
+    fun aLateRequestForAChatILeftSaysNothing() {
+        connect()
+        AnonChats.store.change(store.session) { withoutChat(CHAT) }
+        event("anon chat", chatJson(status = "requested"))
+        assertNull(banner)
+    }
+
+    @Test
+    fun aLateReadEventLeavesWhatISentSinceUnread() {
+        connect()
+        openChat()
+        val first = message("mine1", 5, from = "me")
+        val second = message("mine2", 6, from = "me")
+        AnonChats.store.change(store.session) { withMessage(CHAT, first).withMessage(CHAT, second) }
+        fun read() = store.histories[CHAT]!!.messages.filter { it.mine }.map { it.read }
+        event("anon read", JSONObject().put("chat", chatJson(last = messageJson("mine1", 5, "me", read = true))))
+        assertEquals(listOf(true, false), read())
+        event("anon read", JSONObject().put("chat", chatJson(last = messageJson("mine2", 6, "me"))))
+        assertEquals("sent before the event was made", listOf(true, false), read())
+        event("anon read", JSONObject().put("chat", chatJson(last = messageJson("mine2", 6, "me", read = true))))
+        assertEquals(listOf(true, true), read())
+    }
+
+    @Test
+    fun aRequestThatComesWhileTheListLoadsStays() {
+        connect()
+        val answer = server.answer
+        val asked = CountDownLatch(1)
+        val go = CountDownLatch(1)
+        server.answer = { request ->
+            val page = answer(request) // as it was before the request
+            if (request.url.encodedPath.endsWith("/anon-chats")) {
+                asked.countDown()
+                go.await(10, TimeUnit.SECONDS)
+            }
+            page
+        }
+        event(Socket.EVENT_CONNECT)
+        waitFor { asked.count == 0L }
+        event("anon chat", chatJson("new", status = "requested"))
+        go.countDown()
+        waitFor { com.linute.linute.API.API_Methods.CLIENT.dispatcher.runningCallsCount() == 0 }
+        assertEquals(setOf(CHAT, "new"), store.chats.map { it.id }.toSet())
+    }
+
+    @Test
+    fun aLateCountDoesNotLightTheDot() {
+        connect()
+        counter.numAnonChats = 1
+        assertTrue(counter.hasMessage())
+        for (end in listOf<AnonChatState.() -> AnonChatState>({ withFeatureOff() }, { withLocked() })) {
+            AnonChats.store.change(store.session) { end() }
+            shadowOf(Looper.getMainLooper()).idle()
+            counter.numAnonChats = 1 // what the badge event does
+            assertFalse(counter.hasMessage())
+        }
     }
 }

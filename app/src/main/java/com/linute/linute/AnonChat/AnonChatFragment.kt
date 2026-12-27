@@ -66,6 +66,7 @@ class AnonChatFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val screen = viewLifecycleOwner
+        hideFromRecents()
         screen.lifecycleScope.launch {
             screen.repeatOnLifecycle(Lifecycle.State.STARTED) { model.keepLoaded() }
         }

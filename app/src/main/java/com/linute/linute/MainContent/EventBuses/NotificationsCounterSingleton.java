@@ -1,5 +1,7 @@
 package com.linute.linute.MainContent.EventBuses;
 
+import com.linute.linute.AnonChat.AnonChats;
+
 /**
  * Created by QiFeng on 5/14/16.
  */
@@ -42,7 +44,8 @@ public class NotificationsCounterSingleton {
     }
 
     public boolean hasMessage() {
-        return mMessageCount > 0 || mAnonChatCount > 0;
+        // A count can still arrive after the anonymous chats went away
+        return mMessageCount > 0 || (mAnonChatCount > 0 && AnonChats.store.getState().getValue().isOn());
     }
 
     public int getNumMessages() { return mMessageCount;}

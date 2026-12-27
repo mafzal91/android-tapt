@@ -389,4 +389,52 @@ class AnonAskTest {
         assertFalse(AnonAskFragment.canAsk(LinuteUser(), "me"))
         assertNull(LinuteUser().userID)
     }
+
+    @Test
+    fun aChatThatStartedWhileTheAppWasAwayOpensOnTheWayBack() {
+        val go = java.util.concurrent.CountDownLatch(1)
+        onAsk = { go.await(10, java.util.concurrent.TimeUnit.SECONDS); arrive(); Reply(201, asked().toString()) }
+        open()
+        write()
+        send()
+        waitFor { asks.size == 1 }
+        rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+        go.countDown()
+        waitFor { AnonChats.store.state.value.chat(CHAT) != null }
+        rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        waitFor { shown<AnonChatFragment>() }
+    }
+
+    @Test
+    fun aScreenOpenedWhileItIsSentStays() {
+        val go = java.util.concurrent.CountDownLatch(1)
+        onAsk = { go.await(10, java.util.concurrent.TimeUnit.SECONDS); arrive(); Reply(201, asked().toString()) }
+        open()
+        write()
+        send()
+        waitFor { asks.size == 1 }
+        val other = androidx.fragment.app.Fragment()
+        rule.runOnUiThread { rule.activity.addFragmentToContainer(other) }
+        rule.waitForIdle()
+        go.countDown()
+        waitFor { AnonChats.store.state.value.chat(CHAT) != null }
+        repeat(5) { Thread.sleep(20); shadowOf(Looper.getMainLooper()).idle() }
+        assertTrue(other.isResumed)
+        assertFalse(shown<AnonChatFragment>())
+    }
+
+    @Test
+    fun theRecentAppsDoNotShowTheDraftOrTheChatAfterIt() {
+        assertTrue(rule.activity.isInRecents)
+        open()
+        assertFalse(rule.activity.isInRecents)
+        write()
+        send()
+        waitFor { shown<AnonChatFragment>() }
+        rule.waitForIdle()
+        assertFalse("one took the place of the other", rule.activity.isInRecents)
+        rule.runOnUiThread { rule.activity.supportFragmentManager.popBackStackImmediate() }
+        rule.waitForIdle()
+        assertTrue(rule.activity.isInRecents)
+    }
 }

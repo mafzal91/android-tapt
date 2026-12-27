@@ -130,12 +130,17 @@ data class AnonChat(
 
     /**
      * Whether this copy was made before [other]. Answers and events have no number, but a chat only
-     * moves forward: it never goes back to an earlier status, and nobody puts their mask back on.
+     * moves forward: it never goes back to an earlier status, and nobody puts their mask back on
+     * while it goes on.
      */
     fun isOlderThan(other: AnonChat): Boolean {
         if (status != other.status) return status < other.status
         if (me.revealed != other.me.revealed) return other.me.revealed
-        if (them.revealed != other.them.revealed) return other.them.revealed
+        if (them.revealed != other.them.revealed) {
+            // Nobody shows who they are in a chat that ended. But someone who deletes their account is
+            // hidden again, so there the copy that still names them is the older one.
+            return if (status == AnonChatStatus.ENDED) them.revealed else other.them.revealed
+        }
         // A last message of an unknown kind is missing here, and says nothing about the order
         if (lastMessage == null || other.lastMessage == null) return false
         return lastMessage.date < other.lastMessage.date

@@ -55,6 +55,7 @@ object AnonInbox {
         }
 
         val isOn = AnonChats.store.state.map { it.isOn }
+        inbox.hideFromRecents(model.isOpen)
         screen.lifecycleScope.launch {
             combine(isOn, model.isOpen) { on, open -> on to (on && open) }.collect { (on, open) ->
                 if (!on) model.isOpen.value = false

@@ -20,9 +20,9 @@ class AnonChats(private val client: AnonChatClient, private val store: AnonChatS
 
     /** One page of the list. The first one also takes out the chats that are gone. */
     suspend fun loadChats(skip: Int = 0): AnonAnswer<AnonChatPage> {
-        val before = store.state.value.chats
+        val before = store.state.value
         return call({ client.chats(skip) }) {
-            if (skip == 0) withFirstPage(it, before) else withFeatureOn().withChats(it.chats)
+            if (skip == 0) withFirstPage(it, before) else withFeatureOn().withChats(it.chats, before)
         }
     }
 
@@ -93,8 +93,8 @@ class AnonChats(private val client: AnonChatClient, private val store: AnonChatS
 
     /** A call that answers with the chat as it is now. */
     private suspend fun theChat(id: String, send: suspend () -> AnonAnswer<AnonChat>): AnonAnswer<AnonChat> {
-        val doubts = store.state.value.doubts
-        return onChat(id, send) { withFeatureOn().withAnswer(it, doubts) }
+        val before = store.state.value
+        return onChat(id, send) { withFeatureOn().withAnswer(it, before) }
     }
 
     /** A call about one chat. If the server says this account has no such chat, it goes here too. */
@@ -126,6 +126,8 @@ class AnonChats(private val client: AnonChatClient, private val store: AnonChatS
                 else -> this
             }
         }
+        // What they say is no longer for anyone to read, and a tap would open nothing
+        if (kept && (answer == AnonAnswer.FeatureOff || answer == AnonAnswer.Locked)) AnonChatNotifications.removeAll()
         // Someone else may be signed in by now
         return if (!kept) AnonAnswer.SignedOut else if (isLate) AnonAnswer.FeatureOff else answer
     }
