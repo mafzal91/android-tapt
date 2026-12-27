@@ -13,6 +13,9 @@ class FakeAnonChat(private val server: FakeAnonServer) {
     @Volatile var revealed = false
     @Volatile var meRevealed = true
     @Volatile var blocked = false
+
+    /** Whose offer to swap names is open. */
+    @Volatile var offer = "none"
     @Volatile var exists = true
     @Volatile var termsAccepted = true
 
@@ -50,6 +53,7 @@ class FakeAnonChat(private val server: FakeAnonServer) {
     ).apply {
         getJSONObject("me").put("revealed", meRevealed)
         put("blocked", blocked)
+        put("revealOffer", offer)
         put("unread", if (status == "ended") 0 else messages.count { it.getString("from") == "them" && !it.getBoolean("read") })
     }
 
@@ -83,6 +87,31 @@ class FakeAnonChat(private val server: FakeAnonServer) {
                 if (status != "requested") return refuse(409, "NOT_A_REQUEST")
                 status = if (path.last() == "accept") "open" else "ended"
             }
+            "reveal" -> {
+                if (status != "open") return refuse(409, "CHAT_ENDED")
+                meRevealed = true
+                offer = "none"
+                line("me", "revealed")
+            }
+            "reveal-offer" -> {
+                if (status != "open") return refuse(409, "CHAT_ENDED")
+                if (request.method == "DELETE") {
+                    if (offer == "theirs") line("me", "reveal_declined")
+                    offer = "none"
+                } else {
+                    if (revealed || meRevealed) return refuse(409, "ALREADY_REVEALED")
+                    if (offer == "theirs") {
+                        revealed = true
+                        meRevealed = true
+                        offer = "none"
+                        line("them", "revealed", read = true)
+                        line("me", "revealed")
+                    } else {
+                        offer = "mine"
+                        line("me", "reveal_offer")
+                    }
+                }
+            }
             "block" -> {
                 blocked = request.method == "POST"
                 status = "ended"
@@ -90,6 +119,10 @@ class FakeAnonChat(private val server: FakeAnonServer) {
             }
         }
         return Reply(200, view().toString())
+    }
+
+    private fun line(from: String, kind: String, read: Boolean = false) {
+        messages = messages + messageJson("line${messages.size}", 30 + messages.size, from, kind, "", read)
     }
 
     private fun history(request: Request): Reply {

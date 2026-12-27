@@ -55,6 +55,7 @@ class AnonChatFragment : Fragment() {
                             dismiss = model::dismiss,
                             confirm = model::confirm,
                             report = model::report,
+                            endOffer = model::endOffer,
                         ),
                     )
                     AnonTermsDialog(model.terms)

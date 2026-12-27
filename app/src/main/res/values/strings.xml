@@ -331,6 +331,22 @@
     <string name="anon_ask_already">You two already have a chat going.</string>
     <string name="anon_ask_slow_down">Easy there. Give it some time and try again later.</string>
 
+    <!-- Taking masks off -->
+    <string name="anon_reveal">Take my mask off</string>
+    <string name="anon_reveal_question">Take your mask off?</string>
+    <string name="anon_reveal_note">They\'ll see your name, photo and profile, on old messages too. You can\'t put the mask back on.</string>
+    <string name="anon_reveal_yes">Mask off</string>
+    <string name="anon_reveal_no">Keep it on</string>
+    <string name="anon_swap">Swap names</string>
+    <string name="anon_swap_question">Offer to swap names?</string>
+    <string name="anon_swap_note">If they say yes, you both take your masks off at once. There\'s no undo.</string>
+    <string name="anon_swap_offer">Make the offer</string>
+    <string name="anon_swap_waiting">You offered to swap names. Waiting...</string>
+    <string name="anon_swap_take_back">Take it back</string>
+    <string name="anon_swap_asked">%1$s wants to swap names. You in?</string>
+    <string name="anon_swap_no">Not now</string>
+    <string name="anon_swap_yes">Masks off</string>
+
     <!-- The banner in the open app. These are the words of the server's push. -->
     <string name="anon_alert_request">🕵️ Someone\'s got something to say... anonymously</string>
     <string name="anon_alert_message">🕵️ %1$s: %2$s</string>

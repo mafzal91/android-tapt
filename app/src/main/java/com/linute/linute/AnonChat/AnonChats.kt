@@ -44,6 +44,15 @@ class AnonChats(private val client: AnonChatClient, private val store: AnonChatS
     suspend fun say(id: String, text: String): AnonAnswer<AnonMessage> =
         onChat(id, { client.say(id, text) }) { withMessage(id, it) }
 
+    /** Shows them who I am, for good. */
+    suspend fun reveal(id: String): AnonAnswer<AnonChat> = onChat(id, { client.reveal(id) }) { withChat(it) }
+
+    /** Offers to take both masks off, or says yes to their offer. */
+    suspend fun offerReveal(id: String): AnonAnswer<AnonChat> = onChat(id, { client.offerReveal(id) }) { withChat(it) }
+
+    /** Takes my offer back, or says no to theirs. */
+    suspend fun endRevealOffer(id: String): AnonAnswer<AnonChat> = onChat(id, { client.endRevealOffer(id) }) { withChat(it) }
+
     /** The answer is whether they are blocked now. The chat has ended either way. */
     suspend fun block(id: String): AnonAnswer<Boolean> = onChat(id, { client.block(id) }) { withBlocked(id, it) }
 
