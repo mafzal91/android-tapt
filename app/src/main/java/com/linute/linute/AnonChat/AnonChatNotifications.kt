@@ -37,7 +37,10 @@ object AnonChatNotifications {
         app = context.applicationContext
     }
 
-    /** Shows a push, if it is one of these. The [channel] must exist. */
+    /**
+     * Shows a push. The [channel] must exist, and the service has checked whose it is right before:
+     * nothing is loaded here, so that still holds when it is shown.
+     */
     @SuppressLint("MissingPermission") // without it, Android shows nothing
     @JvmStatic
     fun show(context: Context, channel: String, push: Map<String, String>) {

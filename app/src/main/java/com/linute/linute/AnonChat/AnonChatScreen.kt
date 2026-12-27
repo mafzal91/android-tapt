@@ -55,6 +55,8 @@ class AnonChatActions(
     /** With what the screen says about me: whether they can see me. */
     val send: (Boolean) -> Unit = {},
     val ask: (AnonChatStep) -> Unit = {},
+    /** With their offer that the screen shows. */
+    val askToAccept: (String?) -> Unit = {},
     val dismiss: () -> Unit = {},
     val confirm: () -> Unit = {},
     val report: (AnonReportReason) -> Unit = {},
