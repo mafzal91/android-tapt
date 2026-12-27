@@ -39,6 +39,20 @@ class AnonChats(private val client: AnonChatClient, private val store: AnonChatS
     suspend fun say(id: String, text: String): AnonAnswer<AnonMessage> =
         onChat(id, { client.say(id, text) }) { withMessage(id, it) }
 
+    /** The answer is whether they are blocked now. The chat has ended either way. */
+    suspend fun block(id: String): AnonAnswer<Boolean> = onChat(id, { client.block(id) }) { withBlocked(id, it) }
+
+    suspend fun unblock(id: String): AnonAnswer<Boolean> = onChat(id, { client.unblock(id) }) { withBlocked(id, it) }
+
+    /** Leaves the chat, or clears one that ended. If it was gone already, that is just as good. */
+    suspend fun leave(id: String): AnonAnswer<Unit> {
+        val answer = onChat(id, { client.leave(id) }) { withoutChat(id) }
+        return if (answer == AnonAnswer.Refused(AnonRefusal.NOT_FOUND)) AnonAnswer.Ok(Unit) else answer
+    }
+
+    suspend fun report(id: String, reason: AnonReportReason): AnonAnswer<Unit> =
+        call({ client.report(id, reason.number) }) { this }
+
     /** A call about one chat. If the server says this account has no such chat, it goes here too. */
     private suspend fun <T> onChat(
         id: String,

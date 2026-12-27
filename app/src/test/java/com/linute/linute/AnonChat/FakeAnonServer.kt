@@ -30,7 +30,9 @@ class FakeAnonServer : ExternalResource() {
     @Volatile
     var answer: (Request) -> Reply? = { OFF }
 
-    private lateinit var realClient: OkHttpClient
+    /** The one the app uses outside of tests. */
+    lateinit var realClient: OkHttpClient
+        private set
     private lateinit var realHost: String
     private lateinit var realVersion: String
 

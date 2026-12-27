@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Toast
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.ComposeView
@@ -18,6 +19,7 @@ import androidx.lifecycle.withStarted
 import com.linute.linute.Compose.TaptTheme
 import com.linute.linute.UtilsAndHelpers.Utils
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 
 /** One anonymous chat. Its arguments hold the chat's id and nothing else. */
@@ -46,6 +48,10 @@ class AnonChatFragment : Fragment() {
                             decline = model::decline,
                             type = { model.draft = it },
                             send = model::send,
+                            ask = model::ask,
+                            dismiss = model::dismiss,
+                            confirm = model::confirm,
+                            report = model::report,
                         ),
                     )
                     AnonTermsDialog(model.terms)
@@ -60,6 +66,12 @@ class AnonChatFragment : Fragment() {
         }
         screen.lifecycleScope.launch {
             screen.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.markRead() }
+        }
+        screen.lifecycleScope.launch {
+            model.page.mapNotNull { it.done }.collect {
+                Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+                model.saidDone()
+            }
         }
         screen.lifecycleScope.launch {
             model.page.first { it.closed }
