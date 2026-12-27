@@ -1,0 +1,148 @@
+package com.linute.linute.AnonChat
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AnonChatStoreTest {
+
+    private val empty = AnonChatState(feature = AnonChatFeature.ON)
+
+    private fun page(vararg messages: AnonMessage, hasMore: Boolean = false) =
+        AnonMessagePage(messages.toList().sortedDescending(), hasMore)
+
+    private fun AnonChatState.ids(chat: String = CHAT) = histories.getValue(chat).messages.map { it.id }
+
+    @Test
+    fun theLastActiveChatIsFirst() {
+        val a = chat("a", last = messageJson(minute = 1))
+        val b = chat("b", last = messageJson(minute = 2))
+        val c = chat("c", last = null)
+        assertEquals(listOf("b", "a", "c"), empty.withChats(listOf(c, a, b)).chats.map { it.id })
+
+        val moved = empty.withChats(listOf(c, a, b)).withMessage("a", message("m9", 9))
+        assertEquals(listOf("a", "b", "c"), moved.chats.map { it.id })
+    }
+
+    @Test
+    fun aChatIsNeverThereTwice() {
+        val state = empty.withChat(chat()).withChat(chat())
+        assertEquals(1, state.chats.size)
+    }
+
+    @Test
+    fun theOrderOfAnswerAndEventDoesNotMatter() {
+        val steps = listOf(
+            chat(status = "requested") to chat(status = "open"),
+            chat(status = "open") to chat(status = "ended"),
+            chat(last = messageJson("m1", 1)) to chat(last = messageJson("m2", 2)),
+            chat() to chat(revealed = true, user = personJson()),
+            // Ending says nothing new, so its last message can be the same or missing
+            chat(last = messageJson("m1", 1)) to chat(status = "ended", last = null),
+        )
+        for ((old, new) in steps) {
+            assertEquals(new, empty.withChat(old).withChat(new).chat(CHAT))
+            assertEquals(new, empty.withChat(new).withChat(old).chat(CHAT))
+        }
+    }
+
+    @Test
+    fun aLastMessageOfAnUnknownKindDoesNotStopAChat() {
+        val state = empty.withChat(chat(last = messageJson("m1", 1)))
+            .withChat(chat(last = messageJson("m2", 2, kind = "sticker")))
+        assertNull(state.chat(CHAT)!!.lastMessage)
+    }
+
+    @Test
+    fun aLeftChatStaysAway() {
+        val state = empty.withChat(chat()).withHistory(CHAT, null, page(message("m1", 1))).withoutChat(CHAT)
+        assertNull(state.chat(CHAT))
+
+        val late = state.withChat(chat()).withMessage(CHAT, message("m2", 2)).withHistory(CHAT, null, page(message("m1", 1)))
+        assertTrue(late.chats.isEmpty())
+        assertTrue(late.histories.isEmpty())
+    }
+
+    @Test
+    fun aMessageIsAddedOnceAndInItsPlace() {
+        val state = empty.withChat(chat()).withHistory(CHAT, null, page(message("m1", 1), message("m3", 3)))
+        val new = state.withMessage(CHAT, message("m4", 4)).withMessage(CHAT, message("m2", 2)).withMessage(CHAT, message("m4", 4))
+        assertEquals(listOf("m1", "m2", "m3", "m4"), new.ids())
+        assertEquals("m4", new.chat(CHAT)!!.lastMessage!!.id)
+    }
+
+    @Test
+    fun withoutAHistoryOnlyTheRowChanges() {
+        val state = empty.withChat(chat()).withMessage(CHAT, message("m5", 5))
+        assertEquals("m5", state.chat(CHAT)!!.lastMessage!!.id)
+        assertTrue(state.histories.isEmpty())
+        assertTrue(empty.withMessage(CHAT, message("m5", 5)).chats.isEmpty())
+    }
+
+    @Test
+    fun olderPagesGoBeforeTheRest() {
+        val state = empty.withHistory(CHAT, null, page(message("m3", 3), message("m4", 4), hasMore = true))
+        assertTrue(state.histories.getValue(CHAT).hasMore)
+
+        val all = state.withHistory(CHAT, "m3", page(message("m1", 1), message("m2", 2)))
+        assertEquals(listOf("m1", "m2", "m3", "m4"), all.ids())
+        assertFalse(all.histories.getValue(CHAT).hasMore)
+    }
+
+    @Test
+    fun loadingAgainKeepsOlderMessagesWhenNothingIsMissing() {
+        val state = empty.withHistory(CHAT, null, page(message("m1", 1), message("m2", 2), message("m3", 3)))
+            .withHistory(CHAT, null, page(message("m2", 2), message("m3", 3), message("m4", 4), hasMore = true))
+        assertEquals(listOf("m1", "m2", "m3", "m4"), state.ids())
+        assertFalse("m1 is still the first one", state.histories.getValue(CHAT).hasMore)
+    }
+
+    @Test
+    fun loadingAgainLeavesNoGap() {
+        // m9 came as an event while the page was on its way
+        val state = empty.withHistory(CHAT, null, page(message("m1", 1), message("m2", 2)))
+            .withMessage(CHAT, message("m9", 9))
+        val again = state.withHistory(CHAT, null, page(message("m7", 7), message("m8", 8), hasMore = true))
+        assertEquals(listOf("m7", "m8", "m9"), again.ids())
+        assertTrue(again.histories.getValue(CHAT).hasMore)
+
+        // An older page that was asked for before that belongs nowhere now
+        assertEquals(again, again.withHistory(CHAT, "m1", page(message("m0", 0))))
+    }
+
+    @Test
+    fun whatWasReadStaysRead() {
+        val state = empty.withChat(chat(last = messageJson("m2", 2, from = "me")))
+            .withHistory(CHAT, null, page(message("m1", 1), message("m2", 2, from = "me")))
+            .withMineRead(CHAT)
+        assertTrue(state.chat(CHAT)!!.lastMessage!!.read)
+        assertEquals("only mine", listOf(false, true), state.histories.getValue(CHAT).messages.map { it.read })
+
+        val late = state.withMessage(CHAT, message("m2", 2, from = "me"))
+        assertEquals(listOf(false, true), late.histories.getValue(CHAT).messages.map { it.read })
+    }
+
+    @Test
+    fun switchingTheFeatureOffForgetsEverything() {
+        val state = empty.withSettings(AnonChatSettings(direct = true, random = false)).withChat(chat())
+        assertTrue(state.isOn)
+        val off = state.withFeatureOff()
+        assertFalse(off.isOn)
+        assertEquals(AnonChatState(feature = AnonChatFeature.OFF), off)
+    }
+
+    @Test
+    fun signingOutForgetsEverythingAndDropsLateAnswers() {
+        val store = AnonChatStore()
+        val session = store.state.value.session
+        assertTrue(store.change(session) { withChat(chat()) })
+        store.clear()
+        assertTrue(store.state.value.chats.isEmpty())
+        assertEquals(AnonChatFeature.UNKNOWN, store.state.value.feature)
+
+        assertFalse(store.change(session) { withChat(chat()) })
+        assertTrue(store.state.value.chats.isEmpty())
+    }
+}

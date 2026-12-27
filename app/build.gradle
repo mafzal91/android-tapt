@@ -171,6 +171,9 @@ dependencies {
     implementation 'androidx.camera:camera-video:1.5.3'
     implementation 'androidx.camera:camera-view:1.5.3'
 
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0'
+    testImplementation 'org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0'
+
     // 2026.08.00 and newer need compileSdk 37
     def composeBom = platform('androidx.compose:compose-bom:2026.06.01')
     implementation composeBom

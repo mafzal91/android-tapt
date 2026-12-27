@@ -1,0 +1,148 @@
+package com.linute.linute.AnonChat
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+/**
+ * Everything the app knows about anonymous chats, for all screens. It lives in memory only and
+ * must never be written anywhere: no preferences, files, saved state or logs.
+ *
+ * Answers and socket events can arrive in any order and more than once. Every change gives the
+ * same result either way.
+ */
+class AnonChatStore {
+
+    private val _state = MutableStateFlow(AnonChatState())
+    val state: StateFlow<AnonChatState> = _state.asStateFlow()
+
+    /**
+     * Changes the state, but only for the account that asked. [session] is the one from when the
+     * call was sent. After signing out, answers for the old account are dropped.
+     */
+    fun change(session: Int, change: AnonChatState.() -> AnonChatState): Boolean {
+        var kept = false
+        _state.update { state ->
+            kept = state.session == session
+            if (kept) state.change() else state
+        }
+        return kept
+    }
+
+    /** Forgets everything, when the account on this phone changes. */
+    fun clear() = _state.update { AnonChatState(session = it.session + 1) }
+}
+
+enum class AnonChatFeature { UNKNOWN, ON, OFF }
+
+data class AnonChatState(
+    /** Goes up each time someone signs out. */
+    val session: Int = 0,
+    val feature: AnonChatFeature = AnonChatFeature.UNKNOWN,
+    val settings: AnonChatSettings? = null,
+    /** The last one that was active first. */
+    val chats: List<AnonChat> = emptyList(),
+    /** The messages of the chats that were opened. */
+    val histories: Map<String, AnonHistory> = emptyMap(),
+    /** Chats I left. They are gone for good, even if an older answer still has them. */
+    val left: Set<String> = emptySet(),
+) {
+    /** Whether anything about anonymous chat may be shown. */
+    val isOn: Boolean get() = feature == AnonChatFeature.ON
+
+    override fun toString() = "AnonChatState"
+
+    fun chat(id: String): AnonChat? = chats.find { it.id == id }
+
+    fun withSettings(settings: AnonChatSettings) = copy(feature = AnonChatFeature.ON, settings = settings)
+
+    /** The server doesn't have the feature now. Nothing of it stays. */
+    fun withFeatureOff() = AnonChatState(session = session, feature = AnonChatFeature.OFF)
+
+    /** Adds a chat, or puts it in the place of the copy the app has. */
+    fun withChat(chat: AnonChat): AnonChatState = withChats(listOf(chat))
+
+    fun withChats(new: List<AnonChat>): AnonChatState {
+        val byId = chats.associateByTo(LinkedHashMap()) { it.id }
+        for (chat in new) {
+            if (chat.id in left) continue
+            val old = byId[chat.id]
+            if (old == null || !chat.isOlderThan(old)) byId[chat.id] = chat
+        }
+        return copy(chats = byId.values.sortedWith(compareByDescending<AnonChat> { it.lastActive }.thenByDescending { it.id }))
+    }
+
+    fun withoutChat(id: String) =
+        copy(chats = chats.filter { it.id != id }, histories = histories - id, left = left + id)
+
+    /**
+     * A new message, mine or theirs. Without an opened history only the row changes, because a
+     * lone message would look like the whole chat.
+     */
+    fun withMessage(id: String, message: AnonMessage): AnonChatState {
+        if (id in left) return this
+        val chat = chat(id)
+        val last = chat?.lastMessage
+        val newRow = when {
+            chat == null -> this
+            last == null || last < message -> withChat(chat.copy(lastMessage = message))
+            else -> this
+        }
+        val history = histories[id] ?: return newRow
+        return newRow.copy(histories = histories + (id to history.with(listOf(message))))
+    }
+
+    /** The newest messages, or older ones when [before] is the message they come before. */
+    fun withHistory(id: String, before: String?, page: AnonMessagePage): AnonChatState {
+        if (id in left) return this
+        val old = histories[id]
+        val new = when {
+            before == null -> (old ?: AnonHistory()).withNewest(page)
+            // The history was loaded again since, so there may be a gap now
+            old == null || old.messages.none { it.id == before } -> return this
+            else -> old.with(page.messages).copy(hasMore = page.hasMore)
+        }
+        return copy(histories = histories + (id to new))
+    }
+
+    /** The other person has read what I wrote. */
+    fun withMineRead(id: String): AnonChatState {
+        fun AnonMessage.seen() = if (mine) copy(read = true) else this
+        return copy(
+            chats = chats.map { if (it.id == id) it.copy(lastMessage = it.lastMessage?.seen()) else it },
+            histories = histories.mapValues { (chat, history) ->
+                if (chat == id) history.copy(messages = history.messages.map { it.seen() }) else history
+            },
+        )
+    }
+}
+
+/** The messages of one chat, oldest first and without gaps. */
+data class AnonHistory(val messages: List<AnonMessage> = emptyList(), val hasMore: Boolean = false) {
+
+    override fun toString() = "AnonHistory"
+
+    /** Adds messages that aren't there yet. One that was read stays read. */
+    fun with(new: List<AnonMessage>): AnonHistory {
+        val byId = messages.associateByTo(HashMap()) { it.id }
+        for (message in new) {
+            val wasRead = byId[message.id]?.read == true
+            byId[message.id] = if (wasRead) message.copy(read = true) else message
+        }
+        return copy(messages = byId.values.sorted())
+    }
+
+    /**
+     * The newest page, loaded again. If it doesn't reach back to what is here, messages in between
+     * are missing, so the older ones go and are loaded again when someone scrolls up.
+     */
+    fun withNewest(page: AnonMessagePage): AnonHistory {
+        val oldest = page.messages.minOrNull()
+        val all = with(page.messages)
+        if (oldest == null || messages.any { it.id == oldest.id }) {
+            return if (page.hasMore) all else all.copy(hasMore = false)
+        }
+        return AnonHistory(all.messages.filter { it >= oldest }, page.hasMore)
+    }
+}
