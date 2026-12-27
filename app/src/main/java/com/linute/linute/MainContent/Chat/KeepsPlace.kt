@@ -22,6 +22,7 @@ class KeepsPlace private constructor(
     private var isAtNewest = true
     private var first = 0
     private var offset = 0
+    private var isMoving = false
 
     override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
         // It is 0 when only the layout changed, and then the old place still counts
@@ -33,16 +34,19 @@ class KeepsPlace private constructor(
         oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int,
     ) {
         if (bottom - top == oldBottom - oldTop) return remember()
-        val position = if (isAtNewest) manager.itemCount - 1 else first
-        val offset = if (isAtNewest) null else offset
+        if (isMoving) return
+        isMoving = true
         // Not in the middle of a layout
         list.post {
-            if (offset == null) manager.scrollToPosition(position)
-            else manager.scrollToPositionWithOffset(position, offset)
+            isMoving = false
+            if (isAtNewest) manager.scrollToPosition(manager.itemCount - 1)
+            else manager.scrollToPositionWithOffset(first, offset)
         }
     }
 
     private fun remember() {
+        // The keyboard can change the height more than once. Until the list has moved, it is not in its place.
+        if (isMoving) return
         val last = manager.findViewByPosition(manager.itemCount - 1)
         isAtNewest = manager.itemCount == 0 || last != null && edges.getDecoratedEnd(last) <= edges.endAfterPadding
         first = manager.findFirstVisibleItemPosition()

@@ -192,6 +192,29 @@ public class ChatListTest {
         assertEquals(lastRow(), lastVisible());
     }
 
+    /** On a phone the height can change more than once before the list has moved. */
+    @Test
+    public void alsoWhenTheKeyboardOpensInSteps() throws Exception {
+        open(30);
+        View chat = mChat.getView();
+        int height = chat.getHeight();
+        layOut(chat, height * 3 / 4);
+        layOut(chat, height * 3 / 4);
+        layOut(chat, height / 2);
+
+        setHeight(height / 2);
+        assertEquals(lastRow(), lastVisible());
+    }
+
+    /** Right away, before anything that was posted runs. */
+    private static void layOut(View view, int height) {
+        view.requestLayout();
+        view.findViewById(R.id.chat_list).requestLayout();
+        view.measure(View.MeasureSpec.makeMeasureSpec(view.getWidth(), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        view.layout(view.getLeft(), view.getTop(), view.getRight(), view.getTop() + height);
+    }
+
     @Test
     public void whoReadsOlderMessagesStaysThere() throws Exception {
         open(30);
