@@ -452,4 +452,77 @@ class AnonChatScreenTest {
         waitForText("This chat ended.")
         noText("half a thought")
     }
+
+    private fun comeBack() {
+        rule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+    }
+
+    @Test
+    fun messagesThatDidNotLoadAreNotRead() {
+        chat.messages = listOf(messageJson(read = true))
+        open()
+        waitForText(SECRET_TEXT)
+        chat.add(messageJson("m2", 2, text = "new"))
+        chat.fails = { it.method == "GET" && it.url.encodedPath.endsWith("/messages") }
+        comeBack()
+        waitForText("Try again")
+        waitForNoCalls()
+        rule.waitForIdle()
+        assertEquals(1, AnonChats.store.state.value.chat(CHAT)!!.unread)
+        // One more comes by itself, and the one before it is still missing
+        AnonChats.store.change(AnonChats.store.state.value.session) {
+            withChat(chat(last = messageJson("m3", 3)).copy(unread = 2)).withMessage(CHAT, message("m3", 3))
+        }
+        rule.waitForIdle()
+        waitForNoCalls()
+        assertEquals("nobody saw it", 0, chat.sent("POST", "/read").size)
+
+        chat.fails = { false }
+        rule.onNodeWithText("Try again").performClick()
+        waitForText("new")
+        waitFor { chat.sent("POST", "/read").isNotEmpty() }
+    }
+
+    @Test
+    fun aYesAfterLeavingTheScreenReadsNothing() {
+        chat.status = "requested"
+        open()
+        waitForText("Sure, let's talk")
+        val answer = server.answer
+        val go = java.util.concurrent.CountDownLatch(1)
+        server.answer = { request ->
+            if (request.url.encodedPath.endsWith("/accept")) go.await(10, java.util.concurrent.TimeUnit.SECONDS)
+            answer(request)
+        }
+        rule.onNodeWithText("Sure, let's talk").performClick()
+        rule.runOnUiThread { rule.activity.addFragmentToContainer(androidx.fragment.app.Fragment()) }
+        rule.waitForIdle()
+        go.countDown()
+        waitFor { AnonChats.store.state.value.chat(CHAT)!!.status == AnonChatStatus.OPEN }
+        waitForNoCalls()
+        assertEquals(0, chat.sent("POST", "/read").size)
+    }
+
+    @Test
+    fun aReadThatFindsTheFeatureOffClosesTheChat() {
+        val answer = server.answer
+        server.answer = { if (it.url.encodedPath.endsWith("/read")) FakeAnonServer.OFF else answer(it) }
+        open()
+        waitFor { chat.sent("POST", "/read").isNotEmpty() && isClosed }
+    }
+
+    @Test
+    fun theRecentAppsDoNotShowIt() {
+        assertTrue(rule.activity.isInRecents)
+        open()
+        waitForText(SECRET_TEXT)
+        assertFalse(rule.activity.isInRecents)
+        comeBack()
+        assertFalse(rule.activity.isInRecents)
+        assertEquals("screenshots still work", 0, rule.activity.window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        rule.runOnUiThread { rule.activity.supportFragmentManager.popBackStackImmediate() }
+        rule.waitForIdle()
+        assertTrue(rule.activity.isInRecents)
+    }
 }

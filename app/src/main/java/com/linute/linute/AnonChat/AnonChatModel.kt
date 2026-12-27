@@ -13,6 +13,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -123,14 +124,15 @@ class AnonChatModel(app: Application, saved: SavedStateHandle) : AndroidViewMode
 
     /**
      * Tells the server that I read the messages, for as long as it runs. Run it only while the chat
-     * is on the screen. The other person sees it, so it waits until the chat is accepted.
+     * is on the screen. The other person sees it, so it waits until the chat is accepted, and until
+     * the messages are loaded: after a failure, the new ones may not be among those on the screen.
      */
-    suspend fun markRead() = store.state
-        .map { state ->
-            state.chat(id)
-                ?.takeIf { it.status == AnonChatStatus.OPEN && it.unread > 0 && id in state.histories }
-                ?.let { it.unread to it.lastMessage?.id }
-        }
+    suspend fun markRead() = combine(store.state, _page) { state, page ->
+        state.chat(id)
+            ?.takeIf { it.status == AnonChatStatus.OPEN && it.unread > 0 && id in state.histories }
+            ?.takeIf { !page.loading && !page.loadFailed }
+            ?.let { it.unread to it.lastMessage?.id }
+    }
         .distinctUntilChanged()
         .collect { if (it != null) chats.read(id) }
 

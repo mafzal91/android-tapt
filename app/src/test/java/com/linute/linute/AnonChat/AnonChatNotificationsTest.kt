@@ -20,6 +20,7 @@ import com.linute.linute.R
 import com.linute.linute.UtilsAndHelpers.LinuteConstants
 import com.linute.linute.UtilsAndHelpers.Utils
 import java.io.File
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -187,5 +188,38 @@ class AnonChatNotificationsTest {
             assertNull(next.extras)
         }
         assertNull("and nothing else", shadowOf(share).nextStartedActivity)
+    }
+
+    private fun answered(status: Int, body: String) {
+        server.reply(status, body)
+        runBlocking { AnonChats(server.context).loadSettings() }
+    }
+
+    @Test
+    fun theyGoWithTheFeatureAndAfterABan() {
+        for (answer in listOf(FakeAnonServer.OFF, FakeAnonServer.Reply(403, "{}"), FakeAnonServer.Reply(410, "{}"))) {
+            AnonChats.store.clear()
+            push()
+            assertEquals(1, shown.size)
+            answered(answer.status, answer.body)
+            assertTrue("${answer.status}", shown.isEmpty())
+            push()
+            assertTrue("a late one after ${answer.status}", shown.isEmpty())
+        }
+    }
+
+    @Test
+    fun aLateOneForAChatThatIsOverIsLeftOut() {
+        fun knowing(change: AnonChatState.() -> AnonChatState) {
+            AnonChats.store.clear()
+            AnonChats.store.change(AnonChats.store.state.value.session) { withFeatureOn().withChat(chat()).change() }
+            push()
+        }
+        knowing { withChat(chat(status = "ended")) }
+        assertTrue(shown.isEmpty())
+        knowing { withoutChat(CHAT) }
+        assertTrue(shown.isEmpty())
+        knowing { this }
+        assertEquals(1, shown.size)
     }
 }

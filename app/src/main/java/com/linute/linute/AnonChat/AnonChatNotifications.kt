@@ -47,6 +47,8 @@ object AnonChatNotifications {
         if (chat.isEmpty() || text.isEmpty() || !account.getBoolean("isLoggedIn", false)) return
         // Sent just before the app came back
         if (AnonChats.onScreen == chat) return
+        // Sent before the app heard that the chat is over, or the whole feature
+        if (!AnonChats.store.state.value.canHaveNews(chat)) return
 
         val notification = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_stat_untitled_4_01)
@@ -86,7 +88,7 @@ object AnonChatNotifications {
     /** The chat is on the screen now. */
     fun remove(context: Context, chat: String) = NotificationManagerCompat.from(context).cancel(chat, ID)
 
-    /** They belong to the account that is signing out. */
+    /** When the account signs out or is banned, or the feature goes away. */
     fun removeAll() {
         val manager = app?.getSystemService(NotificationManager::class.java) ?: return
         manager.activeNotifications.filter { it.tag != null && it.id == ID }.forEach { manager.cancel(it.tag, ID) }

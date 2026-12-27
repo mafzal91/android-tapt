@@ -61,6 +61,8 @@ data class AnonChatState(
     val out: List<String> = emptyList(),
     /** Goes up with each doubt. An answer to an older question settles nothing. */
     val doubts: Int = 0,
+    /** How often I blocked or unblocked someone in each chat. An older answer doesn't undo that. */
+    val blocks: Map<String, Int> = emptyMap(),
     /** Goes up when something may have been missed, so whatever is on the screen loads again. */
     val missed: Int = 0,
     /** The socket is gone, and the other person can say yes to my offer without a word of it here. */
@@ -74,6 +76,11 @@ data class AnonChatState(
     override fun toString() = "AnonChatState"
 
     fun chat(id: String): AnonChat? = chats.find { it.id == id }
+
+    /** Whether a push about this chat may be shown. The app may know nothing yet when one comes. */
+    fun canHaveNews(id: String): Boolean =
+        feature != AnonChatFeature.OFF && feature != AnonChatFeature.LOCKED &&
+            id !in left && chat(id)?.status != AnonChatStatus.ENDED
 
     /**
      * Whether I may be told that I'm wearing a mask here, and write as if I were. A mask that came
@@ -95,9 +102,9 @@ data class AnonChatState(
     fun withMissedEvents(offline: Boolean) =
         copy(sure = emptySet(), doubts = doubts + 1, missed = missed + 1, offline = offline)
 
-    /** A chat from an answer to a question that was asked when there were [doubtsThen]. */
-    fun withAnswer(chat: AnonChat, doubtsThen: Int) =
-        withChat(chat).let { if (doubts == doubtsThen) it.copy(sure = it.sure + chat.id) else it }
+    /** A chat from an answer. [before] is the state from when the question was asked. */
+    fun withAnswer(chat: AnonChat, before: AnonChatState) =
+        withChats(listOf(chat), before).let { if (doubts == before.doubts) it.copy(sure = it.sure + chat.id) else it }
 
     /** The server answered one of the feature's own calls. */
     fun withFeatureOn() = copy(feature = AnonChatFeature.ON)
@@ -113,33 +120,35 @@ data class AnonChatState(
     /** Adds a chat, or puts it in the place of the copy the app has. */
     fun withChat(chat: AnonChat): AnonChatState = withChats(listOf(chat))
 
-    fun withChats(new: List<AnonChat>): AnonChatState {
+    /** @param before the state from when these were asked for */
+    fun withChats(new: List<AnonChat>, before: AnonChatState = this): AnonChatState {
         val byId = chats.associateByTo(LinkedHashMap()) { it.id }
         for (chat in new) {
             if (chat.id in left) continue
             val old = byId[chat.id]
-            if (old == null || !chat.isOlderThan(old)) byId[chat.id] = chat
+            if (old != null && chat.isOlderThan(old)) continue
+            byId[chat.id] = if (old == null || blocks[chat.id] == before.blocks[chat.id]) chat else chat.copy(blocked = old.blocked)
         }
         return copy(chats = byId.values.sortedWith(compareByDescending<AnonChat> { it.lastActive }.thenByDescending { it.id }))
     }
 
     /**
      * The start of the list, loaded again. A chat that should be on this page and isn't was left on
-     * another phone. [before] is the list from when the call was sent: whatever came or changed
+     * another phone. [before] is the state from when the call was sent: whatever came or changed
      * since then is newer than this page and stays.
      */
-    fun withFirstPage(page: AnonChatPage, before: List<AnonChat>): AnonChatState {
+    fun withFirstPage(page: AnonChatPage, before: AnonChatState): AnonChatState {
         val here = page.chats.mapTo(HashSet()) { it.id }
         val isAll = page.skip + page.limit >= page.totalCount
         val end = if (isAll) Long.MIN_VALUE else page.chats.lastOrNull()?.lastActive ?: Long.MAX_VALUE
-        val gone = chats.filter { it.lastActive > end && it.id !in here && it in before }
+        val gone = chats.filter { it.lastActive > end && it.id !in here && it in before.chats }
         return withFeatureOn()
             .copy(
                 chats = chats - gone.toSet(),
                 histories = histories - gone.map { it.id }.toSet(),
                 sure = sure - gone.map { it.id }.toSet(),
             )
-            .withChats(page.chats)
+            .withChats(page.chats, before)
     }
 
     fun withoutChat(id: String) =
@@ -148,6 +157,7 @@ data class AnonChatState(
     /** I blocked or unblocked them. Both leave the chat ended. */
     fun withBlocked(id: String, blocked: Boolean) = copy(
         chats = chats.map { if (it.id == id) it.copy(status = AnonChatStatus.ENDED, blocked = blocked, unread = 0) else it },
+        blocks = blocks + (id to (blocks[id] ?: 0) + 1),
     )
 
     /**
@@ -180,9 +190,12 @@ data class AnonChatState(
         return copy(histories = histories + (id to new))
     }
 
-    /** The other person has read what I wrote. */
-    fun withMineRead(id: String): AnonChatState {
-        fun AnonMessage.seen() = if (mine) copy(read = true) else this
+    /**
+     * The other person has read what I wrote, up to [last]. That is the chat's last message as the
+     * server told it, and what I sent since may still be unread.
+     */
+    fun withMineRead(id: String, last: AnonMessage): AnonChatState {
+        fun AnonMessage.seen() = if (mine && this <= last) copy(read = true) else this
         return copy(
             chats = chats.map { if (it.id == id) it.copy(lastMessage = it.lastMessage?.seen()) else it },
             histories = histories.mapValues { (chat, history) ->
