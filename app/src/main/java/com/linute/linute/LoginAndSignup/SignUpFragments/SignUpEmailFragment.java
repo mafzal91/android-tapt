@@ -165,9 +165,18 @@ public class SignUpEmailFragment extends BaseSignUpFragment {
                     //Log.d(TAG, "onResponse: "+response.body().string());
                     if (response.code() == 200) { //email was good
                         response.body().close();
-                        mSignUpInfo.setEmail(email);
-                        mSignUpInfo.setPassword(password);
-                        getPinCode();
+                        if (getActivity() == null) return;
+                        getActivity().runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                // Left this screen while the check was running. By now the sign-up
+                                // can be about another address.
+                                if (!isAdded()) return;
+                                mSignUpInfo.setEmail(email);
+                                mSignUpInfo.setPassword(password);
+                                getPinCode();
+                            }
+                        });
                     } else if (response.code() == 404) { //another error
                         response.body().close();
                         if (getActivity() != null) {

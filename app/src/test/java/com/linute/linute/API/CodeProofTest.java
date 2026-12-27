@@ -16,6 +16,7 @@ import android.widget.ViewFlipper;
 import androidx.fragment.app.Fragment;
 
 import com.linute.linute.LoginAndSignup.PreLoginActivity;
+import com.linute.linute.LoginAndSignup.SignUpFragments.SignUpEmailFragment;
 import com.linute.linute.LoginAndSignup.SignUpFragments.SignUpInfo;
 import com.linute.linute.LoginAndSignup.SignUpFragments.SignUpParentFragment;
 import com.linute.linute.LoginAndSignup.SignUpFragments.SignUpPinFragment;
@@ -40,6 +41,7 @@ import org.robolectric.shadows.ShadowToast;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
 
 import okhttp3.Request;
 
@@ -158,6 +160,17 @@ public class CodeProofTest {
     }
 
     @Test
+    public void theEmailThatWasConfirmedIsSavedAndNotWhatIsInTheField() throws Exception {
+        Activity activity = changeEmail(RIGHT);
+        ((EditText) activity.findViewById(R.id.changeemail_text)).setText("other@tapt.test");
+        mServer.answer(200, ACCOUNT);
+        saveEmail(activity);
+
+        mServer.assertSent("PUT", "users/me/", "{\"email\":\"new@tapt.test\",\"proof\":\"" + PROOF + "\"}");
+        waitFor("the end", activity::isFinishing);
+    }
+
+    @Test
     public void aStaleProofForTheEmailSaysSo() throws Exception {
         Activity activity = changeEmail(RIGHT);
         mServer.answer(412, REFUSED);
@@ -206,6 +219,16 @@ public class CodeProofTest {
     }
 
     @Test
+    public void thePhoneNumberThatWasConfirmedIsSavedAndNotWhatIsInTheField() throws Exception {
+        FakeServer.preferences().edit().putString("phone", "+15555550199").commit();
+        Activity activity = changePhone(RIGHT, 200, ACCOUNT);
+
+        assertEquals("+15555550199", ((EditText) activity.findViewById(R.id.changePhone_phone)).getText().toString());
+        mServer.assertSent("PUT", "users/me/", "{\"phone\":\"+15555550123\",\"proof\":\"" + PROOF + "\"}");
+        waitFor("the end", activity::isFinishing);
+    }
+
+    @Test
     public void withoutAProofThePhoneNumberIsSavedAsBefore() throws Exception {
         Activity activity = changePhone("{\"confirm\":true}", 200, ACCOUNT);
 
@@ -238,7 +261,7 @@ public class CodeProofTest {
     private SignUpParentFragment mSteps;
     private SignUpInfo mInfo;
 
-    private void enterSignUpCode(String confirmed) throws Exception {
+    private void startSignUp() {
         FakeServer.preferences().edit().clear().commit();
         mInfo = new SignUpInfo();
         mInfo.setEmail("new@tapt.test");
@@ -249,6 +272,10 @@ public class CodeProofTest {
         mSteps = SignUpParentFragment.newInstance(mInfo);
         mSignUp.addFragment(mSteps);
         mSignUp.getSupportFragmentManager().executePendingTransactions();
+    }
+
+    private void enterSignUpCode(String confirmed) throws Exception {
+        startSignUp();
         mSteps.addFragment(SignUpPinFragment.newInstance(), SignUpPinFragment.TAG);
         mSteps.getChildFragmentManager().executePendingTransactions();
         checkSignUpCode(confirmed);
@@ -289,6 +316,58 @@ public class CodeProofTest {
         assertEquals("new@tapt.test", account.getString("email"));
         waitFor("the end", mSignUp::isFinishing);
         assertNull("forgotten when the account exists", mInfo.getProof());
+    }
+
+    private void enterEmail(String email) {
+        SignUpEmailFragment screen = new SignUpEmailFragment();
+        mSteps.addFragment(screen, "email");
+        mSteps.getChildFragmentManager().executePendingTransactions();
+        screen.checkEmail(email, "secret");
+    }
+
+    private void arrive(CountDownLatch answer) throws Exception {
+        answer.countDown();
+        waitFor("the end of the call", mServer::isDone);
+        shadowOf(Looper.getMainLooper()).idle();
+    }
+
+    @Test
+    public void aLateAnswerForAnEarlierEmailChangesNothing() throws Exception {
+        startSignUp();
+        CountDownLatch late = mServer.lateAnswer(200, "{}");
+        enterEmail("old@tapt.test");
+        mServer.next();
+        mSteps.backPressed();
+
+        enterEmail("new@tapt.test");
+        step(SignUpPinFragment.TAG);
+        mServer.next(); // may it sign up
+        mServer.next(); // the code
+        arrive(late);
+        mServer.assertNothingMore();
+        assertEquals("new@tapt.test", mInfo.getEmail());
+
+        checkSignUpCode(RIGHT_AT_SIGN_UP);
+        JSONObject account = finish(200, ACCOUNT);
+        assertEquals("new@tapt.test", account.getString("email"));
+        assertEquals(PROOF, account.getString("proof"));
+        waitFor("the end", mSignUp::isFinishing);
+    }
+
+    @Test
+    public void aProofThatComesAfterGoingBackIsNotKept() throws Exception {
+        startSignUp();
+        mSteps.addFragment(SignUpPinFragment.newInstance(), SignUpPinFragment.TAG);
+        View screen = step(SignUpPinFragment.TAG);
+        ((EditText) screen.findViewById(R.id.pincode)).setText("1234");
+        CountDownLatch late = mServer.lateAnswer(200, RIGHT_AT_SIGN_UP);
+        screen.findViewById(R.id.confirm).performClick();
+        mServer.next();
+        mSteps.backPressed();
+        mSteps.getChildFragmentManager().executePendingTransactions();
+        arrive(late);
+        assertNull(mInfo.getProof());
+        assertNull(mSteps.getChildFragmentManager().findFragmentByTag(SignUpProfilePicture.TAG));
     }
 
     @Test

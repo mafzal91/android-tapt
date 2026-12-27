@@ -28,6 +28,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.TreeMap;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
@@ -79,6 +80,7 @@ public class FakeServer extends ExternalResource {
             mRequests.add(chain.request());
             Object[] answer = mAnswers.poll();
             if (answer == null) answer = new Object[]{200, "{}"};
+            if (answer.length > 2) await((CountDownLatch) answer[2]);
             return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
                     .code((int) answer[0]).message("")
                     .body(ResponseBody.create((String) answer[1], MediaType.get("application/json"))).build();
@@ -120,6 +122,26 @@ public class FakeServer extends ExternalResource {
     /** The answer to the next request that has none yet. Without one it is 200 and "{}". */
     void answer(int status, String body) {
         mAnswers.add(new Object[]{status, body});
+    }
+
+    /** The same, but it only arrives after the countdown. */
+    CountDownLatch lateAnswer(int status, String body) {
+        CountDownLatch arrives = new CountDownLatch(1);
+        mAnswers.add(new Object[]{status, body, arrives});
+        return arrives;
+    }
+
+    private static void await(CountDownLatch arrives) throws IOException {
+        try {
+            if (!arrives.await(10, TimeUnit.SECONDS)) throw new IOException("the answer never came");
+        } catch (InterruptedException e) {
+            throw new IOException(e);
+        }
+    }
+
+    /** Whether the app has dealt with every answer, apart from what it left for the main thread. */
+    boolean isDone() {
+        return API_Methods.CLIENT.dispatcher().runningCallsCount() == 0;
     }
 
     Request next() throws InterruptedException {
