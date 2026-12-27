@@ -99,7 +99,13 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
 
         //doesn't post notifications if user is logged out
         SharedPreferences pref = getSharedPreferences(LinuteConstants.SHARED_PREF_NAME, MODE_PRIVATE);
-        if (pref.getString("userID", null) == null) {
+        String me = pref.getString("userID", null);
+        if (me == null) {
+            return;
+        }
+        // The server says whose it is. An older one doesn't.
+        if (data.containsKey("to")
+                && !(me.equals(data.getString("to")) && pref.getBoolean("isLoggedIn", false))) {
             return;
         }
 
