@@ -148,12 +148,16 @@ object API_Methods {
     @Suppress("UNCHECKED_CAST")
     private fun headersOf(headers: Map<String, String?>): Headers = (headers as Map<String, String>).toHeaders()
 
+    /** How a request says which login it is for. */
+    @JvmStatic
+    fun authorization(token: String): String = "Basic " + Utils.encode_base64(token)
+
     // returns main header containing: Content-Type and authorizationDevice
     @JvmStatic
     fun getMainHeader(token: String): HashMap<String, String?> {
         val header = HashMap<String, String?>()
         header["Content-Type"] = Utils.CONTENT_TYPE
-        header["authorization"] = "Basic " + Utils.encode_base64(token)
+        header["authorization"] = authorization(token)
         header["User-Agent"] = "Ver [$VERSION] UserID [$USER_ID] Android"
         header["UUID"] = try {
             DeviceInfoSingleton.getInstance(null).udid

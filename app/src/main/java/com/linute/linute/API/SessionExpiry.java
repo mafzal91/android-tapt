@@ -17,12 +17,14 @@ import org.json.JSONObject;
 import java.io.IOException;
 
 import okhttp3.Interceptor;
+import okhttp3.Request;
 import okhttp3.Response;
 
 /**
  * Login tokens expire after 7 days. The server then answers REST calls with
  * 401 and rejects the socket handshake with a TOKEN_EXPIRED or TOKEN_INVALID
- * code. Either one logs the user out and returns to the login screen.
+ * code. Either one logs the user out and returns to the login screen, unless a
+ * REST call was still for an earlier login.
  */
 public final class SessionExpiry {
 
@@ -47,12 +49,24 @@ public final class SessionExpiry {
         @Override
         public Response intercept(Chain chain) throws IOException {
             Response response = chain.proceed(chain.request());
-            if (response.code() == 401) {
+            if (response.code() == 401 && isForThisLogin(chain.request())) {
                 expire();
             }
             return response;
         }
     };
+
+    /**
+     * An answer can come long after someone signed out and into another account, for example to a
+     * post that waited for a connection. The new login has nothing to do with it.
+     */
+    private static boolean isForThisLogin(Request request) {
+        if (sAppContext == null) return false;
+        String token = sAppContext.getSharedPreferences(LinuteConstants.SHARED_PREF_NAME, Context.MODE_PRIVATE)
+                .getString("userToken", null);
+        // OkHttp drops the space at the end when there is no token
+        return API_Methods.authorization(token == null ? "" : token).trim().equals(request.header("authorization"));
+    }
 
     /**
      * Whether a socket connect_error argument is the server refusing the login
