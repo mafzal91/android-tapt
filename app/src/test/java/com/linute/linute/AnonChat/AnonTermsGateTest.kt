@@ -62,7 +62,7 @@ class AnonTermsGateTest {
         val client = AnonChatClient(server.context)
         val gate = AnonTermsGate(client, this)
 
-        fun say(): Deferred<AnonAnswer<AnonMessage>> = async { gate.run { client.say(CHAT, "hi") } }
+        fun say(): Deferred<AnonAnswer<AnonMessage>> = async { gate.run { client.say(CHAT, AnonOutgoing("hi"), revealed = false) } }
 
         suspend fun shown(check: (State.Shown) -> Boolean = { true }) =
             gate.state.first { it is State.Shown && check(it) } as State.Shown

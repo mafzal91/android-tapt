@@ -109,7 +109,7 @@ class AnonRandomTest {
         tap("Send it")
         waitFor { isInChat }
         val body = JSONObject(FakeAnonServer.bodyOf(asks.single()))
-        assertEquals(setOf("random", "text"), body.keys().asSequence().toSet())
+        assertEquals(setOf("random", "text", "revealed", "sendId"), body.keys().asSequence().toSet())
         assertEquals(true, body.get("random"))
         waitForText("Sent. If they say yes, you can keep talking.")
     }
@@ -148,20 +148,11 @@ class AnonRandomTest {
     }
 
     @Test
-    fun aLostAnswerLooksForTheChatFirst() {
-        onAsk = { arrive(); null }
+    fun aLostAnswerIsAskedForAgain() {
+        onAsk = { arrive(); onAsk = { Reply(201, chats.first().toString()) }; null }
         tap("Send it")
         waitFor { isInChat }
-        assertEquals(1, asks.size)
-    }
-
-    @Test
-    fun anotherChatIsNotTakenForIt() {
-        chats = listOf(random("1", "something else"), chatJson("2", "requested", "starter", last = messageJson(from = "me", text = text)))
-        onAsk = { null }
-        tap("Send it")
-        waitForText("Didn't send. Try again.")
-        assertFalse(isInChat)
+        assertEquals("the same request", 1, asks.map { FakeAnonServer.bodyOf(it) }.toSet().size)
     }
 
     @Test
@@ -174,56 +165,5 @@ class AnonRandomTest {
         waitForText("Count me in")
         rule.onNodeWithText("Count me in").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Send it").performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun aLostRequestThatWasAlreadyAnsweredIsFound() {
-        onAsk = {
-            chats = listOf(random(CHAT, text).put("status", "open").put("lastMessage", messageJson("a", 3, text = "hey you")))
-            null
-        }
-        messages = listOf(messageJson("a", 3, text = "hey you"), messageJson("q", from = "me", text = text))
-        tap("Send it")
-        waitFor { isInChat }
-    }
-
-    @Test
-    fun aRequestThatArrivesAfterTheAppLookedIsNotSentTwice() {
-        onAsk = { null }
-        tap("Send it")
-        waitForText("Didn't send. Try again.")
-        arrive()
-        tap("Send it")
-        waitFor { isInChat }
-        assertEquals(1, asks.size)
-    }
-
-    /** One that the app hasn't seen: 20 newer chats are before it in the list. */
-    private fun withAnOldOneFurtherDown() {
-        chats = (1..20).map { chatJson("n$it", last = messageJson(minute = 30)) } +
-            random("old", text).put("date", "2026-12-20T09:00:00.000Z")
-    }
-
-    @Test
-    fun anOldRequestWithTheSameWordsIsNotTakenForIt() {
-        withAnOldOneFurtherDown()
-        onAsk = { null }
-        tap("Send it")
-        waitForText("Didn't send. Try again.")
-        assertFalse(isInChat)
-        tap("Send it")
-        waitFor { asks.size == 2 }
-        waitForText("Didn't send. Try again.")
-        assertFalse(isInChat)
-    }
-
-    @Test
-    fun theNewOneIsFoundBesideAnOldOneWithTheSameWords() {
-        withAnOldOneFurtherDown()
-        onAsk = { chats = listOf(random(CHAT, text).put("date", "2026-12-26T23:00:00.000Z")) + chats; null }
-        tap("Send it")
-        waitFor { isInChat }
-        val open = rule.activity.supportFragmentManager.fragments.filterIsInstance<AnonChatFragment>().single()
-        assertEquals(CHAT, open.chat)
     }
 }

@@ -15,10 +15,12 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import okhttp3.Request
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -183,7 +185,7 @@ class AnonRevealTest {
         tap("Swap names")
         assertTrue(isThere(swapNote))
         assertFalse("it is their offer, not mine", isThere("Offer to swap names?") || isThere("Make the offer"))
-        assertEquals(0, calls("POST", "reveal-offer"))
+        assertEquals(0, calls("POST", "accept"))
         answer("Masks off")
         waitForText("They can see it's you")
         waitForText(SECRET_NAME)
@@ -197,28 +199,27 @@ class AnonRevealTest {
         waitForText("Swap names")
         assertActions("Take my mask off", "Swap names")
         assertTrue(isThere("🕵️ You're wearing a mask"))
-        assertEquals(0, calls("POST", "reveal-offer") + calls("POST", "reveal"))
+        assertEquals(0, calls("POST", "accept") + calls("POST", "reveal"))
     }
 
     @Test
-    fun twoOffersAtTheSameMomentAreAYesFromBoth() {
+    fun ofTwoOffersAtTheSameMomentTheSecondIsAQuestion() {
         open()
         tap("Swap names")
         chat.offer = "theirs" // it reached the server first, and no event has come yet
         answer("Make the offer")
-        waitForText(SECRET_NAME)
-        assertTrue(isThere("They can see it's you"))
-        assertActions()
-        assertFalse(isThere("You offered to swap names"))
-        waitForText("You took your mask off 🎭")
-        waitForText("$SECRET_NAME took their mask off 🎭")
+        waitForText(asked)
+        assertFalse(isThere(swapNote))
+        assertActions(asked, "Swap names", "Not now")
+        assertTrue("nobody said yes to it", isThere(mask))
+        assertFalse(chat.revealed || chat.meRevealed)
     }
 
     @Test
     fun aNewOfferClosesTheQuestionAboutMine() {
         open()
         tap("Swap names")
-        changed { copy(revealOffer = AnonRevealOffer.THEIRS) }
+        changed { copy(revealOffer = AnonRevealOffer.THEIRS, offerId = "new") }
         assertFalse(isThere(swapNote))
         assertActions(asked, "Swap names", "Not now")
     }
@@ -227,22 +228,85 @@ class AnonRevealTest {
     fun anOfferTheyTookBackClosesTheQuestion() {
         open("theirs")
         tap("Swap names")
-        changed { copy(revealOffer = AnonRevealOffer.NONE) }
+        changed { copy(revealOffer = AnonRevealOffer.NONE, offerId = null) }
         assertFalse(isThere(swapNote))
-        assertEquals(0, calls("POST", "reveal-offer"))
+        assertEquals(0, calls("POST", "accept"))
     }
 
     @Test
-    fun aYesThatComesTooLateDoesNotStayAsMyOffer() {
+    fun aYesThatComesTooLateMakesNoOffer() {
         open("theirs")
         tap("Swap names")
         chat.offer = "none" // taken back, and no event has come yet
         answer("Masks off")
-        waitFor { calls("DELETE", "reveal-offer") == 1 }
         waitFor { !isThere(swapNote) }
+        waitForText(mask)
         assertActions("Take my mask off", "Swap names")
         assertEquals("none", chat.offer)
-        assertTrue(isThere("🕵️ You're wearing a mask"))
+        assertEquals(1, calls("POST", "accept"))
+    }
+
+    @Test
+    fun aYesIsOnlyToTheOfferItWasAskedFor() {
+        open("theirs")
+        tap("Swap names")
+        chat.offer = "none"
+        chat.offer = "theirs" // taken back and made again
+        answer("Masks off")
+        waitFor { !isThere(swapNote) }
+        waitForText(mask)
+        assertActions(asked, "Swap names", "Not now")
+        assertFalse(chat.revealed || chat.meRevealed)
+
+        tap("Swap names")
+        answer("Masks off")
+        waitForText("They can see it's you")
+    }
+
+    @Test
+    fun aYesNeverGoesToAnOfferThatCameAfterTheQuestion() {
+        open("theirs")
+        val theirs = chat.offerId
+        rule.runOnUiThread {
+            val screen = rule.activity.supportFragmentManager.fragments.filterIsInstance<AnonChatFragment>().single()
+            val model = ViewModelProvider(screen)[AnonChatModel::class.java]
+            model.ask(AnonChatStep.ACCEPT_SWAP)
+            // Both before the screen could close the question
+            AnonChats.store.change(AnonChats.store.state.value.session) { withChat(chat(CHAT)!!.copy(offerId = "newer")) }
+            model.confirm()
+        }
+        waitFor { calls("POST", "accept") == 1 }
+        val yes = JSONObject(FakeAnonServer.bodyOf(chat.sent("POST", "/accept").single()))
+        assertEquals(theirs, yes.getString("offer"))
+    }
+
+    @Test
+    fun anotherOfferClosesTheQuestion() {
+        open("theirs")
+        tap("Swap names")
+        changed { copy(offerId = "another") }
+        assertFalse(isThere(swapNote))
+        assertActions(asked, "Swap names", "Not now")
+    }
+
+    @Test
+    fun aYesWithoutAnAnswerIsSentAgain() {
+        open("theirs")
+        tap("Swap names")
+        chat.loses = { it.url.encodedPath.endsWith("/accept") }
+        chat.fails = { it.method == "GET" }
+        answer("Masks off")
+        waitForText(rule.activity.getString(com.linute.linute.R.string.error_communicating_server))
+        assertTrue(isThere(swapNote))
+        assertFalse("nobody knows", isThere(mask))
+
+        chat.loses = { false }
+        answer("Masks off") // OFFER_CHANGED, with both of us seen
+        waitForText("They can see it's you")
+        assertFalse(isThere(swapNote))
+        val yes = chat.sent("POST", "/accept").map { FakeAnonServer.bodyOf(it) }
+        assertEquals(2, yes.size)
+        assertEquals("to the same offer", 1, yes.toSet().size)
     }
 
     @Test

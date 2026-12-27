@@ -19,9 +19,11 @@ fun messageJson(
     kind: String = "text",
     text: String = SECRET_TEXT,
     read: Boolean = false,
+    sendId: String? = null,
 ): JSONObject = JSONObject()
     .put("id", id).put("from", from).put("kind", kind).put("text", text)
     .put("date", "2026-12-26T10:%02d:00.000Z".format(minute)).put("read", read)
+    .put("sendId", sendId ?: JSONObject.NULL)
 
 fun chatJson(
     id: String = CHAT,
@@ -38,7 +40,7 @@ fun chatJson(
         JSONObject().put("alias", SECRET_ALIAS).put("image", "llama").put("revealed", revealed)
             .put("user", user ?: JSONObject.NULL),
     )
-    .put("revealOffer", "none").put("lastMessage", last ?: JSONObject.NULL).put("unread", 1)
+    .put("revealOffer", "none").put("offerId", JSONObject.NULL).put("lastMessage", last ?: JSONObject.NULL).put("unread", 1)
     .put("blocked", false).put("date", "2026-12-26T09:00:00.000Z")
 
 /** A page of the list, as the server writes it. */

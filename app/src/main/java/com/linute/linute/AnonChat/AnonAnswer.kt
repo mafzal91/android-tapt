@@ -13,8 +13,8 @@ sealed interface AnonAnswer<out T> {
         override fun toString() = "Ok"
     }
 
-    /** The server said no, for a reason the app knows. */
-    data class Refused(val code: AnonRefusal) : AnonAnswer<Nothing>
+    /** The server said no, for a reason the app knows. Some come with the [chat] as it is now. */
+    data class Refused(val code: AnonRefusal, val chat: AnonChat? = null) : AnonAnswer<Nothing>
 
     /** Agree to the terms first, then send the same call again. */
     data object TermsNeeded : AnonAnswer<Nothing>
@@ -33,6 +33,9 @@ sealed interface AnonAnswer<out T> {
 
     /** Anything else. */
     data object Failed : AnonAnswer<Nothing>
+
+    /** The app knows from this answer how the chat is now. */
+    val saysHowItIs: Boolean get() = this is Ok || this is Refused && chat != null
 
     /** It didn't work, and trying again may help. The others have their own way out of the screen. */
     val isFailure: Boolean get() = this is Refused || this == Lost || this == Failed
@@ -55,9 +58,15 @@ sealed interface AnonAnswer<out T> {
                 }
             }
             val code = json?.opt("code") as? String
+            val refusal = AnonRefusal.entries.find { it.name == code }
             return when {
                 code == "TERMS_NOT_ACCEPTED" -> TermsNeeded
-                code != null -> AnonRefusal.entries.find { it.name == code }?.let(::Refused) ?: Failed
+                refusal != null -> try {
+                    Refused(refusal, json?.optJSONObject("chat")?.let(AnonChat::from))
+                } catch (e: JSONException) {
+                    Failed
+                }
+                code != null -> Failed
                 status == 403 || status == 410 -> Locked
                 status == 404 && anonRoute -> FeatureOff
                 else -> Failed
@@ -78,5 +87,11 @@ enum class AnonRefusal {
     NOT_ACCEPTED,
     CHAT_ENDED,
     ALREADY_REVEALED,
+
+    /** A message was written on the other side of the mask. */
+    MASK_CHANGED,
+
+    /** The offer isn't open any more, or theirs is open already. */
+    OFFER_CHANGED,
     TERMS_VERSION_MISMATCH,
 }

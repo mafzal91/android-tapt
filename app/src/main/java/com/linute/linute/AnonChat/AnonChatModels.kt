@@ -5,6 +5,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.text.ParseException
+import java.util.UUID
 
 // What the server says about anonymous chats. docs/ANON_CHAT.md in the server repo has the rules.
 //
@@ -82,6 +83,8 @@ data class AnonMessage(
     val text: String,
     val date: Long,
     val read: Boolean,
+    /** Only on my own texts: the id that the app gave it in [AnonOutgoing]. */
+    val sendId: String? = null,
 ) : Comparable<AnonMessage> {
 
     override fun toString() = "AnonMessage"
@@ -104,6 +107,7 @@ data class AnonMessage(
                 text = json.text("text"),
                 date = json.date("date"),
                 read = json.flag("read"),
+                sendId = json.textOrNull("sendId"),
             )
         }
     }
@@ -117,6 +121,8 @@ data class AnonChat(
     val me: AnonChatSide,
     val them: AnonChatSide,
     val revealOffer: AnonRevealOffer,
+    /** The offer that is open. Each new one has its own. */
+    val offerId: String?,
     val lastMessage: AnonMessage?,
     val unread: Int,
     /** I blocked the other person here, and can unblock them. */
@@ -157,6 +163,7 @@ data class AnonChat(
                 me = AnonChatSide.from(json.getJSONObject("me")).copy(user = null),
                 them = AnonChatSide.from(json.getJSONObject("them")),
                 revealOffer = json.oneOf<AnonRevealOffer>("revealOffer") ?: AnonRevealOffer.NONE,
+                offerId = json.textOrNull("offerId"),
                 lastMessage = json.optJSONObject("lastMessage")?.let(AnonMessage::from),
                 unread = json.getInt("unread"),
                 blocked = json.flag("blocked"),
@@ -203,6 +210,15 @@ object AnonChatText {
     fun clean(text: String): String = text.trim()
 
     fun fits(text: String, limit: Int): Boolean = clean(text).length in 1..limit
+}
+
+/**
+ * A text that I send. Until there is an answer it stays the same one, also when it is sent again. The
+ * server knows it by its [sendId], and then answers for the first time and doesn't say it twice.
+ */
+class AnonOutgoing(text: String) {
+    val text = AnonChatText.clean(text)
+    val sendId = UUID.randomUUID().toString()
 }
 
 // org.json's own getters put the value into the exception, and optString turns null into "null"

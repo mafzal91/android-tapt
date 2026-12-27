@@ -54,7 +54,6 @@ class AnonAskTest {
     /** What the server says to a request. Null loses the answer. */
     @Volatile private var onAsk: (Request) -> Reply? = { arrive(); Reply(201, asked().toString()) }
     @Volatile private var chats = listOf<JSONObject>()
-    @Volatile private var listFails = false
     @Volatile private var profile = JSONObject().put("id", SECRET_PERSON).put("firstName", "Jo").put("lastName", "Doe")
         .put("allowsAnonChat", true)
 
@@ -77,7 +76,6 @@ class AnonAskTest {
             path.last() == "messages" -> Reply(200, """{"hasMore":false,"limit":50,"messages":[]}""")
             path.size > 1 -> Reply(200, chats.first { it.getString("id") == path[1] }.toString())
             request.method == "POST" -> onAsk(request)
-            listFails -> null
             else -> {
                 // Two a page, so finding a chat can take more than one
                 val skip = request.url.queryParameter("skip")!!.toInt()
@@ -147,7 +145,8 @@ class AnonAskTest {
         send()
         waitFor { shown<AnonChatFragment>() }
         val body = JSONObject(FakeAnonServer.bodyOf(asks.single()))
-        assertEquals(setOf("user", "text"), body.keys().asSequence().toSet())
+        assertEquals(setOf("user", "text", "revealed", "sendId"), body.keys().asSequence().toSet())
+        assertEquals(false, body.get("revealed"))
         assertEquals(SECRET_PERSON, body.getString("user"))
         assertEquals(text, body.getString("text"))
         assertEquals("Sent. Now we wait...", ShadowToast.getTextOfLatestToast())
@@ -210,38 +209,43 @@ class AnonAskTest {
         assertFalse(shown<AnonChatFragment>())
     }
 
+    private val sendIds get() = asks.map { JSONObject(FakeAnonServer.bodyOf(it)).getString("sendId") }
+
     @Test
     fun aLostAnswerOfARequestThatArrivedOpensTheChat() {
-        onAsk = { arrive(); null }
+        onAsk = { onAsk = { Reply(201, asked().toString()) }; null }
         open()
         write()
         send()
         waitFor { shown<AnonChatFragment>() }
-        assertEquals("never sent again by itself", 1, asks.size)
+        assertEquals(2, asks.size)
+        assertEquals("the server knows it by its id", 1, sendIds.toSet().size)
     }
 
     @Test
-    fun withoutAnyAnswerItLooksBeforeItSendsAgain() {
-        onAsk = { arrive(); listFails = true; null }
+    fun withoutAnyAnswerTheSameWordsAreTheSameRequest() {
+        onAsk = { null }
         open()
         write()
         send()
         waitForText("Didn't send. Try again.")
         assertDraft()
+        write(" $text")
         send()
+        waitFor { asks.size == 4 }
         waitForText("Didn't send. Try again.")
-        assertEquals("still nothing to go by", 1, asks.size)
-        listFails = false
+        assertEquals(1, sendIds.toSet().size)
+
+        onAsk = { arrive(); Reply(201, asked().toString()) }
+        write("something else")
         send()
         waitFor { shown<AnonChatFragment>() }
-        assertEquals(1, asks.size)
+        assertEquals("other words are another request", 2, sendIds.toSet().size)
     }
 
     @Test
-    fun aRequestThatNeverArrivedCanBeSentAgain() {
-        // An earlier one to the same person must not be taken for this one
-        chats = listOf(asked("1", "hello"), chatJson("2", "ended", "starter", true, personJson(), messageJson(from = "me", text = text)))
-        onAsk = { null }
+    fun aChatThatILeftElsewhereDoesNotStopTheNextOne() {
+        onAsk = { refuse(404, "NOT_FOUND") }
         open()
         write()
         send()
@@ -249,7 +253,7 @@ class AnonAskTest {
         onAsk = { arrive(); Reply(201, asked().toString()) }
         send()
         waitFor { shown<AnonChatFragment>() }
-        assertEquals(2, asks.size)
+        assertEquals(2, sendIds.toSet().size)
     }
 
     @Test
@@ -355,21 +359,6 @@ class AnonAskTest {
         rule.runOnUiThread { shadowOf(optionList()).performItemClick(3) }
         shadowOf(Looper.getMainLooper()).idle()
         assertFalse(shown<AnonAskFragment>())
-    }
-
-    @Test
-    fun nothingIsSentWhenTheListCannotBeLoadedFirst() {
-        listFails = true
-        open()
-        write()
-        send()
-        waitForText("Didn't send. Try again.")
-        assertDraft()
-        assertEquals("a lost answer could not be cleared up", 0, asks.size)
-        listFails = false
-        send()
-        waitFor { shown<AnonChatFragment>() }
-        assertEquals(1, asks.size)
     }
 
     @Test

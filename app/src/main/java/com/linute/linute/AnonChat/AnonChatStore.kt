@@ -210,6 +210,9 @@ data class AnonHistory(val messages: List<AnonMessage> = emptyList(), val hasMor
 
     override fun toString() = "AnonHistory"
 
+    /** Whether a text of mine has arrived. */
+    fun has(message: AnonOutgoing) = messages.any { it.sendId == message.sendId }
+
     /** Adds messages that aren't there yet. One that was read stays read. */
     fun with(new: List<AnonMessage>): AnonHistory {
         val byId = messages.associateByTo(HashMap()) { it.id }
