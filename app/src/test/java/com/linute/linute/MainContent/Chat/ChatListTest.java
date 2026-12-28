@@ -63,6 +63,8 @@ public class ChatListTest {
     private CountDownLatch mAnswer = new CountDownLatch(0);
     /** The same for older messages. */
     private CountDownLatch mOlder = new CountDownLatch(0);
+    /** What the server answers for older messages. 0 is no connection. */
+    private volatile int mOlderCode = 200;
 
     private MainActivity mActivity;
     private ChatFragment mChat;
@@ -80,7 +82,7 @@ public class ChatListTest {
         API_Methods.HOST = "127.0.0.1";
         API_Methods.CLIENT = new OkHttpClient.Builder().addInterceptor(chain -> {
             boolean chat = chain.request().url().encodedPath().endsWith("/messages");
-            String skip = chain.request().url().queryParameter("skip");
+            String skip = chain.request().url().queryParameter("skip"), limit = chain.request().url().queryParameter("limit");
             if (chat) {
                 try {
                     (skip == null ? mAnswer : mOlder).await();
@@ -89,9 +91,11 @@ public class ChatListTest {
                 }
                 mLoaded.incrementAndGet();
             }
+            int code = !chat ? 500 : skip == null ? 200 : mOlderCode;
+            if (code == 0) throw new IOException("no connection");
             return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
-                    .code(chat ? 200 : 500).message("")
-                    .body(ResponseBody.create(chat ? chat(skip).toString() : "{}", MediaType.get("application/json"))).build();
+                    .code(code).message("")
+                    .body(ResponseBody.create(chat ? chat(skip, limit).toString() : "{}", MediaType.get("application/json"))).build();
         }).build();
     }
 
@@ -102,21 +106,22 @@ public class ChatListTest {
     }
 
     /**
-     * The newest 20 messages, or the older ones before them. Half of the messages in the chat are from one day, the
+     * The newest 20 messages, or the ones that are asked for. Half of the messages in the chat are from one day, the
      * others from three days later.
      */
-    private JSONObject chat(String skip) {
-        int before = Math.max(mMessages - 20, 0);
+    private JSONObject chat(String skip, String limit) {
+        int first = skip == null ? Math.max(mMessages - 20, 0) : Integer.parseInt(skip);
+        int end = Math.min(first + (limit == null ? 20 : Integer.parseInt(limit)), mMessages);
         try {
             JSONArray messages = new JSONArray();
-            for (int i = skip == null ? before : 0; i < (skip == null ? mMessages : before); i++) {
+            for (int i = first; i < end; i++) {
                 String day = i < mMessages / 2 ? "2020-03-02" : "2020-03-05";
                 messages.put(new JSONObject().put("id", "m" + i).put("room", "room").put("text", "Message " + i)
                         .put("date", day + "T12:" + (10 + i) + ":00.000Z").put("type", 0)
                         .put("read", new JSONArray().put("me")).put("images", new JSONArray()).put("videos", new JSONArray())
                         .put("owner", user(i % 2 == 0 ? "them" : "me")));
             }
-            return new JSONObject().put("messages", messages).put("skip", skip == null ? before : 0)
+            return new JSONObject().put("messages", messages).put("skip", first)
                     .put("room", new JSONObject().put("users", new JSONArray().put(user("them"))).put("type", 0)
                             .put("name", "").put("profileImage", new JSONObject().put("original", ""))
                             .put("unMuteAt", "").put("isMuted", false));
@@ -393,6 +398,48 @@ public class ChatListTest {
             list().scrollBy(0, -10000);
             waitForLoad(4);
             assertEquals("page first: " + pageFirst, withOlderOnes(), rows());
+        }
+    }
+
+    /** The new list has arrived, but is not on the screen yet, and someone scrolls to the top of the old one. */
+    @Test
+    public void theOldListDoesNotAskForOlderMessagesOfTheNewOne() throws Exception {
+        open(30);
+        mActivity.addFragmentToContainer(new Fragment());
+        mActivity.getSupportFragmentManager().executePendingTransactions();
+        settle();
+        mAnswer = new CountDownLatch(1);
+        mActivity.getSupportFragmentManager().popBackStackImmediate();
+        settle();
+
+        mAnswer.countDown();
+        waitFor(2);
+        for (int i = 0; i < 500 && API_Methods.CLIENT.dispatcher().runningCallsCount() > 0; i++) Thread.sleep(10);
+        list().scrollBy(0, -10000); // the main thread has not handled the answer
+        waitForLoad(3);
+        assertEquals(newest(), rows());
+
+        list().scrollBy(0, -10000);
+        waitForLoad(4);
+        assertEquals(withOlderOnes(), rows());
+    }
+
+    @Test
+    public void olderMessagesLoadAgainAfterAFailure() throws Exception {
+        for (int code : new int[]{0, 500}) {
+            mLoaded.set(0);
+            mOlderCode = code;
+            open(30);
+            list().scrollBy(0, -10000);
+            waitForLoad(2);
+            assertEquals("code " + code, newest(), rows());
+
+            mOlderCode = 200;
+            list().scrollBy(0, 10000);
+            settle();
+            list().scrollBy(0, -10000);
+            waitForLoad(3);
+            assertEquals("code " + code, withOlderOnes(), rows());
         }
     }
 }
