@@ -34,6 +34,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.annotation.Config;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -60,6 +61,8 @@ public class ChatListTest {
     private volatile int mMessages;
     /** The server answers once this is open. */
     private CountDownLatch mAnswer = new CountDownLatch(0);
+    /** The same for older messages. */
+    private CountDownLatch mOlder = new CountDownLatch(0);
 
     private MainActivity mActivity;
     private ChatFragment mChat;
@@ -77,9 +80,10 @@ public class ChatListTest {
         API_Methods.HOST = "127.0.0.1";
         API_Methods.CLIENT = new OkHttpClient.Builder().addInterceptor(chain -> {
             boolean chat = chain.request().url().encodedPath().endsWith("/messages");
+            String skip = chain.request().url().queryParameter("skip");
             if (chat) {
                 try {
-                    mAnswer.await();
+                    (skip == null ? mAnswer : mOlder).await();
                 } catch (InterruptedException e) {
                     throw new IOException(e);
                 }
@@ -87,7 +91,7 @@ public class ChatListTest {
             }
             return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
                     .code(chat ? 200 : 500).message("")
-                    .body(ResponseBody.create(chat ? chat().toString() : "{}", MediaType.get("application/json"))).build();
+                    .body(ResponseBody.create(chat ? chat(skip).toString() : "{}", MediaType.get("application/json"))).build();
         }).build();
     }
 
@@ -97,18 +101,22 @@ public class ChatListTest {
         API_Methods.CLIENT = mRealClient;
     }
 
-    /** Half of the messages are from one day, the others from three days later. */
-    private JSONObject chat() {
+    /**
+     * The newest 20 messages, or the older ones before them. Half of the messages in the chat are from one day, the
+     * others from three days later.
+     */
+    private JSONObject chat(String skip) {
+        int before = Math.max(mMessages - 20, 0);
         try {
             JSONArray messages = new JSONArray();
-            for (int i = 0; i < mMessages; i++) {
+            for (int i = skip == null ? before : 0; i < (skip == null ? mMessages : before); i++) {
                 String day = i < mMessages / 2 ? "2020-03-02" : "2020-03-05";
                 messages.put(new JSONObject().put("id", "m" + i).put("room", "room").put("text", "Message " + i)
                         .put("date", day + "T12:" + (10 + i) + ":00.000Z").put("type", 0)
                         .put("read", new JSONArray().put("me")).put("images", new JSONArray()).put("videos", new JSONArray())
                         .put("owner", user(i % 2 == 0 ? "them" : "me")));
             }
-            return new JSONObject().put("messages", messages).put("skip", 0)
+            return new JSONObject().put("messages", messages).put("skip", skip == null ? before : 0)
                     .put("room", new JSONObject().put("users", new JSONArray().put(user("them"))).put("type", 0)
                             .put("name", "").put("profileImage", new JSONObject().put("original", ""))
                             .put("unMuteAt", "").put("isMuted", false));
@@ -142,8 +150,8 @@ public class ChatListTest {
             if (mLoaded.get() >= times && API_Methods.CLIENT.dispatcher().runningCallsCount() == 0) break;
             Thread.sleep(10);
         }
-        assertEquals(times, mLoaded.get());
         settle();
+        assertEquals(times, mLoaded.get());
     }
 
     private static void settle() {
@@ -199,6 +207,39 @@ public class ChatListTest {
             if (date != null) dates.add(date.getText().toString());
         }
         return dates;
+    }
+
+    /** All of the list, also what is not on the screen: the messages, and the dates between them. */
+    private List<String> rows() {
+        List<Chat> chats = ReflectionHelpers.getField(mChat, "mChatList");
+        List<String> rows = new ArrayList<>();
+        for (Chat chat : chats) rows.add(chat.getMessage());
+        return rows;
+    }
+
+    /** The newest 20 of 30. */
+    private static List<String> newest() {
+        List<String> rows = new ArrayList<>();
+        for (int i = 10; i < 30; i++) {
+            if (i == 10 || i == 15) rows.add(i == 10 ? "March 2" : "March 5");
+            rows.add("Message " + i);
+        }
+        return rows;
+    }
+
+    /**
+     * The newest messages, with older ones above them. Pinned as it is: the day's date line stays above the message it
+     * was made for, and doesn't move up to the older messages of that day.
+     */
+    private static List<String> withOlderOnes() {
+        List<String> rows = newest();
+        for (int i = 9; i >= 0; i--) rows.add(0, "Message " + i);
+        return rows;
+    }
+
+    private void waitFor(int answers) throws Exception {
+        for (int i = 0; i < 500 && mLoaded.get() < answers; i++) Thread.sleep(10);
+        assertEquals(answers, mLoaded.get());
     }
 
     private static final List<String> NONE = Collections.emptyList();
@@ -307,5 +348,51 @@ public class ChatListTest {
         mActivity.getSupportFragmentManager().popBackStackImmediate();
         waitForLoad(2);
         assertEquals(Arrays.asList("March 2", "March 5"), dates());
+    }
+
+    @Test
+    public void olderMessagesComeAboveTheOthers() throws Exception {
+        open(30);
+        assertEquals(newest(), rows());
+
+        list().scrollBy(0, -10000);
+        waitForLoad(2);
+        assertEquals(withOlderOnes(), rows());
+    }
+
+    /** They go to another screen while older messages load, and come back. The old page can come before or after the new list. */
+    @Test
+    public void anOlderPageFromBeforeAReloadIsDropped() throws Exception {
+        for (boolean pageFirst : new boolean[]{true, false}) {
+            mLoaded.set(0);
+            mAnswer = new CountDownLatch(0);
+            mOlder = new CountDownLatch(1);
+            open(30);
+            list().scrollBy(0, -10000);
+            settle();
+            mActivity.addFragmentToContainer(new Fragment());
+            mActivity.getSupportFragmentManager().executePendingTransactions();
+            settle();
+            mAnswer = new CountDownLatch(1);
+            mActivity.getSupportFragmentManager().popBackStackImmediate();
+            shadowOf(Looper.getMainLooper()).idle();
+
+            // Both answers are there before the main thread handles one of them
+            (pageFirst ? mOlder : mAnswer).countDown();
+            waitFor(2);
+            Thread.sleep(200);
+            (pageFirst ? mAnswer : mOlder).countDown();
+            waitFor(3);
+            for (int i = 0; i < 20; i++) {
+                settle();
+                Thread.sleep(10);
+            }
+            assertEquals("page first: " + pageFirst, newest(), rows());
+
+            // And it can still be loaded
+            list().scrollBy(0, -10000);
+            waitForLoad(4);
+            assertEquals("page first: " + pageFirst, withOlderOnes(), rows());
+        }
     }
 }

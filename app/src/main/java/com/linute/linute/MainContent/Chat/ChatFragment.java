@@ -170,6 +170,8 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
     private View mEmptyView;
 
     private HashMap<Date, Chat> mDateHeaders;
+    /** Counts how often a new list replaced the old one. An older page only belongs to the list it was asked for. */
+    private volatile int mReloads = 0;
 
     private TaptSocket mSocket = TaptSocket.getInstance();
 
@@ -1035,8 +1037,11 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
                         JSONArray listOfUnreadMessages = new JSONArray();
 
                         // The new list replaces the old one and its dates
-                        mDateHeaders.clear();
-                        parseMessagesJSON(messages, tempChatList, listOfUnreadMessages);
+                        synchronized (mDateHeaders) {
+                            mReloads++;
+                            mDateHeaders.clear();
+                            parseMessagesJSON(messages, tempChatList, listOfUnreadMessages);
+                        }
 
                         if (mSkip <= 0) {
                             mCanLoadMore = false;
@@ -1061,6 +1066,7 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
                                     mChatList.clear();
                                     mChatList.addAll(tempChatList);
                                     mSkip -= 20;
+                                    mLoadingMoreMessages = false;
 
                                     //show empty view
                                     if (mChatList.isEmpty()) {
@@ -1186,8 +1192,11 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
                                 final ArrayList<Chat> tempChatList = new ArrayList<>();
                                 JSONArray listOfUnreadMessages = new JSONArray();
                                 // The new list replaces the old one and its dates
-                                mDateHeaders.clear();
-                                parseMessagesJSON(messages, tempChatList, listOfUnreadMessages);
+                                synchronized (mDateHeaders) {
+                                    mReloads++;
+                                    mDateHeaders.clear();
+                                    parseMessagesJSON(messages, tempChatList, listOfUnreadMessages);
+                                }
 
                                 JSONObject room = object.getJSONObject("room");
                                 JSONArray users = room.getJSONArray("users");
@@ -1241,6 +1250,7 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
                                             mChatList.clear();
                                             mChatList.addAll(tempChatList);
                                             mSkip -= 20;
+                                            mLoadingMoreMessages = false;
 
                                             //show empty view
 //                                            if (mChatList.isEmpty()) {
@@ -1980,6 +1990,7 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
 
 
         mLoadingMoreMessages = true;
+        int reloads = mReloads;
 
         Map<String, Object> chat = new HashMap<>();
         chat.put(ARG_ROOM_ID, mRoomId);
@@ -2017,7 +2028,10 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
 
                         final ArrayList<Chat> tempChatList = new ArrayList<>();
                         JSONArray listOfUnreadMessages = new JSONArray();
-                        parseMessagesJSON(messages, tempChatList, listOfUnreadMessages);
+                        synchronized (mDateHeaders) {
+                            if (reloads != mReloads) return;
+                            parseMessagesJSON(messages, tempChatList, listOfUnreadMessages);
+                        }
 
                         JSONArray users = object.getJSONObject("room").getJSONArray("users");
                         if (mOtherPersonProfileImage == null && mUserId != null) {
@@ -2056,6 +2070,7 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
                                     mHandler.post(new Runnable() {
                                         @Override
                                         public void run() {
+                                            if (reloads != mReloads) return;
                                             mChatList.addAll(0, tempChatList);
 //                                            updateTopTimeHeader();
                                             mSkip -= 20;
