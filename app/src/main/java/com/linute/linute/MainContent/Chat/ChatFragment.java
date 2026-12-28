@@ -2022,7 +2022,7 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
                                         @Override
                                         public void run() {
                                             if (reloads != mReloads) return;
-                                            mChatList.addAll(0, tempChatList);
+                                            addOlder(tempChatList);
 //                                            updateTopTimeHeader();
                                             mDateHeaders.putAll(dateHeaders);
                                             mSkip = skip - 20;
@@ -2030,7 +2030,6 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
                                                 mCanLoadMore = false;
                                                 mChatAdapter.setFooterState(LoadMoreViewHolder.STATE_END);
                                             }
-                                            mChatAdapter.notifyDataSetChanged();
                                             mLoadingMoreMessages = false;
                                         }
                                     });
@@ -2073,6 +2072,26 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
                 if (reloads == mReloads) mLoadingMoreMessages = false;
             }
         });
+    }
+
+    /** Puts older messages above the others. What is on the screen stays where it is. */
+    private void addOlder(List<Chat> older) {
+        // Row 0 is the loading circle
+        if (!mChatList.isEmpty() && mChatList.get(0).getType() == Chat.TYPE_DATE_HEADER) {
+            Date day = mChatList.get(0).getDate();
+            for (int i = 0; i < older.size(); i++) {
+                if (older.get(i).getDate().before(day)) continue;
+                // The day began earlier than its date line says
+                older.add(i, mChatList.remove(0));
+                mChatAdapter.notifyItemRemoved(1);
+                break;
+            }
+        }
+        mChatList.addAll(0, older);
+        mChatAdapter.notifyItemRangeInserted(1, older.size());
+        // The circle may be done, and the row below the new ones may no longer be the first of its group
+        mChatAdapter.notifyItemChanged(0);
+        mChatAdapter.notifyItemChanged(older.size() + 1);
     }
 
     /**

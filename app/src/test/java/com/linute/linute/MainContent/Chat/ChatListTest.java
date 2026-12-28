@@ -40,7 +40,9 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -222,24 +224,28 @@ public class ChatListTest {
         return rows;
     }
 
-    /** The newest 20 of 30. */
-    private static List<String> newest() {
+    /** The messages up to the last one, each day with its date line above its first message. */
+    private List<String> rowsFrom(int first) {
         List<String> rows = new ArrayList<>();
-        for (int i = 10; i < 30; i++) {
-            if (i == 10 || i == 15) rows.add(i == 10 ? "March 2" : "March 5");
+        for (int i = first; i < mMessages; i++) {
+            if (i == first || i == mMessages / 2) rows.add(i < mMessages / 2 ? "March 2" : "March 5");
             rows.add("Message " + i);
         }
         return rows;
     }
 
-    /**
-     * The newest messages, with older ones above them. Pinned as it is: the day's date line stays above the message it
-     * was made for, and doesn't move up to the older messages of that day.
-     */
-    private static List<String> withOlderOnes() {
-        List<String> rows = newest();
-        for (int i = 9; i >= 0; i--) rows.add(0, "Message " + i);
-        return rows;
+    /** Where the lower end of each message on the screen is. */
+    private Map<String, Integer> places() {
+        Map<String, Integer> places = new HashMap<>();
+        RecyclerView list = list();
+        for (int i = 0; i < list.getChildCount(); i++) {
+            View row = list.getChildAt(i);
+            int position = list.getChildAdapterPosition(row);
+            if (position > 0 && row.findViewById(R.id.text_date) == null) {
+                places.put(ReflectionHelpers.<List<Chat>>getField(mChat, "mChatList").get(position - 1).getMessage(), row.getBottom());
+            }
+        }
+        return places;
     }
 
     private void waitFor(int answers) throws Exception {
@@ -355,14 +361,26 @@ public class ChatListTest {
         assertEquals(Arrays.asList("March 2", "March 5"), dates());
     }
 
+    /** The older messages can end in the middle of a day, or with a day. */
     @Test
     public void olderMessagesComeAboveTheOthers() throws Exception {
-        open(30);
-        assertEquals(newest(), rows());
+        for (int messages : new int[]{30, 40}) {
+            mLoaded.set(0);
+            mOlder = new CountDownLatch(1);
+            open(messages);
+            assertEquals(rowsFrom(messages - 20), rows());
+            list().scrollBy(0, -10000);
+            settle();
+            Map<String, Integer> before = places();
+            assertTrue(before.size() > 3);
 
-        list().scrollBy(0, -10000);
-        waitForLoad(2);
-        assertEquals(withOlderOnes(), rows());
+            mOlder.countDown();
+            waitForLoad(2);
+            assertEquals(rowsFrom(0), rows());
+            Map<String, Integer> after = places();
+            after.keySet().retainAll(before.keySet());
+            assertEquals("nothing moves for the reader", before, after);
+        }
     }
 
     /** They go to another screen while older messages load, and come back. The old page can come before or after the new list. */
@@ -392,12 +410,12 @@ public class ChatListTest {
                 settle();
                 Thread.sleep(10);
             }
-            assertEquals("page first: " + pageFirst, newest(), rows());
+            assertEquals("page first: " + pageFirst, rowsFrom(10), rows());
 
             // And it can still be loaded
             list().scrollBy(0, -10000);
             waitForLoad(4);
-            assertEquals("page first: " + pageFirst, withOlderOnes(), rows());
+            assertEquals("page first: " + pageFirst, rowsFrom(0), rows());
         }
     }
 
@@ -417,11 +435,11 @@ public class ChatListTest {
         for (int i = 0; i < 500 && API_Methods.CLIENT.dispatcher().runningCallsCount() > 0; i++) Thread.sleep(10);
         list().scrollBy(0, -10000); // the main thread has not handled the answer
         waitForLoad(3);
-        assertEquals(newest(), rows());
+        assertEquals(rowsFrom(10), rows());
 
         list().scrollBy(0, -10000);
         waitForLoad(4);
-        assertEquals(withOlderOnes(), rows());
+        assertEquals(rowsFrom(0), rows());
     }
 
     @Test
@@ -432,14 +450,14 @@ public class ChatListTest {
             open(30);
             list().scrollBy(0, -10000);
             waitForLoad(2);
-            assertEquals("code " + code, newest(), rows());
+            assertEquals("code " + code, rowsFrom(10), rows());
 
             mOlderCode = 200;
             list().scrollBy(0, 10000);
             settle();
             list().scrollBy(0, -10000);
             waitForLoad(3);
-            assertEquals("code " + code, withOlderOnes(), rows());
+            assertEquals("code " + code, rowsFrom(0), rows());
         }
     }
 }
