@@ -67,6 +67,7 @@ public class ChatListTest {
     private CountDownLatch mOlder = new CountDownLatch(0);
     /** What the server answers for older messages. 0 is no connection. */
     private volatile int mOlderCode = 200;
+    private volatile String mSecondDay = "2020-03-05";
 
     private MainActivity mActivity;
     private ChatFragment mChat;
@@ -109,7 +110,7 @@ public class ChatListTest {
 
     /**
      * The newest 20 messages, or the ones that are asked for. Half of the messages in the chat are from one day, the
-     * others from three days later.
+     * others from another day.
      */
     private JSONObject chat(String skip, String limit) {
         int first = skip == null ? Math.max(mMessages - 20, 0) : Integer.parseInt(skip);
@@ -117,11 +118,8 @@ public class ChatListTest {
         try {
             JSONArray messages = new JSONArray();
             for (int i = first; i < end; i++) {
-                String day = i < mMessages / 2 ? "2020-03-02" : "2020-03-05";
-                messages.put(new JSONObject().put("id", "m" + i).put("room", "room").put("text", "Message " + i)
-                        .put("date", day + "T12:" + (10 + i) + ":00.000Z").put("type", 0)
-                        .put("read", new JSONArray().put("me")).put("images", new JSONArray()).put("videos", new JSONArray())
-                        .put("owner", user(i % 2 == 0 ? "them" : "me")));
+                String day = i < mMessages / 2 ? "2020-03-02" : mSecondDay;
+                messages.put(message(i, day + "T12:" + (10 + i) + ":00.000Z"));
             }
             return new JSONObject().put("messages", messages).put("skip", first)
                     .put("room", new JSONObject().put("users", new JSONArray().put(user("them"))).put("type", 0)
@@ -130,6 +128,12 @@ public class ChatListTest {
         } catch (JSONException e) {
             throw new AssertionError(e);
         }
+    }
+
+    private static JSONObject message(int i, String date) throws JSONException {
+        return new JSONObject().put("id", "m" + i).put("room", "room").put("text", "Message " + i).put("date", date)
+                .put("type", 0).put("read", new JSONArray().put("me")).put("images", new JSONArray())
+                .put("videos", new JSONArray()).put("owner", user(i % 2 == 0 ? "them" : "me"));
     }
 
     private static JSONObject user(String id) throws JSONException {
@@ -459,5 +463,47 @@ public class ChatListTest {
             waitForLoad(3);
             assertEquals("code " + code, rowsFrom(0), rows());
         }
+    }
+
+    /** The same day of the month is another day in another month. */
+    @Test
+    public void eachDayHasItsDateLine() throws Exception {
+        mSecondDay = "2020-04-02";
+        open(4);
+        List<String> rows = new ArrayList<>(Arrays.asList("March 2", "Message 0", "Message 1", "April 2", "Message 2", "Message 3"));
+        assertEquals(rows, rows());
+
+        receive(4, "2020-05-02T12:00:00.000Z");
+        receive(6, "2020-05-02T12:01:00.000Z");
+        rows.addAll(Arrays.asList("May 2", "Message 4", "Message 6"));
+        assertEquals(rows, rows());
+
+        // From another phone of the user
+        receive(7, "2020-06-02T12:00:00.000Z");
+        rows.addAll(Arrays.asList("June 2", "Message 7"));
+        assertEquals(rows, rows());
+    }
+
+    /** The chat stays open over midnight. The line above yesterday's messages said "Today" until then. */
+    @Test
+    public void myFirstMessageOfADayHasADateLine() throws Exception {
+        open(4);
+        List<Chat> chats = ReflectionHelpers.getField(mChat, "mChatList");
+        Chat old = chats.get(3), today = new Chat("room", old.getDate(), "me", "-1", "Today", true, true);
+        today.setType(Chat.TYPE_DATE_HEADER);
+        chats.set(3, today);
+
+        for (String text : new String[]{"Hello", "Again"}) {
+            ReflectionHelpers.callInstanceMethod(mChat, "attemptSend", ReflectionHelpers.ClassParameter.from(String.class, text));
+            settle();
+        }
+        assertEquals(Arrays.asList("March 2", "Message 0", "Message 1", "March 5", "Message 2", "Message 3", "Today", "Hello", "Again"), rows());
+        assertEquals(Arrays.asList("March 2", "March 5", "Today"), dates());
+        assertEquals(lastRow(), lastVisible());
+    }
+
+    private void receive(int i, String date) throws Exception {
+        ReflectionHelpers.callInstanceMethod(mChat, "addMessage", ReflectionHelpers.ClassParameter.from(JSONObject.class, message(i, date)));
+        settle();
     }
 }
