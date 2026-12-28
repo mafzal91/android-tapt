@@ -302,7 +302,7 @@ public class ChatListTest {
     public void whoReadsOlderMessagesStaysThere() throws Exception {
         open(30);
         list().scrollBy(0, -10000);
-        settle();
+        waitForLoad(2); // the older ones
         list().scrollBy(0, 70);
         settle();
         int height = mChat.getView().getHeight();
@@ -327,7 +327,7 @@ public class ChatListTest {
     public void whoCameBackDownSeesTheNewestAgain() throws Exception {
         open(30);
         list().scrollBy(0, -10000);
-        settle();
+        waitForLoad(2); // the older ones
         list().scrollBy(0, 10000);
         settle();
         List<String> wrong = placesWithoutTheNewest();
