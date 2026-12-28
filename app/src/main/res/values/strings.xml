@@ -14,6 +14,8 @@
     <string name="action_sign_in_short">Sign in</string>
     <string name="action_sign_up_short">Sign up</string>
     <string name="error_invalid_email">Invalid email</string>
+    <string name="password_change_done">Fresh password, who dis? You\'re signed out everywhere else.</string>
+    <string name="password_reset_done">New password, clean slate. You\'re signed out everywhere, so hop back in.</string>
     <string name="forgot_password_unknown_email">No account with this email</string>
     <string name="forgot_password_external_account">Use your original sign-in method for this account.</string>
     <string name="forgot_password_invalid_request">Check your email address and try again.</string>

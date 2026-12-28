@@ -461,7 +461,7 @@ public class ForgotPasswordFragment extends Fragment {
                                 @Override
                                 public void run() {
                                     showProgress(false, 2);
-                                    Toast.makeText(getActivity(), "Password changed", Toast.LENGTH_LONG).show();
+                                    Toast.makeText(getActivity(), R.string.password_reset_done, Toast.LENGTH_LONG).show();
                                     getFragmentManager().popBackStack();
                                 }
                             });
