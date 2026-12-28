@@ -272,7 +272,8 @@ public class CollegePickerActivity extends AppCompatActivity implements SearchVi
 
         showProgressBar(true);
 
-        new LSDKUser(this).updateUserInfo(newInfo, null, new Callback() {
+        LSDKUser user = new LSDKUser(this);
+        user.updateUserInfo(newInfo, null, new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
                 runOnUiThread(new Runnable() {
@@ -290,12 +291,19 @@ public class CollegePickerActivity extends AppCompatActivity implements SearchVi
                     String responseString = response.body().string();
                     //Log.i(TAG, "onResponse: " + responseString);
                     try {
-                        boolean saved = saveCollege(LinuteUser.getCollegeFromJson(new JSONObject(responseString)));
+                        LinuteUser.CollegeNameAndID college = LinuteUser.getCollegeFromJson(new JSONObject(responseString));
 
-                        if (saved) //we saved college
-                            goToMainActivity();
-                        else //problem saving college
-                            showServerErrorAndHideProgressBar();
+                        // Logging out is on the main thread too, so neither comes in the middle of the other
+                        runOnUiThread(() -> {
+                            // Android can make this screen again during a slow save, and the new one lets them log out
+                            if (!user.getToken().equals(getSharedPreferences(LinuteConstants.SHARED_PREF_NAME, MODE_PRIVATE)
+                                    .getString("userToken", null))) return;
+
+                            if (saveCollege(college)) //we saved college
+                                goToMainActivity();
+                            else //problem saving college
+                                showServerErrorAndHideProgressBar();
+                        });
 
                     } catch (JSONException e) {
                         e.printStackTrace();

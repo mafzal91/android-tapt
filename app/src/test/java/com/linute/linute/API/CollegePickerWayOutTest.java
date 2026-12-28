@@ -11,6 +11,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
+import android.os.Looper;
 import android.preference.Preference;
 import android.preference.PreferenceFragment;
 import android.text.Spanned;
@@ -20,6 +21,7 @@ import android.widget.TextView;
 
 import com.linute.linute.LoginAndSignup.CollegePickerActivity;
 import com.linute.linute.LoginAndSignup.PreLoginActivity;
+import com.linute.linute.MainContent.MainActivity;
 import com.linute.linute.MainContent.Settings.SettingActivity;
 import com.linute.linute.R;
 import com.linute.linute.UtilsAndHelpers.LinuteConstants;
@@ -32,6 +34,8 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
+
+import java.util.concurrent.CountDownLatch;
 
 import okhttp3.Request;
 
@@ -133,5 +137,40 @@ public class CollegePickerWayOutTest {
             ReflectionHelpers.callInstanceMethod(picker, "showProgressBar", ClassParameter.from(boolean.class, saving));
             assertEquals(!saving, button.isEnabled());
         }
+    }
+
+    /** A slow save. Meanwhile Android makes the screen again, as after turning the phone. */
+    private Activity saveWhile(boolean theyLogOut) throws Exception {
+        CountDownLatch arrives = mServer.lateAnswer(200, "{\"college\":{\"id\":\"c1\",\"name\":\"Some College\"}}");
+        Activity old = picker();
+        ReflectionHelpers.callInstanceMethod(old, "updateCollege", ClassParameter.from(String.class, "c1"));
+        assertEquals("PUT", mServer.next().method());
+        Activity picker = picker();
+        if (theyLogOut) {
+            picker.findViewById(R.id.collegePicker_log_out).performClick();
+            assertLoggedOut(picker);
+        }
+
+        arrives.countDown();
+        for (int i = 0; i < 500 && !mServer.isDone(); i++) Thread.sleep(10);
+        assertTrue(mServer.isDone());
+        shadowOf(Looper.getMainLooper()).idle();
+        return old;
+    }
+
+    @Test
+    public void aLateAnswerOpensTheApp() throws Exception {
+        Activity old = saveWhile(false);
+        assertEquals("Some College", FakeServer.preferences().getString("collegeName", null));
+        assertEquals("c1", FakeServer.preferences().getString("collegeId", null));
+        assertEquals(MainActivity.class.getName(), shadowOf(old).getNextStartedActivity().getComponent().getClassName());
+    }
+
+    @Test
+    public void afterLoggingOutALateAnswerDoesNothing() throws Exception {
+        Activity old = saveWhile(true);
+        assertNull(FakeServer.preferences().getString("collegeName", null));
+        assertNull(FakeServer.preferences().getString("collegeId", null));
+        assertNull(shadowOf(old).getNextStartedActivity());
     }
 }
