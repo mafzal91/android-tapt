@@ -116,7 +116,7 @@ password `pass1234`, which is the quickest way to get an account to log in with.
 ## CI
 
 `.github/workflows/build.yml` compiles the app and its device tests on every
-pull request and on pushes to `merged`. It doesn't run the device tests, because
+pull request and on pushes to `main`. It doesn't run the device tests, because
 they need an emulator. Run those before merging.
 
 ## Known gaps
