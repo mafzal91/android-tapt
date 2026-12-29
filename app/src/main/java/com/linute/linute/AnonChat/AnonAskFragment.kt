@@ -103,9 +103,10 @@ class AnonAskFragment : Fragment() {
         fun canAsk(user: LinuteUser, me: String?): Boolean =
             AnonChats.store.state.value.isOn && user.allowsAnonChat() && !user.isBlocked && user.userID != null && user.userID != me
 
+        /** Only for someone [canAsk] allows, so they have an id. */
         @JvmStatic
         fun open(activity: BaseTaptActivity, user: LinuteUser) =
-            activity.addFragmentToContainer(newInstance(AnonAskWhom.Person(user.userID, user.firstName.orEmpty())))
+            activity.addFragmentToContainer(newInstance(AnonAskWhom.Person(user.userID!!, user.firstName.orEmpty())))
 
         fun openRandom(activity: BaseTaptActivity) = activity.addFragmentToContainer(newInstance(AnonAskWhom.Anyone))
 
