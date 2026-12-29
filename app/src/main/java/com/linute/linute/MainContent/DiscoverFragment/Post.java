@@ -1,38 +1,18 @@
 package com.linute.linute.MainContent.DiscoverFragment;
 
 import android.content.Context;
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.Rect;
-import android.graphics.drawable.Drawable;
-import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 import android.os.Parcel;
 import android.os.Parcelable;
-import androidx.annotation.NonNull;
-import android.view.LayoutInflater;
-import android.view.View;
-import android.widget.ImageView;
-import android.widget.TextView;
 
-import com.bumptech.glide.Glide;
-import com.bumptech.glide.request.target.CustomTarget;
-import com.bumptech.glide.request.transition.Transition;
-import com.linute.linute.API.API_Methods;
-import com.linute.linute.API.LSDKUser;
 import com.linute.linute.MainContent.FeedDetailFragment.Comment;
-import com.linute.linute.R;
-import com.linute.linute.SquareCamera.ImageUtility;
 import com.linute.linute.UtilsAndHelpers.JsonHelpers;
 import com.linute.linute.UtilsAndHelpers.Utils;
-import com.linute.linute.UtilsAndHelpers.VideoExport;
 
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.io.IOException;
 import java.text.ParseException;
 import java.util.ArrayList;
 import java.util.Date;
@@ -538,141 +518,11 @@ public class Post extends BaseFeedItem implements Parcelable {
         switch (mType) {
             case POST_TYPE_IMAGE:
             case POST_TYPE_STATUS:
-                shareImagePost(mContext, listener);
+                PostShare.shareImagePost(this, mContext, listener);
                 break;
             case POST_TYPE_VIDEO:
-                shareVideoPost(mContext, listener);
+                PostShare.shareVideoPost(this, mContext, listener);
                 break;
         }
-    }
-
-    private void shareImagePost(final Context mContext, final OnUriReadyListener listener) {
-        listener.onUriProgress(10);
-
-        Glide.with(mContext).asBitmap().load(getImage()).into(new CustomTarget<Bitmap>(){
-            @Override
-            public void onResourceReady(final Bitmap resource, Transition<? super Bitmap> transition) {
-
-                Glide.with(mContext).asBitmap().load(getUserImage()).into(new CustomTarget<Bitmap>() {
-                    @Override
-                    public void onResourceReady(Bitmap profileImage, Transition<? super Bitmap> transition) {
-                        listener.onUriProgress(50);
-
-                        View header = setupShareHeader(profileImage, mContext);
-
-                        int bitmapHeight = (int) ((float) header.getWidth() / resource.getWidth() * resource.getHeight());
-                        Bitmap returnedBitmap = Bitmap.createBitmap(header.getWidth(), header.getHeight() + bitmapHeight, Bitmap.Config.ARGB_8888);
-
-                        Canvas canvas = new Canvas(returnedBitmap);
-                        Drawable bgDrawable = header.getBackground();
-                        if (bgDrawable != null)
-                            bgDrawable.draw(canvas);
-                        else
-                            canvas.drawColor(Color.WHITE);
-                        header.draw(canvas);
-
-                        listener.onUriProgress(75);
-
-
-//                        int savecount = canvas.save();
-//                        canvas.translate(0, header.getHeight());
-                        Rect src = new Rect(0, 0, resource.getWidth(), resource.getHeight());
-
-                        Rect dest = new Rect(0, header.getHeight(), canvas.getWidth(), canvas.getHeight());
-                        canvas.drawBitmap(resource, src, dest, null);
-//                        canvas.restoreToCount(savecount);
-
-                        Uri uri = ImageUtility.savePicture(mContext, returnedBitmap);
-//                        Log.i(TAG, uri.getPath());
-                        returnedBitmap.recycle();
-                        //for some reason Glide seems to reuse these bitmap references
-//                        resource.recycle();
-//                        profileImage.recycle();
-                        listener.onUriReady(uri);
-                    }
-
-                    @Override
-                    public void onLoadFailed(Drawable errorDrawable) {
-                        listener.onUriFail(new IOException("Image failed to load"));
-                    }
-
-                    @Override
-                    public void onLoadCleared(Drawable placeholder) {
-                    }
-                });
-            }
-
-            @Override
-            public void onLoadFailed(Drawable errorDrawable) {
-                listener.onUriFail(new IOException("Image failed to load"));
-            }
-
-            @Override
-            public void onLoadCleared(Drawable placeholder) {
-            }
-        });
-    }
-
-    @NonNull
-    private View setupShareHeader(Bitmap profileImage, Context mContext) {
-        View header = LayoutInflater.from(mContext).inflate(R.layout.share_name_header, null, false);
-        ((ImageView) header.findViewById(R.id.feedDetail_profile_image)).setImageBitmap(profileImage);
-        ((TextView) header.findViewById(R.id.feedDetail_user_name)).setText(getUserName());
-        ((TextView) header.findViewById(R.id.college_name)).setText(getCollegeName());
-//        View watermark = header.findViewById(R.id.image_watermark);
-
-        int width = mContext.getResources().getDisplayMetrics().widthPixels;
-        header.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-
-        header.layout(0, 0, width, header.getMeasuredHeight());
-
-        return header;
-    }
-
-    private void shareVideoPost(final Context mContext, final OnUriReadyListener listener) {
-        final String outputFile = ImageUtility.getVideoUri();
-
-        Glide.with(mContext).asBitmap().load(getUserImage()).into(new CustomTarget<Bitmap>() {
-            @Override
-            public void onResourceReady(Bitmap profileImage, Transition<? super Bitmap> transition) {
-                //todo don't make an entire holder, inflate the header and draw that alone, then the bitmap
-
-                View header = setupShareHeader(profileImage, mContext);
-
-                Bitmap returnedBitmap = Bitmap.createBitmap(header.getWidth(), header.getHeight(), Bitmap.Config.ARGB_8888);
-
-                final Canvas canvas = new Canvas(returnedBitmap);
-                canvas.drawColor(Color.WHITE);
-                header.draw(canvas);
-
-
-                MediaMetadataRetriever retriever = new MediaMetadataRetriever();
-                retriever.setDataSource(getVideoUrl(), API_Methods.getMainHeader(new LSDKUser(mContext).getToken()));
-                int vidWidth = retriever.getFrameAtTime(0).getWidth();
-                int vidHeight = retriever.getFrameAtTime(0).getHeight();
-
-                VideoExport.startShare(mContext, Uri.parse(getVideoUrl()), outputFile, vidWidth, vidHeight,
-                        returnedBitmap, new VideoExport.Listener() {
-                            @Override
-                            public void onProgress(int percent) {
-                                listener.onUriProgress(percent);
-                            }
-
-                            @Override
-                            public void onDone() {
-                                listener.onUriReady(Uri.parse(outputFile));
-                            }
-
-                            @Override
-                            public void onFailed(Exception e) {
-                                listener.onUriFail(e);
-                            }
-                        });
-            }
-
-            @Override
-            public void onLoadCleared(Drawable placeholder) {
-            }
-        });
     }
 }
