@@ -27,7 +27,6 @@ import org.junit.runner.RunWith;
 
 import java.io.File;
 import java.io.FileOutputStream;
-import java.lang.reflect.Field;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -45,7 +44,7 @@ public class ImageLoadingTest {
         File profile = writeImage("share-profile.png", 50, 50, Color.RED);
 
         Post post = new Post(Uri.fromFile(image).toString(), "post", "user", "Name");
-        setUserImage(post, Uri.fromFile(profile).toString());
+        post.setUserImage(Uri.fromFile(profile).toString());
 
         Result result = share(post);
 
@@ -64,7 +63,7 @@ public class ImageLoadingTest {
     public void shareFailsWhenTheImageCannotLoad() throws Exception {
         File profile = writeImage("share-profile.png", 50, 50, Color.RED);
         Post post = new Post(Uri.fromFile(new File(mContext.getCacheDir(), "missing.png")).toString(), "post", "user", "Name");
-        setUserImage(post, Uri.fromFile(profile).toString());
+        post.setUserImage(Uri.fromFile(profile).toString());
 
         Result result = share(post);
 
@@ -116,13 +115,6 @@ public class ImageLoadingTest {
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
         }
         return file;
-    }
-
-    // Only the server's JSON sets this
-    private static void setUserImage(Post post, String image) throws Exception {
-        Field field = Post.class.getDeclaredField("mUserImage");
-        field.setAccessible(true);
-        field.set(post, image);
     }
 
     private static class Result implements BaseFeedItem.OnUriReadyListener {
