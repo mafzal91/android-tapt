@@ -170,6 +170,8 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
     private View mEmptyView;
 
     private HashMap<Date, Chat> mDateHeaders;
+    /** Counts how often a new list replaced the old one. An older page only belongs to the list it was asked for. */
+    private volatile int mReloads = 0;
 
     private TaptSocket mSocket = TaptSocket.getInstance();
 
@@ -1029,20 +1031,13 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
                         }
 
                         JSONArray messages = object.getJSONArray("messages");
-                        mSkip = object.getInt("totalCount") - 20;
+                        final int skip = object.getInt("totalCount") - 20;
 
                         final ArrayList<Chat> tempChatList = new ArrayList<>();
                         JSONArray listOfUnreadMessages = new JSONArray();
 
-                        parseMessagesJSON(messages, tempChatList, listOfUnreadMessages);
-
-                        if (mSkip <= 0) {
-                            mCanLoadMore = false;
-                            mChatAdapter.setFooterState(LoadMoreViewHolder.STATE_END);
-                        } else {
-                            mCanLoadMore = true;
-                            mChatAdapter.setFooterState(LoadMoreViewHolder.STATE_LOADING);
-                        }
+                        final HashMap<Date, Chat> dateHeaders = new HashMap<>();
+                        parseMessagesJSON(messages, tempChatList, listOfUnreadMessages, dateHeaders);
 
                         sortLists(tempChatList);
 
@@ -1055,22 +1050,7 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
                             activity.runOnUiThread(new Runnable() {
                                 @Override
                                 public void run() {
-
-                                    mChatList.clear();
-                                    mChatList.addAll(tempChatList);
-                                    mSkip -= 20;
-
-                                    //show empty view
-                                    if (mChatList.isEmpty()) {
-//                                        vEmptyChatView.setVisibility(View.VISIBLE);
-                                    } else {
-//                                        updateTopTimeHeader();
-                                    }
-
-                                    mProgressBar.setVisibility(View.GONE);
-                                    mChatAdapter.notifyDataSetChanged();
-                                    mOtherUserTyping = false;
-                                    scrollToBottom();
+                                    showNewList(tempChatList, dateHeaders, skip);
                                 }
                             });
 
@@ -1138,6 +1118,27 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
     }
 
 
+    /**
+     * Replaces the list. All that belongs to it changes in this one step on the main thread, so older messages are
+     * never asked for with only a part of it.
+     *
+     * @param skip how many messages are older than these
+     */
+    private void showNewList(List<Chat> chats, HashMap<Date, Chat> dateHeaders, int skip) {
+        mReloads++;
+        mChatList.clear();
+        mChatList.addAll(chats);
+        mDateHeaders = dateHeaders;
+        mSkip = skip - 20;
+        mCanLoadMore = skip > 0;
+        mLoadingMoreMessages = false;
+        mOtherUserTyping = false;
+        mProgressBar.setVisibility(View.GONE);
+        mChatAdapter.setFooterState(mCanLoadMore ? LoadMoreViewHolder.STATE_LOADING : LoadMoreViewHolder.STATE_END);
+        mChatAdapter.notifyDataSetChanged();
+        scrollToBottom();
+    }
+
     private void getChat() {
         if (getActivity() == null || getFragmentState() == FragmentState.LOADING_DATA) return;
 
@@ -1179,11 +1180,12 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
 
                                 JSONArray messages = object.getJSONArray("messages");
 
-                                mSkip = object.getInt("skip");
+                                final int skip = object.getInt("skip");
 
                                 final ArrayList<Chat> tempChatList = new ArrayList<>();
                                 JSONArray listOfUnreadMessages = new JSONArray();
-                                parseMessagesJSON(messages, tempChatList, listOfUnreadMessages);
+                                final HashMap<Date, Chat> dateHeaders = new HashMap<>();
+                                parseMessagesJSON(messages, tempChatList, listOfUnreadMessages, dateHeaders);
 
                                 JSONObject room = object.getJSONObject("room");
                                 JSONArray users = room.getJSONArray("users");
@@ -1222,40 +1224,11 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
 
 //                        }
 
-                                if (mSkip <= 0) {
-                                    mCanLoadMore = false;
-                                    mChatAdapter.setFooterState(LoadMoreViewHolder.STATE_END);
-                                } else {
-                                    mCanLoadMore = true;
-                                    mChatAdapter.setFooterState(LoadMoreViewHolder.STATE_LOADING);
-                                }
-
                                 if (activity != null) {
                                     activity.runOnUiThread(new Runnable() {
                                         @Override
                                         public void run() {
-                                            mChatList.clear();
-                                            mChatList.addAll(tempChatList);
-                                            mSkip -= 20;
-
-                                            //show empty view
-//                                            if (mChatList.isEmpty()) {
-////                                        vEmptyChatView.setVisibility(View.VISIBLE);
-//                                            } else {
-////                                        updateTopTimeHeader();
-//                                            }
-
-                                            mProgressBar.setVisibility(View.GONE);
-
-                                            mHandler.post(new Runnable() {
-                                                @Override
-                                                public void run() {
-                                                    mChatAdapter.notifyDataSetChanged();
-                                                    mOtherUserTyping = false;
-                                                    scrollToBottom();
-                                                }
-                                            });
-
+                                            showNewList(tempChatList, dateHeaders, skip);
                                         }
                                     });
 
@@ -1451,12 +1424,12 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
                     if (previousMessage != null) {
                         if (chat.getDate().getDate() != previousMessage.getDate().getDate()) {
                             Date date = getStartOfDay(chat.getDate());
-                            addDateHeader(tempChat, date, previousMessage.getRoomId(), chat.getOwnerId());
+                            addDateHeader(mDateHeaders, tempChat, date, previousMessage.getRoomId(), chat.getOwnerId());
                         }
                     } else {
                         Date date = getStartOfDay(chat.getDate());
                         if (!mDateHeaders.containsKey(date)) {
-                            addDateHeader(tempChat, date, chat.getRoomId(), chat.getOwnerId());
+                            addDateHeader(mDateHeaders, tempChat, date, chat.getRoomId(), chat.getOwnerId());
 
                         }
                     }
@@ -1511,8 +1484,8 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
         }
     }
 
-    private void addDateHeader(List<Chat> tempChat, Date date, String roomId, String ownerId) {
-        if (mDateHeaders.containsKey(date)) return;
+    private void addDateHeader(HashMap<Date, Chat> dateHeaders, List<Chat> tempChat, Date date, String roomId, String ownerId) {
+        if (dateHeaders.containsKey(date)) return;
         Chat header = new Chat(
                 roomId,
                 date,
@@ -1524,7 +1497,7 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
         );
         header.setType(Chat.TYPE_DATE_HEADER);
         tempChat.add(header);
-        mDateHeaders.put(date, header);
+        dateHeaders.put(date, header);
     }
 
 
@@ -1976,21 +1949,21 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
 
 
         mLoadingMoreMessages = true;
+        final int reloads = mReloads;
+        final int skip = Math.max(mSkip, 0);
+        // With the dates of the list, so that none comes twice
+        final HashMap<Date, Chat> dateHeaders = new HashMap<>(mDateHeaders);
 
         Map<String, Object> chat = new HashMap<>();
         chat.put(ARG_ROOM_ID, mRoomId);
 
-        if (mSkip < 0) {
-            chat.put("skip", "0");
-            chat.put("limit", (20 + mSkip) + "");
-            mSkip = 0;
-        } else {
-            chat.put("skip", mSkip + "");
-        }
+        chat.put("skip", skip + "");
+        if (mSkip < 0) chat.put("limit", (20 + mSkip) + "");
 
         new LSDKChat(getActivity()).getChat(chat, new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
+                olderPageFailed(reloads);
                 Activity activity = getActivity();
                 if (activity != null) {
                     activity.runOnUiThread(new Runnable() {
@@ -2013,7 +1986,8 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
 
                         final ArrayList<Chat> tempChatList = new ArrayList<>();
                         JSONArray listOfUnreadMessages = new JSONArray();
-                        parseMessagesJSON(messages, tempChatList, listOfUnreadMessages);
+                        if (reloads != mReloads) return;
+                        parseMessagesJSON(messages, tempChatList, listOfUnreadMessages, dateHeaders);
 
                         JSONArray users = object.getJSONObject("room").getJSONArray("users");
                         if (mOtherPersonProfileImage == null && mUserId != null) {
@@ -2036,11 +2010,6 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
                         }
 
 
-                        if (mSkip == 0) {
-                            mCanLoadMore = false;
-                            mChatAdapter.setFooterState(LoadMoreViewHolder.STATE_END);
-                        }
-
                         sortLists(tempChatList);
 
                         BaseTaptActivity activity = (BaseTaptActivity) getActivity();
@@ -2052,9 +2021,15 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
                                     mHandler.post(new Runnable() {
                                         @Override
                                         public void run() {
+                                            if (reloads != mReloads) return;
                                             mChatList.addAll(0, tempChatList);
 //                                            updateTopTimeHeader();
-                                            mSkip -= 20;
+                                            mDateHeaders.putAll(dateHeaders);
+                                            mSkip = skip - 20;
+                                            if (skip == 0) {
+                                                mCanLoadMore = false;
+                                                mChatAdapter.setFooterState(LoadMoreViewHolder.STATE_END);
+                                            }
                                             mChatAdapter.notifyDataSetChanged();
                                             mLoadingMoreMessages = false;
                                         }
@@ -2070,8 +2045,9 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
                                 mSocket.emit(API_Methods.VERSION + ":messages:read", obj);
                             }
                         }
-                    } catch (JSONException e) {
+                    } catch (JSONException | IOException e) {
                         e.printStackTrace();
+                        olderPageFailed(reloads);
                         final BaseTaptActivity activity = (BaseTaptActivity) getActivity();
                         if (activity != null) {
                             activity.runOnUiThread(new Runnable() {
@@ -2082,7 +2058,19 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
                             });
                         }
                     }
+                } else {
+                    olderPageFailed(reloads);
                 }
+            }
+        });
+    }
+
+    /** Older messages can be asked for again, when someone scrolls up the next time. */
+    private void olderPageFailed(final int reloads) {
+        mHandler.post(new Runnable() {
+            @Override
+            public void run() {
+                if (reloads == mReloads) mLoadingMoreMessages = false;
             }
         });
     }
@@ -2093,9 +2081,11 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
      * @param messages             JSONArray of messages
      * @param intoChatList         ArrayList to add Chat objects to
      * @param listOfUnreadMessages JSONArray to populate with unread message data
+     * @param dateHeaders          The date headers there are already. New ones are added
      */
 
-    private void parseMessagesJSON(JSONArray messages, final List<Chat> intoChatList, JSONArray listOfUnreadMessages) {
+    private void parseMessagesJSON(JSONArray messages, final List<Chat> intoChatList, JSONArray listOfUnreadMessages,
+                                   HashMap<Date, Chat> dateHeaders) {
         // final ArrayList<Chat> intoChatList = new ArrayList<>();
         JSONObject message;
         Chat chat;
@@ -2206,11 +2196,11 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
                     Chat previousMessage = intoChatList.get(intoChatList.size() - 1);
                     if (chat.getDate().getDate() != previousMessage.getDate().getDate()) {
                         Date date = getStartOfDay(chat.getDate());
-                        addDateHeader(intoChatList, date, chat.getRoomId(), chat.getOwnerId());
+                        addDateHeader(dateHeaders, intoChatList, date, chat.getRoomId(), chat.getOwnerId());
                     }
                 } else {
                     Date date = getStartOfDay(chat.getDate());
-                    addDateHeader(intoChatList, date, chat.getRoomId(), chat.getOwnerId());
+                    addDateHeader(dateHeaders, intoChatList, date, chat.getRoomId(), chat.getOwnerId());
                 }
 
                 intoChatList.add(chat);
