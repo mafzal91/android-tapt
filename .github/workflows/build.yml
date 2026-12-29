@@ -15,5 +15,8 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          # Saved on merged only. By default that is master, which this workflow never builds.
+          cache-read-only: ${{ github.ref != 'refs/heads/merged' }}
       # Compiles the device tests too. They need an emulator to run, so they stay manual.
       - run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest

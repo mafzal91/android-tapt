@@ -99,7 +99,8 @@ class AnonLeakTest {
         rule.runOnUiThread { rule.activity.addFragmentToContainer(Inbox()) }
         waitFor { rule.onNodeWithText("Anonymous").isDisplayed() }
         rule.onNodeWithText("Anonymous").performClick()
-        waitForText(SECRET_ALIAS)
+        // A chat that only came as an event is in the list too, until the server's list is there
+        waitFor { rule.onAllNodesWithText(SECRET_ALIAS).fetchSemanticsNodes().size == 1 }
     }
 
     private fun openChat() {
@@ -179,6 +180,8 @@ class AnonLeakTest {
         playWithTheMask()
         send(sent)
         waitForText(sent)
+        // The screen shows it before the server has it. Until then, Send does nothing.
+        waitFor { AnonChats.store.state.value.histories[CHAT]!!.messages.any { it.text == sent } }
         chat.fails = { it.method == "POST" }
         send(draft)
         waitForText("Didn't send. Try again.")
