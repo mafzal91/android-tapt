@@ -57,7 +57,7 @@ object BlockHelper {
             e.printStackTrace()
         }
 
-        TaptSocket.getInstance().emit(
+        TaptSocket.getInstance()!!.emit(
             API_Methods.VERSION + ":users:block:" + kind, body,
             object : AckWithTimeout(ANSWER_TIMEOUT_MS) {
                 override fun onSuccess(vararg args: Any?) {
