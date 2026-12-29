@@ -792,13 +792,7 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
                     recList.post(new Runnable() {
                         @Override
                         public void run() {
-                            if(mOtherUserTyping){
-                                mChatList.add(mChatList.size()-1, chat);
-                            }else{
-                                mChatList.add(chat);
-                            }
-                            scrollToBottom();
-                            mChatAdapter.notifyItemInserted(mChatAdapter.getItemCount());
+                            addMine(chat);
                         }
                     });
                 } catch (JSONException | IOException e) {
@@ -852,13 +846,7 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
                     recList.post(new Runnable() {
                         @Override
                         public void run() {
-                            if(mOtherUserTyping){
-                                mChatList.add(mChatList.size()-1, chat);
-                            }else{
-                                mChatList.add(chat);
-                            }
-                            scrollToBottom();
-                            mChatAdapter.notifyItemInserted(mChatAdapter.getItemCount());
+                            addMine(chat);
                         }
                     });
 
@@ -1412,29 +1400,10 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
                             break;
                         }
                     }
-                    if (i == -1) {
-                        mChatList.add(chat);
-                        mChatAdapter.notifyItemInserted(mChatAdapter.getItemCount()-1);
-                    }
-                    scrollToBottom();
+                    if (i == -1) addMine(chat);
+                    else scrollToBottom();
                 } else {
-
-                    Chat previousMessage = getMostRecentMessage();
-                    ArrayList<Chat> tempChat = new ArrayList<>(2);
-                    if (previousMessage != null) {
-                        if (chat.getDate().getDate() != previousMessage.getDate().getDate()) {
-                            Date date = getStartOfDay(chat.getDate());
-                            addDateHeader(mDateHeaders, tempChat, date, previousMessage.getRoomId(), chat.getOwnerId());
-                        }
-                    } else {
-                        Date date = getStartOfDay(chat.getDate());
-                        if (!mDateHeaders.containsKey(date)) {
-                            addDateHeader(mDateHeaders, tempChat, date, chat.getRoomId(), chat.getOwnerId());
-
-                        }
-                    }
-
-                    tempChat.add(chat);
+                    List<Chat> tempChat = withDate(chat);
                     int position = mChatList.size();
 
 
@@ -1484,8 +1453,15 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
         }
     }
 
+    /** Adds a date line, if this day has none yet. */
     private void addDateHeader(HashMap<Date, Chat> dateHeaders, List<Chat> tempChat, Date date, String roomId, String ownerId) {
         if (dateHeaders.containsKey(date)) return;
+        Chat header = dateHeader(date, roomId, ownerId);
+        tempChat.add(header);
+        dateHeaders.put(date, header);
+    }
+
+    private Chat dateHeader(Date date, String roomId, String ownerId) {
         Chat header = new Chat(
                 roomId,
                 date,
@@ -1496,21 +1472,37 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
                 true
         );
         header.setType(Chat.TYPE_DATE_HEADER);
-        tempChat.add(header);
-        dateHeaders.put(date, header);
+        return header;
     }
 
 
-    private Chat getMostRecentMessage() {
-        Chat chat;
-        if (mChatList.isEmpty()) return null;
-        int pos = mChatList.size() - 1;
+    /** The rows for a new message: the message, below a date line when it is the first one of its day. */
+    private List<Chat> withDate(Chat chat) {
+        List<Chat> rows = new ArrayList<>(2);
+        addDateHeader(mDateHeaders, rows, getStartOfDay(chat.getDate()), chat.getRoomId(), chat.getOwnerId());
+        if (!rows.isEmpty()) {
+            // A new day: the last date line may still say "Today"
+            for (int i = mChatList.size() - 1; i >= 0; i--) {
+                Chat last = mChatList.get(i);
+                if (last.getType() != Chat.TYPE_DATE_HEADER) continue;
+                mChatList.set(i, dateHeader(last.getDate(), last.getRoomId(), last.getOwnerId()));
+                mChatAdapter.notifyItemChanged(i + 1);
+                break;
+            }
+        }
+        rows.add(chat);
+        return rows;
+    }
 
-        do {
-            chat = mChatList.get(pos--);
-        } while (chat.getType() == Chat.TYPE_ACTION_TYPING && pos >= 0);
-
-        return chat;
+    /** Adds a message of the user at the end, above "somebody is typing". */
+    private void addMine(Chat chat) {
+        List<Chat> rows = withDate(chat);
+        int position = mChatList.size() - (mOtherUserTyping ? 1 : 0);
+        mChatList.addAll(position, rows);
+        // Row 0 is the loading circle, and comes with the first message
+        if (position == 0) mChatAdapter.notifyDataSetChanged();
+        else mChatAdapter.notifyItemRangeInserted(position + 1, rows.size());
+        scrollToBottom();
     }
 
     private void addTyping() {
@@ -1595,15 +1587,7 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
 
         Chat chat = new Chat(mRoomId, new Date(), "", messageId, message, false, true);
         chat.setState(Chat.ChatState.Pending);
-        if(mOtherUserTyping){
-            mChatList.add(mChatList.size()-1, chat);
-        }else{
-            mChatList.add(chat);
-        }
-
-        scrollToBottom();
-        mChatAdapter.notifyItemInserted(mChatAdapter.getItemCount());
-
+        addMine(chat);
     }
 
     private void createRoom(final String message) {
@@ -2022,7 +2006,7 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
                                         @Override
                                         public void run() {
                                             if (reloads != mReloads) return;
-                                            mChatList.addAll(0, tempChatList);
+                                            addOlder(tempChatList);
 //                                            updateTopTimeHeader();
                                             mDateHeaders.putAll(dateHeaders);
                                             mSkip = skip - 20;
@@ -2030,7 +2014,6 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
                                                 mCanLoadMore = false;
                                                 mChatAdapter.setFooterState(LoadMoreViewHolder.STATE_END);
                                             }
-                                            mChatAdapter.notifyDataSetChanged();
                                             mLoadingMoreMessages = false;
                                         }
                                     });
@@ -2073,6 +2056,26 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
                 if (reloads == mReloads) mLoadingMoreMessages = false;
             }
         });
+    }
+
+    /** Puts older messages above the others. What is on the screen stays where it is. */
+    private void addOlder(List<Chat> older) {
+        // Row 0 is the loading circle
+        if (!mChatList.isEmpty() && mChatList.get(0).getType() == Chat.TYPE_DATE_HEADER) {
+            Date day = mChatList.get(0).getDate();
+            for (int i = 0; i < older.size(); i++) {
+                if (older.get(i).getDate().before(day)) continue;
+                // The day began earlier than its date line says
+                older.add(i, mChatList.remove(0));
+                mChatAdapter.notifyItemRemoved(1);
+                break;
+            }
+        }
+        mChatList.addAll(0, older);
+        mChatAdapter.notifyItemRangeInserted(1, older.size());
+        // The circle may be done, and the row below the new ones may no longer be the first of its group
+        mChatAdapter.notifyItemChanged(0);
+        mChatAdapter.notifyItemChanged(older.size() + 1);
     }
 
     /**
@@ -2192,17 +2195,7 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
                 }
 
 
-                if (intoChatList.size() > 0) {
-                    Chat previousMessage = intoChatList.get(intoChatList.size() - 1);
-                    if (chat.getDate().getDate() != previousMessage.getDate().getDate()) {
-                        Date date = getStartOfDay(chat.getDate());
-                        addDateHeader(dateHeaders, intoChatList, date, chat.getRoomId(), chat.getOwnerId());
-                    }
-                } else {
-                    Date date = getStartOfDay(chat.getDate());
-                    addDateHeader(dateHeaders, intoChatList, date, chat.getRoomId(), chat.getOwnerId());
-                }
-
+                addDateHeader(dateHeaders, intoChatList, getStartOfDay(chat.getDate()), chat.getRoomId(), chat.getOwnerId());
                 intoChatList.add(chat);
 
             } catch (JSONException e) {
