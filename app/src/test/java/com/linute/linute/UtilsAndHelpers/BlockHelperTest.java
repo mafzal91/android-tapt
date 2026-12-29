@@ -1,7 +1,9 @@
 package com.linute.linute.UtilsAndHelpers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -33,6 +35,7 @@ import org.robolectric.shadows.ShadowToast;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.net.URI;
+import java.util.TimerTask;
 
 import io.socket.client.Ack;
 import io.socket.client.AckWithTimeout;
@@ -100,6 +103,24 @@ public class BlockHelperTest {
     }
 
     @Test
+    public void theQuestionNamesThePerson_orSaysThatTheyAreAnonymous() {
+        assertQuestion("Block this Anon?", BlockHelper.blockUserFromPostDialog(mActivity, post(1)));
+        assertQuestion("Block Jo Doe?", BlockHelper.blockUserFromPostDialog(mActivity, post(0)));
+        assertQuestion("Block this Anon?", BlockHelper.blockUserFromCommentDialog(mActivity, comment(1)));
+        assertQuestion("Block Jo Doe?", BlockHelper.blockUserFromCommentDialog(mActivity, comment(0)));
+    }
+
+    private static void assertQuestion(String title, AlertDialog dialog) {
+        assertFalse("whoever asked for it shows it", dialog.isShowing());
+        dialog.show();
+        assertEquals(title, shadowOf(dialog).getTitle());
+        assertEquals("You will not see any posts or comments from this user", shadowOf(dialog).getMessage());
+        assertEquals("Block", dialog.getButton(DialogInterface.BUTTON_POSITIVE).getText());
+        assertEquals("Cancel", dialog.getButton(DialogInterface.BUTTON_NEGATIVE).getText());
+        dialog.dismiss();
+    }
+
+    @Test
     public void cancel_sendsNothing() {
         AlertDialog dialog = BlockHelper.blockUserFromPostDialog(mActivity, post(1));
         dialog.show();
@@ -142,6 +163,29 @@ public class BlockHelperTest {
         mAck.onTimeout();
         shadowOf(Looper.getMainLooper()).idle();
         assertEquals(mActivity.getString(R.string.bad_connection_text), ShadowToast.getTextOfLatestToast());
+    }
+
+    /** A lost connection says so without stopping the timer. */
+    @Test
+    public void whenThereIsNoAnswer_saysItOnlyOnce() {
+        confirm(BlockHelper.blockUserFromPostDialog(mActivity, post(1)));
+        assertEquals(10_000L, (long) ReflectionHelpers.getField(mAck, "timeout"));
+        mAck.onTimeout();
+        assertThrows("the timer is stopped", IllegalStateException.class, () -> mAck.schedule(new TimerTask() {
+            @Override
+            public void run() {
+            }
+        }));
+    }
+
+    @Test
+    public void whenTheAnswerIsNotJson_showsAnError() {
+        for (Object answer : new Object[]{null, "no", 5}) {
+            ShadowToast.reset();
+            confirm(BlockHelper.blockUserFromPostDialog(mActivity, post(1)));
+            answer(answer);
+            assertEquals(mActivity.getString(R.string.error_communicating_server), ShadowToast.getTextOfLatestToast());
+        }
     }
 
     private void confirm(AlertDialog dialog) {
