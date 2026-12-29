@@ -166,7 +166,8 @@ public class CreateChatFragment extends SelectUsersFragment {
                         for (int i = 0; i < roomsJson.length(); i++) {
                             JSONObject roomJson = roomsJson.getJSONObject(i);
 
-                            JSONObject lastMessage = roomJson.getJSONArray("messages").getJSONObject(0);
+                            // None, when there is no message that this user may see
+                            JSONObject lastMessage = roomJson.getJSONArray("messages").optJSONObject(0);
                             boolean lastMessageRead = false;
 
                             JSONArray roomUsersJson = roomJson.getJSONArray("users");
@@ -189,7 +190,7 @@ public class CreateChatFragment extends SelectUsersFragment {
                                     roomJson.getString("name"),
                                     roomJson.getJSONObject("profileImage").getString("thumbnail"),
                                     usersList,
-                                    lastMessage.getString("text"),
+                                    lastMessage == null ? "" : lastMessage.getString("text"),
                                     lastMessageRead,
                                     0,
 //                                    roomJson.getLong("time"),
