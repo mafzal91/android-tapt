@@ -63,6 +63,8 @@ data class AnonChatState(
     val doubts: Int = 0,
     /** How often I blocked or unblocked someone in each chat. An older answer doesn't undo that. */
     val blocks: Map<String, Int> = emptyMap(),
+    /** The offers to swap names that were there and are gone. Each has its own id, so none comes back. */
+    val endedOffers: Set<String> = emptySet(),
     /** Goes up when something may have been missed, so whatever is on the screen loads again. */
     val missed: Int = 0,
     /** The socket is gone, and the other person can say yes to my offer without a word of it here. */
@@ -120,22 +122,28 @@ data class AnonChatState(
     /** Adds a chat, or puts it in the place of the copy the app has. */
     fun withChat(chat: AnonChat): AnonChatState = withChats(listOf(chat))
 
-    /** @param before the state from when these were asked for */
-    fun withChats(new: List<AnonChat>, before: AnonChatState = this): AnonChatState {
+    /** @param before the state from when these were asked for, and null for an event */
+    fun withChats(new: List<AnonChat>, before: AnonChatState? = null): AnonChatState {
         val byId = chats.associateByTo(LinkedHashMap()) { it.id }
+        var ended = endedOffers
         for (chat in new) {
             if (chat.id in left) continue
             val old = byId[chat.id]
             if (old != null && chat.isOlderThan(old)) continue
             var now = chat
-            if (old != null && blocks[chat.id] != before.blocks[chat.id]) now = now.copy(blocked = old.blocked)
-            // Taking an offer back leaves no message, so the dates can't tell that this answer is older
-            if (old != null && doubts != before.doubts && chat.id in sure && chat.lastMessage?.id == old.lastMessage?.id) {
-                now = now.copy(revealOffer = old.revealOffer, offerId = old.offerId)
+            if (old != null && before != null && blocks[chat.id] != before.blocks[chat.id]) now = now.copy(blocked = old.blocked)
+            // Taking an offer back leaves no message, so the dates can't tell that this copy is older. If it
+            // was asked for after the offer had gone and still has it, then the offer is there after all.
+            if (now.offerId in ended && (before == null || now.offerId !in before.endedOffers)) {
+                now = now.copy(revealOffer = old?.revealOffer ?: AnonRevealOffer.NONE, offerId = old?.offerId)
             }
+            if (old?.offerId != now.offerId) ended = ended + setOfNotNull(old?.offerId) - setOfNotNull(now.offerId)
             byId[chat.id] = now
         }
-        return copy(chats = byId.values.sortedWith(compareByDescending<AnonChat> { it.lastActive }.thenByDescending { it.id }))
+        return copy(
+            chats = byId.values.sortedWith(compareByDescending<AnonChat> { it.lastActive }.thenByDescending { it.id }),
+            endedOffers = ended,
+        )
     }
 
     /**

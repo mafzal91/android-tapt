@@ -235,32 +235,79 @@ class AnonChatStoreTest {
         assertTrue("as does one about another chat", blocked.withAnswer(other.copy(blocked = true), asked).chat("b")!!.blocked)
     }
 
+    /** Each new offer has its own id, and brings a message. */
+    private fun offer(of: AnonRevealOffer, id: String? = "o1", last: String = "m1", minute: Int = 1, unread: Int = 1) =
+        chat(last = messageJson(last, minute)).copy(revealOffer = of, offerId = id, unread = unread)
+
+    private val none = offer(AnonRevealOffer.NONE, id = null)
+    private val mine = offer(AnonRevealOffer.MINE)
+    private val theirs = offer(AnonRevealOffer.THEIRS)
+
+    /** My offer is there, and then the answer says that it is gone. */
+    private val offered = empty.withAnswer(mine, empty)
+    private val takingBack = offered.withCallOut(CHAT)
+    private val tookBack = takingBack.withAnswer(none, takingBack).withCallBack(CHAT, worked = true)
+
     @Test
     fun anOlderAnswerDoesNotBringBackAnOffer() {
-        fun offer(of: AnonRevealOffer, unread: Int, last: String = "m1", minute: Int = 1) =
-            chat(last = messageJson(last, minute)).copy(revealOffer = of, offerId = if (of == AnonRevealOffer.NONE) null else "o", unread = unread)
-
-        val asked = empty.withAnswer(offer(AnonRevealOffer.MINE, unread = 1), empty)
-        val out = asked.withCallOut(CHAT)
-        val tookBack = out.withAnswer(offer(AnonRevealOffer.NONE, unread = 1), out).withCallBack(CHAT, worked = true)
-
         // An answer from before, alone or in the list
-        val old = offer(AnonRevealOffer.MINE, unread = 0)
-        for (late in listOf(tookBack.withAnswer(old, asked), tookBack.withFirstPage(page(old), asked))) {
+        val old = mine.copy(unread = 0)
+        for (late in listOf(tookBack.withAnswer(old, offered), tookBack.withFirstPage(page(old), offered))) {
             assertEquals(AnonRevealOffer.NONE, late.chat(CHAT)!!.revealOffer)
             assertNull(late.chat(CHAT)!!.offerId)
             assertEquals("the rest of it counts", 0, late.chat(CHAT)!!.unread)
             assertTrue(late.isSureAbout(late.chat(CHAT)!!))
         }
-
-        // A new offer comes with a message, and one that is asked for afterwards is always right
-        val newer = offer(AnonRevealOffer.THEIRS, unread = 1, last = "m2", minute = 2)
-        assertEquals(newer, tookBack.withAnswer(newer, asked).chat(CHAT))
-        assertEquals(old, tookBack.withAnswer(old, tookBack).chat(CHAT))
-        assertEquals("an event", old, tookBack.withChat(old).chat(CHAT))
         // As long as nobody knows how it went, any answer is better than none
-        val lost = out.withCallBack(CHAT, worked = false)
-        assertEquals(newer.copy(lastMessage = old.lastMessage), lost.withAnswer(newer.copy(lastMessage = old.lastMessage), asked).chat(CHAT))
+        val lost = takingBack.withCallBack(CHAT, worked = false)
+        assertEquals(mine, lost.withAnswer(mine, offered).chat(CHAT))
+    }
+
+    @Test
+    fun aListAskedForWhileAnOfferEndsDoesNotBringItBack() {
+        assertEquals(none, tookBack.withFirstPage(page(mine), takingBack).chat(CHAT))
+        assertEquals(none, tookBack.withAnswer(mine, takingBack).chat(CHAT))
+    }
+
+    @Test
+    fun loadingAgainWhileAnOfferEndsDoesNotKeepIt() {
+        val again = takingBack.withMissedEvents(offline = false)
+        val loaded = again.withAnswer(mine, again)
+        val done = loaded.withAnswer(none, takingBack).withCallBack(CHAT, worked = true)
+        assertEquals(none, done.chat(CHAT))
+        assertEquals("the other way round", none, tookBack.withAnswer(mine, again).chat(CHAT))
+    }
+
+    @Test
+    fun aNewOfferAfterOneThatEndedIsThere() {
+        for (of in listOf(AnonRevealOffer.MINE, AnonRevealOffer.THEIRS)) {
+            val new = offer(of, id = "o2", last = "m2", minute = 2)
+            assertEquals("an event", new, tookBack.withChat(new).chat(CHAT))
+            assertEquals("an answer", new, tookBack.withAnswer(new, tookBack).chat(CHAT))
+            assertEquals("a late answer", new, tookBack.withAnswer(new, offered).chat(CHAT))
+            // The server makes the offer a moment before its message
+            assertEquals(new.copy(lastMessage = mine.lastMessage), tookBack.withAnswer(new.copy(lastMessage = mine.lastMessage), offered).chat(CHAT))
+            assertEquals("the first one stays away", new, tookBack.withChat(new).withAnswer(mine, offered).chat(CHAT))
+        }
+    }
+
+    @Test
+    fun anOfferTheyTookBackStaysAway() {
+        val asked = empty.withChat(theirs)
+        val gone = asked.withChat(none)
+        assertEquals("a late answer", none, gone.withAnswer(theirs, asked).chat(CHAT))
+        assertEquals("a late event", none, gone.withChat(theirs).chat(CHAT))
+    }
+
+    /** An older copy can only hide it until the chat is loaded the next time. */
+    @Test
+    fun anOfferThatIsStillThereComesBack() {
+        val hidden = empty.withAnswer(theirs, empty).withAnswer(none, empty)
+        assertEquals(none, hidden.chat(CHAT))
+        val loaded = hidden.withAnswer(theirs, hidden)
+        assertEquals(theirs, loaded.chat(CHAT))
+        assertEquals(theirs, loaded.withChat(theirs.copy(unread = 0)).chat(CHAT)!!.copy(unread = 1))
+        assertEquals("and can end", none, loaded.withChat(none).withAnswer(theirs, loaded).chat(CHAT))
     }
 
     @Test
