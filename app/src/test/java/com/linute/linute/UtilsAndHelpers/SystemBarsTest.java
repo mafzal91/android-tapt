@@ -2,10 +2,12 @@ package com.linute.linute.UtilsAndHelpers;
 
 import static org.junit.Assert.assertEquals;
 
+import android.app.Activity;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Insets;
+import android.graphics.drawable.Drawable;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
@@ -62,11 +64,12 @@ public class SystemBarsTest {
 
     @Test
     public void nothingIsDrawnBehindTheKeyboard() {
+        // A test can't make the keyboard part of the system's measure, but a caption bar counts the same way
         mContent.dispatchApplyWindowInsets(new WindowInsets.Builder(bars(50, 40))
-                .setSystemWindowInsets(Insets.of(0, 50, 0, 300))
-                .setInsets(WindowInsets.Type.navigationBars(), Insets.of(0, 0, 0, 40))
+                .setInsets(WindowInsets.Type.captionBar(), Insets.of(0, 0, 0, 300))
                 .build());
 
+        assertEquals(300, mContent.getPaddingBottom());
         Bitmap drawn = drawBackground();
         assertEquals(Color.BLACK, drawn.getPixel(10, drawn.getHeight() - 40));
         assertEquals(0, drawn.getPixel(10, drawn.getHeight() - 41));
@@ -78,6 +81,59 @@ public class SystemBarsTest {
         mContent.dispatchApplyWindowInsets(bars(50, 100));
 
         assertEquals(Color.BLACK, drawBackground().getPixel(10, 10));
+    }
+
+    /** A phone on its side has the camera on the left and the buttons on the right. */
+    @Test
+    public void sidesAreBlackAndKeptClear() {
+        mContent.dispatchApplyWindowInsets(new WindowInsets.Builder(bars(0, 0))
+                .setSystemWindowInsets(Insets.of(30, 0, 60, 0))
+                .build());
+
+        assertEquals(30, mContent.getPaddingLeft());
+        assertEquals(60, mContent.getPaddingRight());
+        Bitmap drawn = drawBackground();
+        assertEquals(Color.BLACK, drawn.getPixel(29, 200));
+        assertEquals(0, drawn.getPixel(30, 200));
+        assertEquals(0, drawn.getPixel(drawn.getWidth() - 61, 200));
+        assertEquals(Color.BLACK, drawn.getPixel(drawn.getWidth() - 60, 200));
+    }
+
+    @Test
+    public void statusBarThatIsHiddenIsBlack() {
+        mContent.dispatchApplyWindowInsets(new WindowInsets.Builder(bars(50, 100))
+                .setVisible(WindowInsets.Type.statusBars(), false)
+                .build());
+
+        assertEquals(50, mContent.getPaddingTop());
+        assertEquals(Color.BLACK, drawBackground().getPixel(10, 10));
+    }
+
+    @Test
+    public void theScreenGoesBehindTheBarsAndTheCamera() {
+        assertEquals(WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS,
+                mActivity.getWindow().getAttributes().layoutInDisplayCutoutMode);
+        assertEquals(Color.TRANSPARENT, mActivity.getWindow().getStatusBarColor());
+        assertEquals(Color.TRANSPARENT, mActivity.getWindow().getNavigationBarColor());
+    }
+
+    /** It shows the app underneath, with its bars. */
+    @Test
+    public void aSeeThroughScreenIsLeftAlone() {
+        for (int theme : new int[]{android.R.style.Theme_Translucent_NoTitleBar, android.R.style.Theme_Black_NoTitleBar}) {
+            boolean seeThrough = theme == android.R.style.Theme_Translucent_NoTitleBar;
+            Activity activity = Robolectric.buildActivity(Activity.class).get();
+            activity.setTheme(theme);
+            activity.setContentView(new View(activity));
+            View content = activity.findViewById(android.R.id.content);
+            Drawable before = content.getBackground();
+
+            new SystemBars().onActivityPostCreated(activity, null);
+            content.dispatchApplyWindowInsets(bars(50, 100));
+
+            assertEquals(seeThrough, before == content.getBackground());
+            assertEquals(seeThrough ? 0 : 50, content.getPaddingTop());
+        }
     }
 
     private static WindowInsets bars(int top, int bottom) {
