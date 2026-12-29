@@ -260,7 +260,10 @@ class AnonLeakTest {
         ShadowLog.clear()
         useIt()
         server.reply(500, """{"error":"$SECRET_TEXT","user":"$SECRET_PERSON"}""")
+        val tries = chat.said.size
         send(draft)
+        // The first try left the same words on the screen. They go when the second one starts, and come back at its end.
+        waitFor("the second try") { chat.said.size > tries }
         waitForText("Didn't send. Try again.")
         Log.w("Canary", "seen")
         val log = ShadowLog.getLogs().joinToString("\n") { "${it.tag} ${it.msg} ${it.throwable?.let(Log::getStackTraceString)}" }
