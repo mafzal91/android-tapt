@@ -236,6 +236,34 @@ class AnonChatStoreTest {
     }
 
     @Test
+    fun anOlderAnswerDoesNotBringBackAnOffer() {
+        fun offer(of: AnonRevealOffer, unread: Int, last: String = "m1", minute: Int = 1) =
+            chat(last = messageJson(last, minute)).copy(revealOffer = of, offerId = if (of == AnonRevealOffer.NONE) null else "o", unread = unread)
+
+        val asked = empty.withAnswer(offer(AnonRevealOffer.MINE, unread = 1), empty)
+        val out = asked.withCallOut(CHAT)
+        val tookBack = out.withAnswer(offer(AnonRevealOffer.NONE, unread = 1), out).withCallBack(CHAT, worked = true)
+
+        // An answer from before, alone or in the list
+        val old = offer(AnonRevealOffer.MINE, unread = 0)
+        for (late in listOf(tookBack.withAnswer(old, asked), tookBack.withFirstPage(page(old), asked))) {
+            assertEquals(AnonRevealOffer.NONE, late.chat(CHAT)!!.revealOffer)
+            assertNull(late.chat(CHAT)!!.offerId)
+            assertEquals("the rest of it counts", 0, late.chat(CHAT)!!.unread)
+            assertTrue(late.isSureAbout(late.chat(CHAT)!!))
+        }
+
+        // A new offer comes with a message, and one that is asked for afterwards is always right
+        val newer = offer(AnonRevealOffer.THEIRS, unread = 1, last = "m2", minute = 2)
+        assertEquals(newer, tookBack.withAnswer(newer, asked).chat(CHAT))
+        assertEquals(old, tookBack.withAnswer(old, tookBack).chat(CHAT))
+        assertEquals("an event", old, tookBack.withChat(old).chat(CHAT))
+        // As long as nobody knows how it went, any answer is better than none
+        val lost = out.withCallBack(CHAT, worked = false)
+        assertEquals(newer.copy(lastMessage = old.lastMessage), lost.withAnswer(newer.copy(lastMessage = old.lastMessage), asked).chat(CHAT))
+    }
+
+    @Test
     fun whatISentAfterTheyReadIsNotSeen() {
         val m1 = message("m1", 1, from = "me")
         val state = empty.withChat(chat(last = messageJson("m2", 2, from = "me")))

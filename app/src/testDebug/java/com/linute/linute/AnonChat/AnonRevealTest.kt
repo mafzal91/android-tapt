@@ -620,4 +620,31 @@ class AnonRevealTest {
         waitFor { chat.offer == "none" }
         waitFor { state.isSureAbout(state.chat(CHAT)!!) }
     }
+
+    @Test
+    fun anOfferITookBackStaysAwayWhenAnOlderAnswerComesLate() {
+        open("mine")
+        val done = CountDownLatch(1)
+        val late = CountDownLatch(1)
+        val fake = server.answer
+        server.answer = { request ->
+            val reply = fake(request)
+            if (request.url.encodedPath.endsWith("/read")) {
+                done.countDown()
+                late.await(20, TimeUnit.SECONDS)
+            }
+            reply
+        }
+        chat.add(messageJson("m2", 40)) // so that the app says it was read
+        missed(offline = false)
+        waitFor { done.count == 0L }
+
+        tap("Take it back")
+        waitForText("Swap names")
+        late.countDown()
+        waitForNoCalls()
+        waitFor { state.chat(CHAT)!!.unread == 0 }
+        rule.waitForIdle()
+        assertActions("Take my mask off", "Swap names")
+    }
 }

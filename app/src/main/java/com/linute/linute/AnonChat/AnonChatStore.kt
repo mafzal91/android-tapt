@@ -127,7 +127,13 @@ data class AnonChatState(
             if (chat.id in left) continue
             val old = byId[chat.id]
             if (old != null && chat.isOlderThan(old)) continue
-            byId[chat.id] = if (old == null || blocks[chat.id] == before.blocks[chat.id]) chat else chat.copy(blocked = old.blocked)
+            var now = chat
+            if (old != null && blocks[chat.id] != before.blocks[chat.id]) now = now.copy(blocked = old.blocked)
+            // Taking an offer back leaves no message, so the dates can't tell that this answer is older
+            if (old != null && doubts != before.doubts && chat.id in sure && chat.lastMessage?.id == old.lastMessage?.id) {
+                now = now.copy(revealOffer = old.revealOffer, offerId = old.offerId)
+            }
+            byId[chat.id] = now
         }
         return copy(chats = byId.values.sortedWith(compareByDescending<AnonChat> { it.lastActive }.thenByDescending { it.id }))
     }
