@@ -9,7 +9,6 @@ import android.os.Build;
 import android.text.TextUtils;
 import android.text.format.DateUtils;
 import android.util.Base64;
-import android.util.Log;
 import android.widget.Toast;
 
 import com.bumptech.glide.signature.ObjectKey;
@@ -135,22 +134,6 @@ public class Utils {
         Toast.makeText(context, R.string.data_saved, Toast.LENGTH_SHORT).show();
     }
 
-    public static void testLog(Context context, String TAG) {
-        //Test
-        SharedPreferences sharedPreferences = context.getSharedPreferences(LinuteConstants.SHARED_PREF_NAME, Context.MODE_PRIVATE);
-        Log.v(TAG, "image: " + sharedPreferences.getString("profileImage", "nothing"));
-        Log.v(TAG, "uID: " + sharedPreferences.getString("userID", "nothing"));
-        Log.v(TAG, "first name: " + sharedPreferences.getString("firstName", "nothing"));
-        Log.v(TAG, "last name: " + sharedPreferences.getString("lastName", "nothing"));
-        Log.v(TAG, "email: " + sharedPreferences.getString("email", "nothing"));
-        Log.i(TAG, "password: " + sharedPreferences.getString("password", "nothing"));
-        Log.v(TAG, "status: " + sharedPreferences.getString("status", "nothing"));
-        Log.v(TAG, "facebook: " + sharedPreferences.getString("socialFacebook", "nothing"));
-        Log.v(TAG, "logged in: " + (sharedPreferences.getBoolean("isLoggedIn", false) ? "true" : "false"));
-        Log.v(TAG, "college name: " + sharedPreferences.getString("collegeName", "no college"));
-        Log.v(TAG, "college id: " + sharedPreferences.getString("collegeId", "no college"));
-    }
-
     //clears user information
     //NOTE: RESET OTHER THINGS WHEN THEY COME UP
     public static void resetUserInformation(SharedPreferences pref1) {
@@ -239,14 +222,6 @@ public class Utils {
 
     public static String getAnonImageUrl(String image) {
         return MEDIA_URL + "profiles/anonymous/" + image;
-    }
-
-    public static String getChatImageUrl(String image) {
-        return MEDIA_URL + "rooms/original/" + image;
-    }
-
-    public static String getChatThumbnailUrl(String image) {
-        return MEDIA_URL + "rooms/thumbnail/" + image;
     }
 
     public static String getFilterImageUrl(String image) {
