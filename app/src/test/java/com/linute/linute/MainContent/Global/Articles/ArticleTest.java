@@ -8,12 +8,12 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import android.os.Parcel;
-import android.os.Parcelable;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.linute.linute.MainContent.DiscoverFragment.Post;
 import com.linute.linute.MainContent.Global.GlobalChoiceItem;
+import com.linute.linute.ParcelCopy;
 import com.linute.linute.UtilsAndHelpers.Utils;
 
 import org.json.JSONArray;
@@ -183,21 +183,16 @@ public class ArticleTest {
         assertEquals(9, article.getNumberOfShares());
     }
 
-    /** Oddity: the numbers of views and shares are not written, and a link comes back as plain text. */
+    /** Oddity: a link comes back as plain text. No screen shows an article after this. */
     @Test
-    public void readsWhatItWrites() throws Exception {
-        Parcel parcel = Parcel.obtain();
-        new Article(json()).writeToParcel(parcel, 0);
-        parcel.setDataPosition(0);
+    public void survivesAParcel() throws Exception {
+        Article copy = ParcelCopy.of(new Article(json()));
 
-        Article copy = new Article(parcel);
-
-        assertEquals(0, parcel.dataAvail());
-        parcel.recycle();
         assertText(copy);
-        assertEquals(0, copy.getNumberOfViews());
-        assertEquals(0, copy.getNumberOfShares());
+        assertEquals(7, copy.getNumberOfViews());
+        assertEquals(5, copy.getNumberOfShares());
         assertSame(ArticleElement.class, copy.elements.get(1).getClass());
+        assertEquals(2, Article.CREATOR.newArray(2).length);
     }
 
     @Test
@@ -213,22 +208,9 @@ public class ArticleTest {
         assertEquals("Author", parcel.readString());
         assertEquals(article.date, parcel.readString());
         assertEquals("Example News", parcel.readString());
+        assertEquals(7, parcel.readInt());
+        assertEquals(5, parcel.readInt());
         assertEquals(0, parcel.dataAvail());
         parcel.recycle();
-    }
-
-    /** Oddity: there is no CREATOR of its own, so Android brings an article back as a plain row of Global. */
-    @Test
-    public void androidRestoresOnlyThePlainRow() throws Exception {
-        Parcel parcel = Parcel.obtain();
-        parcel.writeParcelable(new Article(json()), 0);
-        parcel.setDataPosition(0);
-
-        Parcelable copy = parcel.readParcelable(Article.class.getClassLoader());
-
-        parcel.recycle();
-        assertSame(GlobalChoiceItem.class, copy.getClass());
-        assertEquals("Title", ((GlobalChoiceItem) copy).title);
-        assertSame(GlobalChoiceItem.CREATOR, Article.class.getField("CREATOR").get(null));
     }
 }
