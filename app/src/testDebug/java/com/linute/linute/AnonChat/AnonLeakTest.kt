@@ -12,10 +12,12 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.isDisplayed
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -132,6 +134,8 @@ class AnonLeakTest {
 
     private fun send(text: String) {
         rule.onNode(hasSetTextAction()).performTextReplacement(text)
+        // Send does nothing until the answer to the last message is there
+        waitFor("Send to work") { rule.onAllNodes(hasContentDescription("Send") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithContentDescription("Send").performClick()
     }
 
@@ -201,7 +205,7 @@ class AnonLeakTest {
         playWithTheMask()
         send(sent)
         waitForText(sent)
-        // The screen shows it before the server has it. Until then, Send does nothing.
+        // The screen shows it before the server has it, and from here on the server gets nothing
         waitFor("the sent message to arrive") { AnonChats.store.state.value.histories[CHAT]!!.messages.any { it.text == sent } }
         chat.fails = { it.method == "POST" }
         send(draft)
