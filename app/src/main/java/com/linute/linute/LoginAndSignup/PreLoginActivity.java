@@ -48,7 +48,7 @@ public class PreLoginActivity extends AppCompatActivity {
                 public void onClick(View v) {
                     Intent intent = new Intent(Intent.ACTION_SENDTO);
                     intent.setData(Uri.parse("mailto:")); // only email apps should handle this
-                    intent.putExtra(Intent.EXTRA_EMAIL, new String[]{"mafzal91@gmail.com"});
+                    intent.putExtra(Intent.EXTRA_EMAIL, new String[]{LinuteConstants.SUPPORT_EMAIL});
                     intent.putExtra(Intent.EXTRA_SUBJECT, "Help Me Plz");
                     intent.putExtra(android.content.Intent.EXTRA_TEXT,
                             "If you are having issues with your signin (ie. not receiving pincode, " +

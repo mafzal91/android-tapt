@@ -18,12 +18,15 @@
         android:id="@+id/collegePicker_recycler_view"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:layout_above="@+id/collegePicker_way_out"
         android:layout_below="@id/collegePicker_search_view"/>
 
     <TextView android:id="@+id/collegePicker_empty_results"
               android:layout_width="wrap_content"
-              android:layout_height="wrap_content"
-              android:layout_centerInParent="true"
+              android:layout_height="match_parent"
+              android:layout_above="@id/collegePicker_way_out"
+              android:layout_below="@id/collegePicker_search_view"
+              android:layout_centerHorizontal="true"
               android:layout_marginLeft="40dp"
               android:layout_marginRight="40dp"
               android:gravity="center"
@@ -38,5 +41,32 @@
         android:layout_height="wrap_content"
         android:layout_centerInParent="true"
         android:visibility="gone"/>
+
+    <LinearLayout
+        android:id="@id/collegePicker_way_out"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_alignParentBottom="true"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:padding="16dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/collegePicker_help"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:autoLink="email"
+            android:gravity="center"
+            android:textSize="14sp"/>
+
+        <Button
+            android:id="@+id/collegePicker_log_out"
+            style="?attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/log_out"
+            android:textAllCaps="false"/>
+    </LinearLayout>
 
 </RelativeLayout>

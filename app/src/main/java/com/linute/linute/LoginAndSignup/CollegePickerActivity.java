@@ -20,6 +20,7 @@ import android.widget.TextView;
 import com.linute.linute.API.LSDKCollege;
 import com.linute.linute.API.LSDKUser;
 import com.linute.linute.MainContent.MainActivity;
+import com.linute.linute.MainContent.Settings.SettingActivity;
 import com.linute.linute.R;
 import com.linute.linute.UtilsAndHelpers.DividerItemDecoration;
 import com.linute.linute.UtilsAndHelpers.LinuteConstants;
@@ -51,6 +52,7 @@ public class CollegePickerActivity extends AppCompatActivity implements SearchVi
     private SearchView mSearchView;
     private Call mSearchCall;
     private ProgressBar mProgressBar;
+    private View mLogOut;
 
     private static final String INIT_STRING = "Search for your college by entering your college's name into the search bar";
     private static final String ERROR_STRING = "Error communicating to the server";
@@ -67,6 +69,8 @@ public class CollegePickerActivity extends AppCompatActivity implements SearchVi
         mSearchView = (SearchView) findViewById(R.id.collegePicker_search_view);
         mProgressBar = (ProgressBar) findViewById(R.id.collegePicker_progress_bar);
 
+        mLogOut = findViewById(R.id.collegePicker_log_out);
+
         mEmptyView.setText(INIT_STRING);
 
         LinearLayoutManager llm = new LinearLayoutManager(this);
@@ -79,6 +83,20 @@ public class CollegePickerActivity extends AppCompatActivity implements SearchVi
         mRecyclerView.addItemDecoration(new DividerItemDecoration(this, null));
 
         setupSearchView();
+        if (!hasCollege()) offerWayOut();
+    }
+
+    /** Someone with a college came here from the settings, and can go back. */
+    private boolean hasCollege() {
+        SharedPreferences pref = getSharedPreferences(LinuteConstants.SHARED_PREF_NAME, MODE_PRIVATE);
+        return pref.getString("collegeName", null) != null && pref.getString("collegeId", null) != null;
+    }
+
+    private void offerWayOut() {
+        findViewById(R.id.collegePicker_way_out).setVisibility(View.VISIBLE);
+        TextView help = findViewById(R.id.collegePicker_help);
+        help.setText(getString(R.string.college_picker_help, LinuteConstants.SUPPORT_EMAIL));
+        mLogOut.setOnClickListener(view -> SettingActivity.logOut(this));
     }
 
     private void setupSearchView() {
@@ -254,7 +272,8 @@ public class CollegePickerActivity extends AppCompatActivity implements SearchVi
 
         showProgressBar(true);
 
-        new LSDKUser(this).updateUserInfo(newInfo, null, new Callback() {
+        LSDKUser user = new LSDKUser(this);
+        user.updateUserInfo(newInfo, null, new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
                 runOnUiThread(new Runnable() {
@@ -272,12 +291,19 @@ public class CollegePickerActivity extends AppCompatActivity implements SearchVi
                     String responseString = response.body().string();
                     //Log.i(TAG, "onResponse: " + responseString);
                     try {
-                        boolean saved = saveCollege(LinuteUser.getCollegeFromJson(new JSONObject(responseString)));
+                        LinuteUser.CollegeNameAndID college = LinuteUser.getCollegeFromJson(new JSONObject(responseString));
 
-                        if (saved) //we saved college
-                            goToMainActivity();
-                        else //problem saving college
-                            showServerErrorAndHideProgressBar();
+                        // Logging out is on the main thread too, so neither comes in the middle of the other
+                        runOnUiThread(() -> {
+                            // Android can make this screen again during a slow save, and the new one lets them log out
+                            if (!user.getToken().equals(getSharedPreferences(LinuteConstants.SHARED_PREF_NAME, MODE_PRIVATE)
+                                    .getString("userToken", null))) return;
+
+                            if (saveCollege(college)) //we saved college
+                                goToMainActivity();
+                            else //problem saving college
+                                showServerErrorAndHideProgressBar();
+                        });
 
                     } catch (JSONException e) {
                         e.printStackTrace();
@@ -294,6 +320,7 @@ public class CollegePickerActivity extends AppCompatActivity implements SearchVi
     private void showProgressBar(boolean show){
         mProgressBar.setVisibility(show ? View.VISIBLE : View.GONE);
         mRecyclerView.setVisibility(show ? View.INVISIBLE : View.VISIBLE);
+        mLogOut.setEnabled(!show); // the answer opens the app
     }
 
     private boolean saveCollege(LinuteUser.CollegeNameAndID college){

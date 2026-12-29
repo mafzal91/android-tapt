@@ -13,6 +13,7 @@ import android.widget.RatingBar;
 import android.widget.TextView;
 
 import com.linute.linute.R;
+import com.linute.linute.UtilsAndHelpers.LinuteConstants;
 
 
 /**
@@ -98,7 +99,7 @@ public class FiveStarsDialog implements DialogInterface.OnClickListener {
     private void sendEmail() {
         final Intent intent = new Intent(Intent.ACTION_SENDTO);
         intent.setData(Uri.parse("mailto:")); // only email apps should handle this
-        intent.putExtra(Intent.EXTRA_EMAIL, new String[]{"mafzal91@gmail.com"});
+        intent.putExtra(Intent.EXTRA_EMAIL, new String[]{LinuteConstants.SUPPORT_EMAIL});
         intent.putExtra(Intent.EXTRA_SUBJECT, "Feedback");
         intent.putExtra(android.content.Intent.EXTRA_TEXT, "What can we do to make Tapt better?");
         if (intent.resolveActivity(context.getPackageManager()) != null) {
