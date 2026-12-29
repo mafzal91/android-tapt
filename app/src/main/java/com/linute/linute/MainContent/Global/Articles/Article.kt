@@ -1,6 +1,7 @@
 package com.linute.linute.MainContent.Global.Articles
 
 import android.os.Parcel
+import android.os.Parcelable
 import com.linute.linute.MainContent.DiscoverFragment.Post
 import com.linute.linute.MainContent.Global.GlobalChoiceItem
 import com.linute.linute.UtilsAndHelpers.Utils
@@ -11,8 +12,6 @@ import java.text.ParseException
 
 /**
  * A news article. Its likes and comments belong to a post.
- *
- * It has no CREATOR of its own, as before: Android brings it back as a plain [GlobalChoiceItem].
  *
  * Created by mikhail on 10/25/16.
  */
@@ -68,7 +67,7 @@ class Article : GlobalChoiceItem {
         source = json.optString("source")
     }
 
-    // Reads in the order of writeToParcel. The numbers of views and shares are not in it.
+    // Reads in the order of writeToParcel.
     constructor(parcel: Parcel) : super(parcel) {
         @Suppress("DEPRECATION") // the typed reads need Android 13
         post = parcel.readParcelable<Post>(Post::class.java.classLoader)!!
@@ -77,6 +76,8 @@ class Article : GlobalChoiceItem {
         author = parcel.readString().orEmpty()
         date = parcel.readString().orEmpty()
         source = parcel.readString().orEmpty()
+        numberOfViews = parcel.readInt()
+        numberOfShares = parcel.readInt()
     }
 
     /** A News card shows the source under its title, not the description. */
@@ -117,12 +118,22 @@ class Article : GlobalChoiceItem {
         dest.writeString(author)
         dest.writeString(date)
         dest.writeString(source)
+        dest.writeInt(numberOfViews)
+        dest.writeInt(numberOfShares)
     }
 
-    private companion object {
-        val DATE_FORMAT: DateFormat = DateFormat.getDateInstance()
+    companion object {
+        // Without its own, Android brings an article back as a plain GlobalChoiceItem
+        @JvmField
+        val CREATOR: Parcelable.Creator<Article> = object : Parcelable.Creator<Article> {
+            override fun createFromParcel(parcel: Parcel): Article = Article(parcel)
 
-        fun readDate(date: String): String = try {
+            override fun newArray(size: Int): Array<Article?> = arrayOfNulls(size)
+        }
+
+        private val DATE_FORMAT: DateFormat = DateFormat.getDateInstance()
+
+        private fun readDate(date: String): String = try {
             DATE_FORMAT.format(Utils.getDateFormat().parse(date)!!.time)
         } catch (e: ParseException) {
             e.printStackTrace()
@@ -130,7 +141,7 @@ class Article : GlobalChoiceItem {
         }
 
         // GET /articles sends the cover as a full URL in "image"
-        fun coverImage(json: JSONObject): String? {
+        private fun coverImage(json: JSONObject): String? {
             val image = json.optString("image")
             if (image.isNotEmpty()) return image
             return if (json.has("images") && json.getJSONArray("images").length() > 0) {
