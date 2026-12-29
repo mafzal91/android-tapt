@@ -70,6 +70,9 @@ class AnonChatScreenTest {
         rule.onNodeWithContentDescription("Send").performClick()
     }
 
+    /** The screen shows a message before the server has it. Until the answer is there, Send does nothing. */
+    private fun waitForMessages(count: Int) = waitFor { AnonChats.store.state.value.histories[CHAT]!!.messages.size == count }
+
     /** Opens the chat and waits for all of it, so that no call from then sees what a test changes. */
     private fun openToWrite() {
         open()
@@ -175,6 +178,7 @@ class AnonChatScreenTest {
         rule.onNodeWithText(SECRET_TEXT).assertIsDisplayed()
         send("hello")
         waitForText("hello")
+        waitForMessages(2)
         assertEquals(listOf("hello"), chat.said)
     }
 
@@ -262,6 +266,7 @@ class AnonChatScreenTest {
         rule.onNodeWithContentDescription("Send").assertIsNotEnabled()
         send("  hello \n")
         waitForText("hello")
+        waitForMessages(2)
         waitFor { boxText().isNullOrEmpty() }
         noText("Didn't send. Try again.")
         assertEquals(listOf("hello"), chat.said)
@@ -295,6 +300,7 @@ class AnonChatScreenTest {
         chat.fails = { false }
         rule.onNodeWithContentDescription("Send").performClick()
         waitFor { chat.messages.size == 2 && boxText().isNullOrEmpty() }
+        waitForMessages(2)
         noText("Didn't send. Try again.")
         assertEquals("the same message", 1, sendIds.toSet().size)
 
