@@ -8,6 +8,10 @@ import android.os.Parcel
 import android.util.Log
 import android.view.View
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeTimeoutException
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -88,19 +92,36 @@ class AnonLeakTest {
     /** What the screen shows, and nothing else may keep. */
     private val contents = listOf(SECRET_TEXT, SECRET_ALIAS, draft, sent, asked, heard, friendId, friendName)
 
-    private fun waitFor(what: () -> Boolean) = rule.waitUntil(10_000) {
-        shadowOf(Looper.getMainLooper()).idle()
-        what()
+    private fun waitFor(step: String, what: () -> Boolean) = try {
+        rule.waitUntil(10_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            what()
+        }
+    } catch (e: ComposeTimeoutException) {
+        throw AssertionError("Waited for $step. On the screen: ${texts()}", e)
     }
 
-    private fun waitForText(text: String) = waitFor { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    /** All of it is made up by this test. */
+    private fun texts() = rule.onAllNodes(SemanticsMatcher("says something") { node ->
+        listOf(SemanticsProperties.Text, SemanticsProperties.EditableText, SemanticsProperties.ContentDescription).any { it in node.config }
+    }).fetchSemanticsNodes().map { node ->
+            val config = node.config
+            val text = listOfNotNull(
+                config.getOrNull(SemanticsProperties.Text)?.joinToString(),
+                config.getOrNull(SemanticsProperties.EditableText)?.let { "typed: \"$it\"" },
+                config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(),
+            ).joinToString(" / ")
+            if (SemanticsProperties.Disabled in config) "$text (off)" else text
+        }
+
+    private fun waitForText(text: String) = waitFor("\"$text\"") { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 
     private fun openList() {
         rule.runOnUiThread { rule.activity.addFragmentToContainer(Inbox()) }
-        waitFor { rule.onNodeWithText("Anonymous").isDisplayed() }
+        waitFor("the inbox") { rule.onNodeWithText("Anonymous").isDisplayed() }
         rule.onNodeWithText("Anonymous").performClick()
         // A chat that only came as an event is in the list too, until the server's list is there
-        waitFor { rule.onAllNodesWithText(SECRET_ALIAS).fetchSemanticsNodes().size == 1 }
+        waitFor("the list from the server") { rule.onAllNodesWithText(SECRET_ALIAS).fetchSemanticsNodes().size == 1 }
     }
 
     private fun openChat() {
@@ -126,7 +147,7 @@ class AnonLeakTest {
             shadowOf(Looper.getMainLooper()).idle()
         }
         event(Socket.EVENT_CONNECT, null)
-        waitFor { AnonChats.store.state.value.chats.isNotEmpty() }
+        waitFor("the chats after connecting") { AnonChats.store.state.value.chats.isNotEmpty() }
         val message = messageJson("heard", 2, text = heard)
         event("anon message", JSONObject().put("message", message).put("chat", hidden(chatJson(user = personJson(), last = message))))
         event("anon chat", chatJson("bbbbbbbbbbbbbbbbbbbbbbbb", "requested", user = personJson(), last = messageJson(text = heard)))
@@ -181,7 +202,7 @@ class AnonLeakTest {
         send(sent)
         waitForText(sent)
         // The screen shows it before the server has it. Until then, Send does nothing.
-        waitFor { AnonChats.store.state.value.histories[CHAT]!!.messages.any { it.text == sent } }
+        waitFor("the sent message to arrive") { AnonChats.store.state.value.histories[CHAT]!!.messages.any { it.text == sent } }
         chat.fails = { it.method == "POST" }
         send(draft)
         waitForText("Didn't send. Try again.")
@@ -308,7 +329,7 @@ class AnonLeakTest {
         ShadowLog.clear()
         rule.runOnUiThread { rule.activity.addFragmentToContainer(AnonChatFragment.newInstance(CHAT)) }
         fun log() = ShadowLog.getLogs().joinToString("\n") { "${it.tag} ${it.msg} ${it.throwable?.let(Log::getStackTraceString)}" }
-        waitFor { "Load failed" in log() }
+        waitFor("the failed picture in the log") { "Load failed" in log() }
         assertNothingOf(listOf(Utils.getImageUrlOfUser("face"), "face."), "the log", log())
     }
 
@@ -326,7 +347,7 @@ class AnonLeakTest {
         useIt()
         server.reply(401, "{}") // as for anyone who is signed out
         rule.runOnUiThread { Utils.resetUserInformation(server.preferences) }
-        waitFor { rule.activity.supportFragmentManager.fragments.none { it is AnonChatFragment } }
+        waitFor("the chat to close") { rule.activity.supportFragmentManager.fragments.none { it is AnonChatFragment } }
         assertEquals(AnonChatState(session = AnonChats.store.state.value.session), AnonChats.store.state.value)
         assertNothingOf(person + contents, "the screen", screen())
         val manager = server.context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
