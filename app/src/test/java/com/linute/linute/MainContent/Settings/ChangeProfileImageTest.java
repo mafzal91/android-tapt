@@ -22,6 +22,7 @@ import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.linute.linute.API.API_Methods;
+import com.linute.linute.API.DeviceInfoSingleton;
 import com.linute.linute.R;
 import com.linute.linute.UtilsAndHelpers.LinuteConstants;
 
@@ -35,6 +36,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
 import org.robolectric.shadows.ShadowToast;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -68,6 +70,8 @@ public class ChangeProfileImageTest {
         mContext.getSharedPreferences(LinuteConstants.SHARED_PREF_NAME, Context.MODE_PRIVATE).edit()
                 .putString("userToken", "token").putString("userID", "me").commit();
         Settings.Secure.putString(mContext.getContentResolver(), Settings.Secure.ANDROID_ID, "device");
+        // A test before this one can have left a phone without an id, and then nothing can be sent
+        ReflectionHelpers.setStaticField(DeviceInfoSingleton.class, "mDeviceInfoSingleton", null);
         API_Methods.HOST = "127.0.0.1";
         API_Methods.CLIENT = new OkHttpClient.Builder().addInterceptor(chain -> {
             mAsked.countDown();

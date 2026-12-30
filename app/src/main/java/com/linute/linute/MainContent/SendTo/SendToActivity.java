@@ -6,14 +6,13 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 
-import com.linute.linute.Socket.TaptSocket;
-import com.linute.linute.UtilsAndHelpers.BaseTaptActivity;
+import com.linute.linute.UtilsAndHelpers.BaseSocketActivity;
 
 /**
  * Created by mikhail on 11/11/16.
  */
 
-public class SendToActivity extends BaseTaptActivity{
+public class SendToActivity extends BaseSocketActivity{
 
 
     public static final String EXTRA_POST_ID = "post_id";
@@ -30,10 +29,6 @@ public class SendToActivity extends BaseTaptActivity{
             finish();
         }else{
             postId = intent.getStringExtra(EXTRA_POST_ID);
-        }
-
-        if(!TaptSocket.getInstance().socketConnected()){
-            TaptSocket.getInstance().connectSocket();
         }
 
         final FragmentManager fm = getSupportFragmentManager();
@@ -74,11 +69,5 @@ public class SendToActivity extends BaseTaptActivity{
     @Override
     public void setSocketErrorResponse(SocketErrorResponse error) {
 
-    }
-
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        TaptSocket.getInstance().disconnectSocket();
     }
 }
