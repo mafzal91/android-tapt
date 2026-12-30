@@ -222,7 +222,7 @@ public class ArticleTest {
 
         assertText(copy);
         assertFalse(copy.showSource);
-        assertTrue(ParcelCopy.of(new Article(json().put("showSource", true))).showSource);
+        assertTrue(ParcelCopy.<Article>of(new Article(json().put("showSource", true))).showSource);
         assertEquals(7, copy.getNumberOfViews());
         assertEquals(5, copy.getNumberOfShares());
         assertSame(ArticleElement.class, copy.elements.get(1).getClass());
