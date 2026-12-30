@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.SystemClock;
 import androidx.annotation.Nullable;
 import com.google.android.material.appbar.AppBarLayout;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
@@ -88,6 +89,10 @@ public class GlobalFragment extends BaseFragment implements GlobalChoicesAdapter
     private List<GlobalChoiceItem> mTrends = new ArrayList<>();
     private boolean mLoadingArticles;
     private boolean mLoadingTrends;
+
+    // The browser takes a moment to cover the card, and a second tap in it is the same visit
+    private static final long SAME_VISIT_MS = 1000;
+    private long mSourceOpenedAt = -SAME_VISIT_MS;
 
     @Nullable
     @Override
@@ -445,15 +450,17 @@ public class GlobalFragment extends BaseFragment implements GlobalChoicesAdapter
     }
 
     /** Opens the article's source in the browser, or returns false when the article itself should open. */
-    private static boolean openSource(MainActivity activity, Article article) {
+    private boolean openSource(MainActivity activity, Article article) {
         Uri link = article.sourceLink();
         if (link == null) return false;
+        if (SystemClock.elapsedRealtime() - mSourceOpenedAt < SAME_VISIT_MS) return true;
         try {
             activity.startActivity(new Intent(Intent.ACTION_VIEW, link));
         } catch (ActivityNotFoundException e) {
             // A phone without a browser
             return false;
         }
+        mSourceOpenedAt = SystemClock.elapsedRealtime();
 
         // ArticleFragment counts the view of an article that opens in the app
         String userId = activity.getSharedPreferences(LinuteConstants.SHARED_PREF_NAME, Context.MODE_PRIVATE)

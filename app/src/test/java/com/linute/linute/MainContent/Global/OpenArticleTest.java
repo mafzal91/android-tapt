@@ -9,6 +9,7 @@ import static org.robolectric.Shadows.shadowOf;
 import android.app.Application;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Looper;
 import android.provider.Settings;
 
 import androidx.fragment.app.Fragment;
@@ -113,16 +114,28 @@ public class OpenArticleTest {
 
     /** The view belongs to the article's post, and is counted once wherever the article opens. */
     private void assertOneView() throws Exception {
+        assertViews(1);
+    }
+
+    private void assertViews(int count) throws Exception {
         // Views are sent one after the other on this thread, so all of them are out after this
         CountDownLatch sent = new CountDownLatch(1);
         Schedulers.single().scheduleDirect(sent::countDown);
         assertTrue(sent.await(10, TimeUnit.SECONDS));
 
-        assertEquals(1, mViews.size());
-        JSONObject view = mViews.get(0);
-        assertEquals("me", view.getString("user"));
-        assertEquals("[\"post\"]", view.getJSONArray("events").toString());
-        assertEquals("nothing else is sent", 2, view.length());
+        assertEquals(count, mViews.size());
+        for (JSONObject view : mViews) {
+            assertEquals("me", view.getString("user"));
+            assertEquals("[\"post\"]", view.getJSONArray("events").toString());
+            assertEquals("nothing else is sent", 2, view.length());
+        }
+    }
+
+    private void assertSourcesOpened(int count) {
+        for (int i = 0; i < count; i++) {
+            assertEquals(SOURCE, shadowOf(mApplication).getNextStartedActivity().getDataString());
+        }
+        assertNull("no more than that", shadowOf(mApplication).getNextStartedActivity());
     }
 
     private void assertArticleOpened() throws Exception {
@@ -141,6 +154,30 @@ public class OpenArticleTest {
         assertNull("only once", shadowOf(mApplication).getNextStartedActivity());
         assertSame("Global stays behind it", mGlobal, shown());
         assertOneView();
+    }
+
+    @Test
+    public void quickTapsOpenTheSourceOnce() throws Exception {
+        Article article = article(true, SOURCE);
+        mGlobal.goToTrend(article);
+        mGlobal.goToTrend(article);
+        shadowOf(Looper.getMainLooper()).idleFor(300, TimeUnit.MILLISECONDS);
+        mGlobal.goToTrend(article);
+
+        assertSourcesOpened(1);
+        assertSame("nor does the article open", mGlobal, shown());
+        assertOneView();
+    }
+
+    @Test
+    public void aSecondVisitOpensTheSourceAgain() throws Exception {
+        Article article = article(true, SOURCE);
+        mGlobal.goToTrend(article);
+        shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.SECONDS);
+        mGlobal.goToTrend(article);
+
+        assertSourcesOpened(2);
+        assertViews(2);
     }
 
     @Test
