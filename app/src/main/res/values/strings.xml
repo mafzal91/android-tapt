@@ -153,6 +153,8 @@
     </string>
     <string name="title_activity_college_picker">CollegePickerActivity</string>
     <string name="college_picker_help">Stuck here? Write to us at %1$s and we\'ll sort it out.</string>
+    <string name="no_college_title">No college yet</string>
+    <string name="no_college_text">Tapt needs to know your college before you can come in. Write to us at %1$s and we\'ll sort it out. Then log in again.</string>
     <string name="log_out">Log out</string>
     <string name="title_activity_rooms">RoomsActivity</string>
 

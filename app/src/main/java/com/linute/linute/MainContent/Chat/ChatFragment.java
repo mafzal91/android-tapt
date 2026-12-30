@@ -1181,12 +1181,13 @@ public class ChatFragment extends BaseFragment implements LoadMoreViewHolder.OnL
 //                        if (mOtherPersonProfileImage == null && mUserId != null) {
                                 for (int i = 0; i < users.length(); i++) {
                                     JSONObject userJSON = users.getJSONObject(i);
+                                    JSONObject college = userJSON.optJSONObject("college"); // not everyone has one
                                     User user = new User(
                                             userJSON.getString("id"),
                                             userJSON.getString("firstName"),
                                             userJSON.getString("lastName"),
                                             userJSON.getString("profileImage"),
-                                            userJSON.getJSONObject("college").getString("name")
+                                            college == null ? "" : college.getString("name")
 
                                     );
                                     mUsers.add(user);

@@ -111,6 +111,11 @@ object Utils {
         if (context != null) Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
     }
 
+    /** Whether the signed-in user is an admin or a moderator, as the server said at sign-in. */
+    @JvmStatic
+    fun isStaff(context: Context): Boolean =
+        context.getSharedPreferences(LinuteConstants.SHARED_PREF_NAME, Context.MODE_PRIVATE).getBoolean("isStaff", false)
+
     //clears user information
     //NOTE: RESET OTHER THINGS WHEN THEY COME UP
     @JvmStatic
@@ -132,6 +137,7 @@ object Utils {
             .putInt("following", 0)
             .putString("collegeName", null)
             .putString("collegeId", null)
+            .remove("isStaff")
             .putString("campus", null)
             .putString("userToken", null)
             .putString("points", "0")

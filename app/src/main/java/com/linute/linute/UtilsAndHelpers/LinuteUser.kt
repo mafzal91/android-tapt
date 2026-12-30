@@ -62,6 +62,10 @@ class LinuteUser {
     var isCompany: Boolean = false
         private set
 
+    /** An admin or a moderator. The server only says so to the person themselves, at sign-in. */
+    var isStaff: Boolean = false
+        private set
+
     constructor() {
         firstName = ""
     }
@@ -87,6 +91,7 @@ class LinuteUser {
         following = getIntFromJson("numberOfFollowing", userInfo)
         isSubscribed = JsonHelpers.getBoolean(userInfo, "isSubscribed")
         readCollege(userInfo)
+        isStaff = JsonHelpers.getBoolean(userInfo, "isAdmin") || JsonHelpers.getBoolean(userInfo, "isModerator")
         isInformationLoaded = true
         points = getStringFromJson("points", userInfo)
         userToken = getStringFromJson("token", userInfo)
