@@ -20,7 +20,9 @@ class ShareReceiver : BroadcastReceiver() {
         val body = JSONObject()
             .put("post", intent.getStringExtra(EXTRA_POST_ID))
             .put("type", picked?.packageName ?: "undefined")
-        TaptSocket.getInstance()!!.emit(API_Methods.VERSION + ":posts:social", body)
+        // Not there when Android closed the app meanwhile and started it only for this. The post
+        // is shared all the same, and only this one share isn't counted.
+        TaptSocket.getInstance()?.emit(API_Methods.VERSION + ":posts:social", body)
     }
 
     companion object {

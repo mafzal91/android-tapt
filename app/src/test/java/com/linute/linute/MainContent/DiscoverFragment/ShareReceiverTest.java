@@ -2,7 +2,7 @@ package com.linute.linute.MainContent.DiscoverFragment;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertNull;
 
 import android.app.Application;
 import android.content.ComponentName;
@@ -96,10 +96,12 @@ public class ShareReceiverTest {
                 API_Methods.VERSION + ":posts:social 1 null undefined"), mSent);
     }
 
-    /** Oddity: Android can start the app only for this, and then it ends with an error. */
+    /** Android can close the app while the share sheet is open, and start it again only for the answer. */
     @Test
-    public void withoutAConnectionItEndsTheApp() {
+    public void withoutAConnectionNothingIsSent() {
         TaptSocket.clear();
-        assertThrows(NullPointerException.class, () -> receive(new Intent().putExtra("pos_id", "p1")));
+        receive(new Intent().putExtra("pos_id", "p1"));
+        assertNull("not opened just for this", TaptSocket.getInstance());
+        assertEquals(List.of(), mSent);
     }
 }
