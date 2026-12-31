@@ -416,6 +416,7 @@ public class LinuteLoginFragment extends Fragment {
         sharedPreferences.putString("phone", user.getPhone());
         sharedPreferences.putString("collegeName", user.getCollegeName());
         sharedPreferences.putString("collegeId", user.getCollegeId());
+        sharedPreferences.putBoolean("isStaff", user.isStaff());
         sharedPreferences.putString("campus", user.getCampus());
         sharedPreferences.putString("email", user.getEmail());
         sharedPreferences.putString("lastLoginEmail", user.getEmail());

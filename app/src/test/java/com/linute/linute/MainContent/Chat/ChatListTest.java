@@ -68,6 +68,8 @@ public class ChatListTest {
     /** What the server answers for older messages. 0 is no connection. */
     private volatile int mOlderCode = 200;
     private volatile String mSecondDay = "2020-03-05";
+    /** The college of the other person, as the server sends it. */
+    private volatile Object mTheirCollege = new JSONObject(Collections.singletonMap("name", "College"));
 
     private MainActivity mActivity;
     private ChatFragment mChat;
@@ -122,7 +124,7 @@ public class ChatListTest {
                 messages.put(message(i, day + "T12:" + (10 + i) + ":00.000Z"));
             }
             return new JSONObject().put("messages", messages).put("skip", first)
-                    .put("room", new JSONObject().put("users", new JSONArray().put(user("them"))).put("type", 0)
+                    .put("room", new JSONObject().put("users", new JSONArray().put(user("them").put("college", mTheirCollege))).put("type", 0)
                             .put("name", "").put("profileImage", new JSONObject().put("original", ""))
                             .put("unMuteAt", "").put("isMuted", false));
         } catch (JSONException e) {
@@ -139,6 +141,22 @@ public class ChatListTest {
     private static JSONObject user(String id) throws JSONException {
         return new JSONObject().put("id", id).put("firstName", "Jo").put("lastName", "Doe").put("profileImage", "")
                 .put("college", new JSONObject().put("name", "College"));
+    }
+
+    @Test
+    public void loadsWithSomeoneWithoutACollege() throws Exception {
+        mTheirCollege = JSONObject.NULL;
+        open(4);
+        assertEquals(rowsFrom(0), rows());
+        List<User> users = ReflectionHelpers.getField(mChat, "mUsers");
+        assertEquals("", users.get(0).collegeName);
+    }
+
+    @Test
+    public void readsTheCollegeOfTheOtherPerson() throws Exception {
+        open(4);
+        List<User> users = ReflectionHelpers.getField(mChat, "mUsers");
+        assertEquals("College", users.get(0).collegeName);
     }
 
     private void open(int messages) throws Exception {

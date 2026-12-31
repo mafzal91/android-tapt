@@ -41,6 +41,10 @@ import okhttp3.Call;
 import okhttp3.Callback;
 import okhttp3.Response;
 
+/**
+ * Where someone without a college ends up. Only staff can pick one here, because the server takes a college from
+ * nobody else. Everyone else can write to support or log out.
+ */
 public class CollegePickerActivity extends AppCompatActivity implements SearchView.OnQueryTextListener{
 
     public static final String TAG = CollegePickerActivity.class.getSimpleName();
@@ -62,6 +66,11 @@ public class CollegePickerActivity extends AppCompatActivity implements SearchVi
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (!Utils.isStaff(this)) {
+            setContentView(R.layout.activity_no_college);
+            offerWayOut(R.id.noCollege_text, R.string.no_college_text, findViewById(R.id.noCollege_log_out));
+            return;
+        }
         setContentView(R.layout.activity_college_picker);
 
         mRecyclerView = (RecyclerView) findViewById(R.id.collegePicker_recycler_view);
@@ -83,7 +92,10 @@ public class CollegePickerActivity extends AppCompatActivity implements SearchVi
         mRecyclerView.addItemDecoration(new DividerItemDecoration(this, null));
 
         setupSearchView();
-        if (!hasCollege()) offerWayOut();
+        if (!hasCollege()) {
+            findViewById(R.id.collegePicker_way_out).setVisibility(View.VISIBLE);
+            offerWayOut(R.id.collegePicker_help, R.string.college_picker_help, mLogOut);
+        }
     }
 
     /** Someone with a college came here from the settings, and can go back. */
@@ -92,11 +104,10 @@ public class CollegePickerActivity extends AppCompatActivity implements SearchVi
         return pref.getString("collegeName", null) != null && pref.getString("collegeId", null) != null;
     }
 
-    private void offerWayOut() {
-        findViewById(R.id.collegePicker_way_out).setVisibility(View.VISIBLE);
-        TextView help = findViewById(R.id.collegePicker_help);
-        help.setText(getString(R.string.college_picker_help, LinuteConstants.SUPPORT_EMAIL));
-        mLogOut.setOnClickListener(view -> SettingActivity.logOut(this));
+    private void offerWayOut(int helpId, int words, View logOut) {
+        TextView help = findViewById(helpId);
+        help.setText(getString(words, LinuteConstants.SUPPORT_EMAIL));
+        logOut.setOnClickListener(view -> SettingActivity.logOut(this));
     }
 
     private void setupSearchView() {

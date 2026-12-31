@@ -339,7 +339,8 @@ public class SettingActivity extends BaseSocketActivity {
                 }
             });
 
-            if (!API_Methods.IS_DEV_BUILD) {
+            // The server only takes a college from staff
+            if (!Utils.isStaff(getActivity())) {
                 PreferenceCategory misc = (PreferenceCategory) findPreference("misc");
                 misc.removePreference(mChangeCollege);
             } else {

@@ -310,7 +310,7 @@ public class UtilsTest {
             editor.putString(key, "x");
         }
         for (String key : new String[]{"sex", "posts", "followers", "following"}) editor.putInt(key, 5);
-        editor.putBoolean("isLoggedIn", true).putLong("timestamp", 5).commit();
+        editor.putBoolean("isLoggedIn", true).putBoolean("isStaff", true).putLong("timestamp", 5).commit();
 
         Utils.resetUserInformation(preferences());
 
