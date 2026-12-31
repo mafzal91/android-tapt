@@ -152,6 +152,15 @@ public class LSDKSmallRequestsTest {
         mServer.assertGet("activities", updates("limit=20", "skip=0"));
     }
 
+    @Test
+    public void markingUpdatesAsRead() throws Exception {
+        new LSDKActivity(context()).markActivityRead("update", IGNORE);
+        mServer.assertSent("POST", "activities/update/read/", "{}");
+
+        new LSDKActivity(context()).markAllActivitiesRead(IGNORE);
+        mServer.assertSent("POST", "activities/read/", "{}");
+    }
+
     private static String[] updates(String... more) {
         List<String> query = new ArrayList<>(Arrays.asList(
                 "owner=me",

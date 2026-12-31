@@ -21,6 +21,7 @@ import com.linute.linute.API.LSDKActivity;
 import com.linute.linute.MainContent.Chat.RoomsActivityFragment;
 import com.linute.linute.MainContent.EventBuses.NewMessageBus;
 import com.linute.linute.MainContent.EventBuses.NewMessageEvent;
+import com.linute.linute.MainContent.EventBuses.NotificationEventBus;
 import com.linute.linute.MainContent.EventBuses.NotificationsCounterSingleton;
 import com.linute.linute.MainContent.MainActivity;
 import com.linute.linute.R;
@@ -35,6 +36,7 @@ import org.json.JSONObject;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.List;
 
 import okhttp3.Call;
 import okhttp3.Callback;
@@ -65,7 +67,10 @@ public class UpdatesFragment extends BaseFragment {
     private View mNotificationIndicator;
     private TextView vNotificationCounter;
 
-    private JSONArray mUnreadArray = new JSONArray();
+    /** How many were unread when another screen was opened on top of this one, or -1. */
+    private int mUnreadWhenLeft = -1;
+
+    private boolean mMarkingAll = false;
 
     private Handler mHandler = new Handler();
 
@@ -164,6 +169,18 @@ public class UpdatesFragment extends BaseFragment {
             }
         });
 
+        mUpdatesAdapter.setOnRead(new UpdatesAdapter.OnRead() {
+            @Override
+            public void onOpened(Update update, String postId) {
+                markRead(update, postId);
+            }
+
+            @Override
+            public void onMarkAll() {
+                markAllRead();
+            }
+        });
+
         mUpdatesAdapter.setRequestManager(Glide.with(this));
 
         mSwipeRefreshLayout.setOnRefreshListener(new SwipeRefreshLayout.OnRefreshListener() {
@@ -227,7 +244,20 @@ public class UpdatesFragment extends BaseFragment {
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(mNewMessageSubscriber);
 
-        if (getFragmentState() == FragmentState.NEEDS_UPDATING || NotificationsCounterSingleton.getInstance().updatesNeedsRefreshing()) {
+        mCountSubscription = NotificationEventBus
+                .getInstance()
+                .getObservable()
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(event -> {
+                    // The first heading has the button to mark all
+                    if (mUpdatesAdapter.getItemCount() > 0) mUpdatesAdapter.notifyItemChanged(0);
+                });
+
+        // Back from an update that was opened here, the list keeps its place unless there is something new
+        boolean isOutdated = singleton.updatesNeedsRefreshing() && singleton.getNumOfNewActivities() > mUnreadWhenLeft;
+        mUnreadWhenLeft = -1;
+
+        if (getFragmentState() == FragmentState.NEEDS_UPDATING || isOutdated) {
             mSwipeRefreshLayout.post(new Runnable() {
                 @Override
                 public void run() {
@@ -237,26 +267,6 @@ public class UpdatesFragment extends BaseFragment {
 
             getUpdatesInformation();
         } else {
-
-            MainActivity activity = (MainActivity) getActivity();
-
-            //Log.i(TAG, "onResume: ");
-            if (activity != null && !NotificationsCounterSingleton.getInstance().updatesNeedsRefreshing() && NotificationsCounterSingleton.getInstance().hasNewActivities()) {
-                NotificationsCounterSingleton.getInstance().setNumOfNewActivities(0);
-                NotificationsCounterSingleton.getInstance().setUpdatesNeedsRefreshing(false);
-
-                if (mUnreadArray.length() > 0) {
-                    JSONObject obj = new JSONObject();
-                    try {
-                        obj.put("activities", mUnreadArray);
-                        TaptSocket.getInstance().emit(API_Methods.VERSION + ":activities:read", obj);
-                    } catch (JSONException e) {
-                        e.printStackTrace();
-                    }
-                }
-                mUnreadArray = new JSONArray();
-            }
-
             if (mRecentUpdates.isEmpty() && mOldUpdates.isEmpty()) {
                 if (mEmptyView.getVisibility() == View.GONE) {
                     showEmptyView(true);
@@ -283,6 +293,9 @@ public class UpdatesFragment extends BaseFragment {
         if (mChatSubscription != null) {
             mChatSubscription.dispose();
         }
+        if (mCountSubscription != null) {
+            mCountSubscription.dispose();
+        }
 
         mAppBarLayout.setExpanded(true, false);
     }
@@ -291,6 +304,84 @@ public class UpdatesFragment extends BaseFragment {
     public void onDestroyView() {
         super.onDestroyView();
         mUpdatesAdapter.setRequestManager(null);
+        mUnreadWhenLeft = NotificationsCounterSingleton.getInstance().getNumOfNewActivities();
+    }
+
+    @Override
+    public void onDestroy() {
+        super.onDestroy();
+        mUnreadWhenLeft = -1;
+    }
+
+    private void markRead(final Update opened, final String postId) {
+        final MainActivity activity = (MainActivity) getActivity();
+        final String id = opened.getActionID();
+        if (activity == null || opened.isRead() || id.isEmpty()) return;
+
+        new LSDKActivity(activity).markActivityRead(id, new Callback() {
+            @Override
+            public void onFailure(Call call, IOException e) {
+                // It stays unread, to be opened once more
+            }
+
+            @Override
+            public void onResponse(Call call, Response response) {
+                response.close();
+                // 404: it was deleted
+                if (!response.isSuccessful() && response.code() != 404) return;
+                activity.runOnUiThread(() -> {
+                    opened.markRead();
+                    for (Update update : loadedUpdates()) {
+                        if (update.getActionID().equals(id) || (postId != null && update.isReadWithPost(postId))) update.markRead();
+                    }
+                    mUpdatesAdapter.notifyDataSetChanged();
+                    askForCount();
+                });
+            }
+        });
+    }
+
+    private void markAllRead() {
+        final MainActivity activity = (MainActivity) getActivity();
+        if (activity == null || mMarkingAll) return;
+
+        mMarkingAll = true;
+        // One that arrives while the server answers stays unread
+        final List<Update> updates = loadedUpdates();
+        new LSDKActivity(activity).markAllActivitiesRead(new Callback() {
+            @Override
+            public void onFailure(Call call, IOException e) {
+                mMarkingAll = false;
+                showBadConnectiontToast();
+            }
+
+            @Override
+            public void onResponse(Call call, Response response) {
+                response.close();
+                mMarkingAll = false;
+                if (!response.isSuccessful()) {
+                    showServerErrorToast();
+                    return;
+                }
+                activity.runOnUiThread(() -> {
+                    for (Update update : updates) update.markRead();
+                    mUpdatesAdapter.notifyDataSetChanged();
+                    askForCount();
+                });
+            }
+        });
+    }
+
+    private List<Update> loadedUpdates() {
+        List<Update> updates = new ArrayList<>(mRecentUpdates);
+        updates.addAll(mOldUpdates);
+        return updates;
+    }
+
+    /** The server only says how many are unread when it is asked. MainActivity hears the answer. */
+    private static void askForCount() {
+        TaptSocket socket = TaptSocket.getInstance();
+        if (socket != null) socket.emit(API_Methods.VERSION + ":badge");
     }
 
     private void getUpdatesInformation() {
@@ -318,18 +409,13 @@ public class UpdatesFragment extends BaseFragment {
                         final ArrayList<Update> oldItems = new ArrayList<>();
                         final ArrayList<Update> newItems = new ArrayList<>();
 
-                        JSONArray unread = new JSONArray();
-
                         Update update;
                         //iterate through array of activities
                         for (int i = activities.length() - 1; i >= 0; i--) {
                             try {
                                 update = new Update(activities.getJSONObject(i));
                                 if (update.isRead()) oldItems.add(update); //if read, it's old
-                                else {
-                                    newItems.add(update); //else recent
-                                    unread.put(update.getActionID());
-                                }
+                                else newItems.add(update); //else recent
                             } catch (JSONException e) {
                                 e.printStackTrace();
                             }
@@ -338,12 +424,6 @@ public class UpdatesFragment extends BaseFragment {
 
                         final MainActivity activity = (MainActivity) getActivity();
                         if (activity != null) {
-
-                            if (unread.length() > 0) {
-                                JSONObject read = new JSONObject();
-                                read.put("activities", unread);
-                                TaptSocket.getInstance().emit(API_Methods.VERSION + ":activities:read", read);
-                            }
 
                             mSkip = obj.getInt("skip");
 
@@ -361,8 +441,8 @@ public class UpdatesFragment extends BaseFragment {
                             activity.runOnUiThread(new Runnable() {
                                 @Override
                                 public void run() {
-                                    NotificationsCounterSingleton.getInstance().setNumOfNewActivities(0);
                                     NotificationsCounterSingleton.getInstance().setUpdatesNeedsRefreshing(false);
+                                    askForCount();
 
                                     mHandler.post(new Runnable() {
                                         @Override
@@ -449,18 +529,13 @@ public class UpdatesFragment extends BaseFragment {
                         final ArrayList<Update> oldItems = new ArrayList<>();
                         final ArrayList<Update> newItems = new ArrayList<>();
 
-                        JSONArray unread = new JSONArray();
-
                         Update update;
                         //iterate through array of activities
                         for (int i = activities.length() - 1; i >= 0; i--) {
                             try {
                                 update = new Update(activities.getJSONObject(i));
                                 if (update.isRead()) oldItems.add(update); //if read, it's old
-                                else {
-                                    newItems.add(update); //else recent
-                                    unread.put(update.getActionID());
-                                }
+                                else newItems.add(update); //else recent
                             } catch (JSONException e) {
                                 e.printStackTrace();
                             }
@@ -469,12 +544,6 @@ public class UpdatesFragment extends BaseFragment {
 
                         final MainActivity activity = (MainActivity) getActivity();
                         if (activity != null) {
-                            if (unread.length() > 0) {
-                                JSONObject read = new JSONObject();
-                                read.put("activities", unread);
-                                TaptSocket.getInstance().emit(API_Methods.VERSION + ":activities:read", read);
-                            }
-
                             //no more information to load
                             if (skip1 <= 0) {
                                 mCanLoadMore = false;
@@ -551,7 +620,7 @@ public class UpdatesFragment extends BaseFragment {
     }
 
 
-    public boolean addItemToRecents(final Update update) {
+    public void addItemToRecents(final Update update) {
         if (getFragmentState() == FragmentState.FINISHED_UPDATING && !mSwipeRefreshLayout.isRefreshing()) {
             mHandler.post(new Runnable() {
                 @Override
@@ -568,27 +637,7 @@ public class UpdatesFragment extends BaseFragment {
                     }
                 }
             });
-
-            mUnreadArray.put(update.getActionID());
-
-            if (isVisible()) {
-                MainActivity activity = (MainActivity) getActivity();
-                if (activity != null) {
-                    JSONObject obj = new JSONObject();
-                    try {
-                        obj.put("activities", mUnreadArray);
-                        TaptSocket.getInstance().emit(API_Methods.VERSION + ":activities:read", obj);
-                    } catch (JSONException e) {
-                        e.printStackTrace();
-                    }
-                }
-                return true;
-            } else {
-                return false;
-            }
         }
-
-        return false;
     }
 
     @Override
@@ -596,6 +645,7 @@ public class UpdatesFragment extends BaseFragment {
         mUpdatesRecyclerView.scrollToPosition(0);
     }
 
+    private Disposable mCountSubscription;
     private Disposable mChatSubscription;
     private Consumer<NewMessageEvent> mNewMessageSubscriber = new Consumer<NewMessageEvent>() {
         @Override

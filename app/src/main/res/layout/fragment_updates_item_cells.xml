@@ -8,6 +8,17 @@
     android:background="?android:selectableItemBackground">
 
 
+    <!-- In the margin of the picture, so that nothing moves when it goes -->
+    <View
+        android:id="@+id/updatesFragment_unread"
+        android:layout_width="8dp"
+        android:layout_height="8dp"
+        android:layout_gravity="center_vertical"
+        android:layout_marginEnd="-12dp"
+        android:layout_marginStart="4dp"
+        android:background="@drawable/unread_dot"
+    />
+
     <FrameLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"

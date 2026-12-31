@@ -11,6 +11,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.linute.linute.API.API_Methods
+import com.linute.linute.MainContent.EventBuses.NotificationEventBus
 import com.linute.linute.MainContent.EventBuses.NotificationsCounterSingleton
 import com.linute.linute.MainContent.FeedDetailFragment.FeedDetailPage
 import com.linute.linute.MainContent.MainActivity
@@ -43,8 +44,10 @@ import org.robolectric.util.ReflectionHelpers
 import java.io.IOException
 import java.net.URI
 import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
-/** The Updates screen: what it lists, and what a tap does. */
+/** The Updates screen: what it lists, what a tap does, and what counts as read. */
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "w392dp-h1600dp")
 class UpdatesFragmentTest {
@@ -62,6 +65,10 @@ class UpdatesFragmentTest {
     /** What the server answers. 0 is no connection. */
     @Volatile
     private var code = 200
+
+    /** The next request that marks something is answered once this is open. */
+    @Volatile
+    private var wait: CountDownLatch? = null
 
     /** "POST activities/read", without the lists of the feed and so on. */
     private val requests = Collections.synchronizedList(mutableListOf<String>())
@@ -88,6 +95,7 @@ class UpdatesFragmentTest {
             val path = url.pathSegments.drop(1).filter { it.isNotEmpty() }.joinToString("/")
             val isUpdates = path.startsWith("activities")
             if (isUpdates) requests += "${chain.request().method} $path"
+            if (path.endsWith("read")) wait?.await(10, TimeUnit.SECONDS)
             if (isUpdates && code == 0) throw IOException("no connection")
             val body = if (path == "activities") page(url.queryParameter("skip")).toString() else "{}"
             Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
@@ -250,6 +258,183 @@ class UpdatesFragmentTest {
         assertTrue(shown() is UpdatesFragment)
     }
 
+    // What counts as read
+
+    @Test
+    fun openingTheScreenMarksNothing() {
+        entries += listOf(entry("a"), entry("b", isRead = true), entry("c"), entry("d"))
+        firstPageAt = 2
+        counter.setNumOfNewActivities(3)
+        open()
+        assertEquals(listOf("Name d", "Name c", "Name a"), unread())
+        assertEquals(emptyList<String>(), marked())
+        assertEquals("the number stays until the server says another", 3, counter.numOfNewActivities)
+        assertTrue("badge" in events)
+
+        arrive(entry("e"))
+        assertEquals(listOf("Name e", "Name d", "Name c", "Name a"), unread())
+        assertEquals(emptyList<String>(), marked())
+    }
+
+    @Test
+    fun openingAnEntryMarksOnlyThatOne() {
+        entries += listOf(entry("a"), entry("b"))
+        open()
+        events.clear()
+        row("Name b").performClick()
+        settle()
+        assertEquals(listOf("POST activities/b/read"), marked())
+        assertEquals("asks for the new number", listOf("viewed b", "badge"), events)
+
+        back()
+        assertEquals(listOf("RECENT", "Name b", "Name a"), rows())
+        assertEquals(listOf("Name a"), unread())
+        row("Name b").performClick()
+        settle()
+        assertEquals("only once", 1, marked().size)
+    }
+
+    @Test
+    fun anyTapThatLeadsSomewhereMarksIt() {
+        entries += listOf(entry("a"), entry("b"), entry("c", "follower"), entry("d", "friend joined"), entry("e", "follower"))
+        open()
+        for ((name, view) in listOf("a" to R.id.updatesFragment_update_picture, "b" to R.id.updatesFragment_name_text, "c" to null, "d" to null)) {
+            val row = row("Name $name")
+            (if (view == null) row else row.findViewById(view)).performClick()
+            settle()
+            if (shown() !is UpdatesFragment) back()
+        }
+        // To follow them back
+        row("Name e").findViewById<View>(R.id.updatesFragment_update_picture).performClick()
+        settle()
+        assertEquals(listOf("a", "b", "c", "d", "e").map { "POST activities/$it/read" }, marked())
+        assertEquals(emptyList<String>(), unread())
+    }
+
+    @Test
+    fun aTapOnAnAnonymousNameMarksNothing() {
+        entries += entry("a").put("privacy", 1)
+        open()
+        row("Anonymous").findViewById<View>(R.id.updatesFragment_name_text).performClick()
+        settle()
+        assertEquals(emptyList<String>(), marked())
+    }
+
+    /** The server does so when a post is opened. */
+    @Test
+    fun openingAPostAlsoMarksTheOthersAboutIt() {
+        entries += listOf(
+            entry("a", post = "p"), entry("b", "commented status", post = "p"),
+            entry("c", "friend posted status", post = "p"), entry("d"),
+        )
+        open()
+        row("Name a").performClick()
+        settle()
+        back()
+        assertEquals(listOf("Name d", "Name c"), unread())
+        assertEquals(1, marked().size)
+    }
+
+    @Test
+    fun aDeletedEntryCountsAsRead() {
+        entries += entry("a", "friend joined")
+        open()
+        code = 404
+        row("Name a").performClick()
+        settle()
+        assertEquals(emptyList<String>(), unread())
+    }
+
+    @Test
+    fun whenItFailsTheEntryStaysUnreadAndCanBeOpenedAgain() {
+        entries += entry("a", "friend joined")
+        open()
+        for (failure in listOf(0, 500)) {
+            code = failure
+            row("Name a").performClick()
+            settle()
+            assertEquals(listOf("Name a"), unread())
+        }
+        code = 200
+        row("Name a").performClick()
+        settle()
+        assertEquals(emptyList<String>(), unread())
+        assertEquals(3, marked().size)
+    }
+
+    @Test
+    fun theAnswerCanArriveAfterTheScreenIsGone() {
+        entries += entry("a")
+        open()
+        val late = CountDownLatch(1)
+        wait = late
+        row("Name a").performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        activity.finish()
+        shadowOf(Looper.getMainLooper()).idle()
+        late.countDown()
+        settle()
+        assertEquals(1, marked().size)
+    }
+
+    // Mark all as read
+
+    @Test
+    fun markAllMarksAll() {
+        entries += listOf(entry("a", isRead = true), entry("b"), entry("c"))
+        open()
+        assertEquals("Mark all as read", markAll()!!.text.toString())
+        events.clear()
+        markAll()!!.performClick()
+        settle()
+        assertEquals(listOf("POST activities/read"), marked())
+        assertEquals(emptyList<String>(), unread())
+        assertEquals(listOf("RECENT", "Name c", "Name b", "OLDER", "Name a"), rows())
+        assertEquals(listOf("badge"), events)
+        assertEquals(null, markAll())
+    }
+
+    @Test
+    fun whenMarkAllFailsAllStaysUnreadAndItSaysSo() {
+        entries += listOf(entry("a"), entry("b"))
+        open()
+        for ((failure, text) in listOf(0 to R.string.bad_connection_text, 500 to R.string.error_communicating_server)) {
+            code = failure
+            markAll()!!.performClick()
+            settle()
+            assertEquals(listOf("Name b", "Name a"), unread())
+            assertEquals(activity.getString(text), ShadowToast.getTextOfLatestToast())
+        }
+    }
+
+    @Test
+    fun oneThatArrivesDuringMarkAllStaysUnread() {
+        entries += entry("a")
+        open()
+        val late = CountDownLatch(1)
+        wait = late
+        markAll()!!.performClick()
+        markAll()!!.performClick()
+        ReflectionHelpers.getField<Emitter.Listener>(activity, "newActivity").call(entry("b").toString())
+        shadowOf(Looper.getMainLooper()).idle()
+        late.countDown()
+        settle()
+        assertEquals(listOf("Name b"), unread())
+        assertEquals("one request for two taps", 1, marked().size)
+    }
+
+    /** They can be on a page that isn't loaded, or about a post that is hidden now. */
+    @Test
+    fun markAllIsThereWhileTheServerCountsSome() {
+        entries += entry("a", isRead = true)
+        open()
+        assertEquals(null, markAll())
+        badge(2)
+        assertTrue(markAll()!!.isShown)
+        badge(0)
+        assertEquals(null, markAll())
+    }
+
     // The number on the bell
 
     @Test
@@ -267,6 +452,49 @@ class UpdatesFragmentTest {
         val before = counter.numOfNewActivities
         arrive(entry("a"))
         assertEquals(before + 1, counter.numOfNewActivities)
+    }
+
+    @Test
+    fun theOtherScreensHearWhenNoneIsLeft() {
+        open()
+        val heard = NotificationEventBus.getInstance().observable.test()
+        badge(2)
+        badge(0)
+        badge(0)
+        assertEquals(listOf(true, false), heard.values().map { it.hasNotification() })
+        assertEquals(0, counter.numOfNewActivities)
+        heard.dispose()
+    }
+
+    @Test
+    fun comingBackFromAnEntryKeepsTheListUnlessThereIsMore() {
+        entries += listOf(entry("a"), entry("b"))
+        open()
+        badge(2)
+        row("Name b").performClick()
+        settle()
+        badge(1)
+        back()
+        assertEquals(1, requests.count { it == "GET activities" })
+
+        row("Name a").performClick()
+        settle()
+        badge(5)
+        back()
+        assertEquals(2, requests.count { it == "GET activities" })
+    }
+
+    @Test
+    fun openingTheScreenAgainLoadsWhatWasReadElsewhere() {
+        entries += entry("a")
+        open()
+        badge(1)
+        back()
+        entries[0].put("isRead", true)
+        badge(0)
+        activity.addActivityFragment()
+        settle()
+        assertEquals(listOf("OLDER", "Name a"), rows())
     }
 
     // Helpers
@@ -305,6 +533,22 @@ class UpdatesFragmentTest {
     }
 
     private fun row(name: String): View = views().first { it.findViewById<TextView>(R.id.updatesFragment_name_text)?.text?.toString() == name }
+
+    /** Those that look unread. */
+    private fun unread(): List<String> = views().filter { it.findViewById<View>(R.id.updatesFragment_unread)?.visibility == View.VISIBLE }
+        .map { it.findViewById<TextView>(R.id.updatesFragment_name_text).text.toString() }
+
+    private fun markAll(): TextView? = views().firstNotNullOfOrNull { row ->
+        row.findViewById<TextView>(R.id.updateFragment_mark_all)?.takeIf { it.visibility == View.VISIBLE }
+    }
+
+    /** Every way to mark something as read. */
+    private fun marked(): List<String> = requests.filter { it.startsWith("POST") } + events.filter { it.startsWith("read") }
+
+    private fun back() {
+        activity.onBackPressedDispatcher.onBackPressed()
+        settle()
+    }
 
     private fun hear(listener: String, message: JSONObject) {
         ReflectionHelpers.getField<Emitter.Listener>(activity, listener).call(message.toString())

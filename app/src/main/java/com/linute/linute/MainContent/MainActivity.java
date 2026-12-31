@@ -1097,9 +1097,11 @@ public class MainActivity extends BaseTaptActivity {
                 NewMessageBus.getInstance().setNewMessage(new NewMessageEvent(NotificationsCounterSingleton.getInstance().hasMessage()));
 
                 int activities = badge.getInt("activities");
+                // Also when the last ones were read, or the number would stay
+                boolean hadActivities = NotificationsCounterSingleton.getInstance().hasNewActivities();
                 NotificationsCounterSingleton.getInstance().setNumOfNewActivities(activities);
-                if (activities > 0) {
-                    NotificationEventBus.getInstance().setNotification(new NotificationEvent(NotificationEvent.ACTIVITY, true));
+                if (activities > 0 || hadActivities) {
+                    NotificationEventBus.getInstance().setNotification(new NotificationEvent(NotificationEvent.ACTIVITY, activities > 0));
                     NotificationsCounterSingleton.getInstance().setUpdatesNeedsRefreshing(true);
                 }
             } catch (JSONException e) {
