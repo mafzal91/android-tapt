@@ -6,18 +6,24 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher.Companion.expectValue
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.round
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -72,6 +78,33 @@ class AttributionsScreenTest {
         assertEquals(activity.window.decorView.height, text().bottom)
     }
 
+    /** Tab reaches the arrow first and then the text. */
+    @Test
+    fun scrollsWithAKeyboard() {
+        open()
+        press(Key.Tab)
+        press(Key.Tab)
+        press(Key.PageDown)
+        val down = text().top
+        assertTrue("$down", down < 154 - 1000)
+        press(Key.PageUp)
+        assertEquals(154, text().top)
+    }
+
+    @Test
+    fun showsNoFrameWhenAKeyboardReachesTheText() {
+        open()
+        press(Key.Tab)
+        press(Key.Tab)
+        rule.onNodeWithText("Tapt uses", substring = true).assertIsFocused()
+        passTime(3000)
+        val focused = draw()
+        scenario.close()
+        open()
+        passTime(3000)
+        assertTrue(draw().sameAs(focused))
+    }
+
     @Test
     fun staysUprightOnAPhone() {
         open()
@@ -86,6 +119,18 @@ class AttributionsScreenTest {
         scenario.onActivity { activity = it }
         assertEquals(Rect(0, 0, 154, 154), arrow("Navigate up"))
         assertEquals(198, title().left)
+    }
+
+    @Test
+    fun keepsItsPlaceWhenAndroidMakesTheScreenAgain() {
+        open()
+        scrollToTheEnd()
+        val end = text().top
+        scenario.recreate()
+        scenario.onActivity { activity = it }
+        rule.waitForIdle()
+        assertTrue(end < 154)
+        assertEquals(end, text().top)
     }
 
     // Where things are, in pixels
@@ -278,6 +323,12 @@ class AttributionsScreenTest {
 
     /** The whole text, with what is scrolled out of sight. */
     private fun text() = rule.onNodeWithText("Tapt uses the following software.", substring = true).place()
+
+    @OptIn(ExperimentalTestApi::class)
+    private fun press(key: Key) {
+        rule.onRoot().performKeyInput { pressKey(key) }
+        rule.waitForIdle()
+    }
 
     private fun scrollToTheEnd() {
         val area = rule.onNode(hasScrollAction())

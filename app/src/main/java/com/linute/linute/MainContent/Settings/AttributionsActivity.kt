@@ -1,6 +1,7 @@
 package com.linute.linute.MainContent.Settings
 
 import android.os.Bundle
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -48,7 +49,8 @@ private fun AttributionsScreen(text: String, onBack: () -> Unit) {
                 .verticalScroll(scroll)
                 .padding(horizontal = dimensionResource(R.dimen.activity_horizontal_margin)),
         ) {
-            Text(text, Modifier.fillMaxWidth(), style = plainText())
+            // With the focus on it, the page keys of a connected keyboard scroll the text
+            Text(text, Modifier.fillMaxWidth().focusable(), style = plainText())
         }
     }
 }
