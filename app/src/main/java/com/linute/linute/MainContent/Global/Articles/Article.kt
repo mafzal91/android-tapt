@@ -1,5 +1,6 @@
 package com.linute.linute.MainContent.Global.Articles
 
+import android.net.Uri
 import android.os.Parcel
 import android.os.Parcelable
 import com.linute.linute.MainContent.DiscoverFragment.Post
@@ -26,6 +27,10 @@ class Article : GlobalChoiceItem {
 
     @JvmField
     val source: String
+
+    /** Whether a tap opens the source instead of the article, see sourceLink(). */
+    @JvmField
+    val showSource: Boolean
 
     @JvmField
     val elements: ArrayList<ArticleElement> = ArrayList()
@@ -65,6 +70,8 @@ class Article : GlobalChoiceItem {
         author = json.getString("author")
         date = readDate(json.getString("date"))
         source = json.optString("source")
+        // An older server doesn't send it
+        showSource = json.optBoolean("showSource")
     }
 
     // Reads in the order of writeToParcel.
@@ -78,10 +85,20 @@ class Article : GlobalChoiceItem {
         source = parcel.readString().orEmpty()
         numberOfViews = parcel.readInt()
         numberOfShares = parcel.readInt()
+        showSource = parcel.readInt() != 0
     }
 
     /** A News card shows the source under its title, not the description. */
     override fun cardSubtitle(): String? = blankToNull(source)
+
+    /** The web address a tap opens in the browser, or null when it opens the article. */
+    fun sourceLink(): Uri? {
+        if (!showSource) return null
+        // Android finds no browser for "HTTPS://"
+        val link = Uri.parse(source).normalizeScheme()
+        val isWebAddress = (link.scheme == "http" || link.scheme == "https") && !link.host.isNullOrEmpty()
+        return if (isWebAddress) link else null
+    }
 
     var isPostLiked: Boolean
         get() = post.isPostLiked
@@ -120,6 +137,7 @@ class Article : GlobalChoiceItem {
         dest.writeString(source)
         dest.writeInt(numberOfViews)
         dest.writeInt(numberOfShares)
+        dest.writeInt(if (showSource) 1 else 0)
     }
 
     companion object {

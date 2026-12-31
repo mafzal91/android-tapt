@@ -7,6 +7,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import android.net.Uri;
 import android.os.Parcel;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -110,6 +111,37 @@ public class ArticleTest {
         assertNull(blank.cardSubtitle());
     }
 
+    private static String link(Object showSource, String source) throws JSONException {
+        Uri link = new Article(json().put("showSource", showSource).put("source", source)).sourceLink();
+        return link == null ? null : link.toString();
+    }
+
+    @Test
+    public void aTapCanOpenTheSource() throws Exception {
+        assertEquals("https://example.com/news?id=1#top", link(true, "https://example.com/news?id=1#top"));
+        assertEquals("http://example.com", link(true, "http://example.com"));
+        assertEquals("Android only knows the small letters", "https://example.com/News", link(true, "HTTPS://example.com/News"));
+    }
+
+    @Test
+    public void aTapOpensTheArticleUnlessTheServerSaysOtherwise() throws Exception {
+        assertNull(link(false, "https://example.com"));
+        assertNull(link(JSONObject.NULL, "https://example.com"));
+        assertNull("an older server", new Article(json().put("source", "https://example.com")).sourceLink());
+    }
+
+    @Test
+    public void onlyAWebAddressIsOpened() throws Exception {
+        for (String source : new String[]{"", " ", "Example News", "example.com", "www.example.com", "//example.com",
+                "https:", "https://", "https:///news", "https:example.com", "ftp://example.com", "tel:123",
+                "file:///news", "market://details"}) {
+            assertNull(source, link(true, source));
+        }
+        JSONObject json = json().put("showSource", true);
+        json.remove("source");
+        assertNull(new Article(json).sourceLink());
+    }
+
     /** Oddity: Android reads a JSON null as the text "null". */
     @Test
     public void aNullIsReadAsText() throws Exception {
@@ -189,6 +221,8 @@ public class ArticleTest {
         Article copy = ParcelCopy.of(new Article(json()));
 
         assertText(copy);
+        assertFalse(copy.showSource);
+        assertTrue(ParcelCopy.<Article>of(new Article(json().put("showSource", true))).showSource);
         assertEquals(7, copy.getNumberOfViews());
         assertEquals(5, copy.getNumberOfShares());
         assertSame(ArticleElement.class, copy.elements.get(1).getClass());
@@ -197,7 +231,7 @@ public class ArticleTest {
 
     @Test
     public void writesEveryValueInThisOrder() throws Exception {
-        Article article = new Article(json());
+        Article article = new Article(json().put("showSource", true));
         Parcel parcel = Parcel.obtain();
         article.writeToParcel(parcel, 0);
         parcel.setDataPosition(0);
@@ -210,6 +244,7 @@ public class ArticleTest {
         assertEquals("Example News", parcel.readString());
         assertEquals(7, parcel.readInt());
         assertEquals(5, parcel.readInt());
+        assertEquals("showSource", 1, parcel.readInt());
         assertEquals(0, parcel.dataAvail());
         parcel.recycle();
     }

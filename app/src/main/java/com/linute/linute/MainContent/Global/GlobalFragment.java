@@ -1,7 +1,11 @@
 package com.linute.linute.MainContent.Global;
 
+import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
+import android.os.SystemClock;
 import androidx.annotation.Nullable;
 import com.google.android.material.appbar.AppBarLayout;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
@@ -27,6 +31,8 @@ import com.linute.linute.MainContent.Global.Articles.ArticleFragment;
 import com.linute.linute.MainContent.MainActivity;
 import com.linute.linute.R;
 import com.linute.linute.UtilsAndHelpers.BaseFragment;
+import com.linute.linute.UtilsAndHelpers.ImpressionHelper;
+import com.linute.linute.UtilsAndHelpers.LinuteConstants;
 import com.linute.linute.UtilsAndHelpers.Utils;
 
 import org.json.JSONArray;
@@ -83,6 +89,10 @@ public class GlobalFragment extends BaseFragment implements GlobalChoicesAdapter
     private List<GlobalChoiceItem> mTrends = new ArrayList<>();
     private boolean mLoadingArticles;
     private boolean mLoadingTrends;
+
+    // The browser takes a moment to cover the card, and a second tap in it is the same visit
+    private static final long SAME_VISIT_MS = 1000;
+    private long mSourceOpenedAt = -SAME_VISIT_MS;
 
     @Nullable
     @Override
@@ -431,11 +441,32 @@ public class GlobalFragment extends BaseFragment implements GlobalChoicesAdapter
     public void goToTrend(GlobalChoiceItem item) {
         MainActivity activity = (MainActivity) getActivity();
         if (activity != null) {
-            if (item.type == GlobalChoiceItem.TYPE_ARTICLE)
-                activity.addFragmentToContainer(ArticleFragment.newInstance(((Article) item)));
-            else
+            if (item.type == GlobalChoiceItem.TYPE_ARTICLE) {
+                if (!openSource(activity, (Article) item))
+                    activity.addFragmentToContainer(ArticleFragment.newInstance(((Article) item)));
+            } else
                 activity.addFragmentToContainer(TrendingPostsFragment.newInstance(item), "TREND");
         }
+    }
+
+    /** Opens the article's source in the browser, or returns false when the article itself should open. */
+    private boolean openSource(MainActivity activity, Article article) {
+        Uri link = article.sourceLink();
+        if (link == null) return false;
+        if (SystemClock.elapsedRealtime() - mSourceOpenedAt < SAME_VISIT_MS) return true;
+        try {
+            activity.startActivity(new Intent(Intent.ACTION_VIEW, link));
+        } catch (ActivityNotFoundException e) {
+            // A phone without a browser
+            return false;
+        }
+        mSourceOpenedAt = SystemClock.elapsedRealtime();
+
+        // ArticleFragment counts the view of an article that opens in the app
+        String userId = activity.getSharedPreferences(LinuteConstants.SHARED_PREF_NAME, Context.MODE_PRIVATE)
+                .getString("userID", "");
+        ImpressionHelper.sendImpressionsAsync(null, userId, article.getPostId());
+        return true;
     }
 
     private void addTestArticle(ArrayList<GlobalChoiceItem> items) {

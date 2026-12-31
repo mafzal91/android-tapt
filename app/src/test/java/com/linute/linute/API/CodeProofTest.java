@@ -88,7 +88,11 @@ public class CodeProofTest {
     private static void waitFor(String what, Callable<Boolean> condition) throws Exception {
         for (int i = 0; i < 1000; i++) {
             shadowOf(Looper.getMainLooper()).idle();
-            if (condition.call()) return;
+            if (condition.call()) {
+                // What came along with it must not reach the next test
+                shadowOf(Looper.getMainLooper()).idle();
+                return;
+            }
             Thread.sleep(10);
         }
         throw new AssertionError("never happened: " + what);
@@ -391,6 +395,7 @@ public class CodeProofTest {
 
         checkSignUpCode(RIGHT_AT_SIGN_UP.replace(PROOF, "newer"));
         assertEquals("newer", finish(200, ACCOUNT).getString("proof"));
+        waitFor("the end", mSignUp::isFinishing);
     }
 
     @Test
