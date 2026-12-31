@@ -6,31 +6,40 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
-import android.view.View
-import android.widget.ScrollView
-import android.widget.TextView
-import androidx.appcompat.widget.Toolbar
-import androidx.core.view.children
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher.Companion.expectValue
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.round
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.linute.linute.R
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.util.concurrent.TimeUnit
 
 /** How the Attributions screen looks and what it does. AttributionsTest has its text. */
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = PHONE)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AttributionsScreenTest {
+
+    @get:Rule
+    val rule = createEmptyComposeRule()
 
     private lateinit var scenario: ActivityScenario<AttributionsActivity>
     private lateinit var activity: AttributionsActivity
@@ -59,7 +68,7 @@ class AttributionsScreenTest {
     fun scrollsToTheEnd() {
         open()
         assertEquals(154, text().top)
-        scrollDown(1_000_000)
+        scrollToTheEnd()
         assertEquals(activity.window.decorView.height, text().bottom)
     }
 
@@ -100,7 +109,7 @@ class AttributionsScreenTest {
         assertEquals(24, text().left)
         assertEquals(480 - 24, text().right)
         assertEquals(84, barHeight())
-        scrollDown(1_000_000)
+        scrollToTheEnd()
         assertEquals(720, text().bottom)
     }
 
@@ -155,7 +164,7 @@ class AttributionsScreenTest {
         assertEquals(Rect(198, 40, 488, 114), title())
         assertEquals(154, barHeight())
         assertTrue(text().height() > 2 * normal)
-        scrollDown(1_000_000)
+        scrollToTheEnd()
         assertEquals(2340, text().bottom)
     }
 
@@ -200,7 +209,7 @@ class AttributionsScreenTest {
     fun theScrollBarFollowsTheText() {
         open()
         passTime(3000)
-        scrollDown(1_000_000)
+        scrollToTheEnd()
         assertEquals(Rect(1069, 2340 - 203, 1080, 2340), scrollBar())
         passTime(1000)
         assertEquals(null, scrollBar())
@@ -211,12 +220,12 @@ class AttributionsScreenTest {
     private fun open() {
         scenario = ActivityScenario.launch(AttributionsActivity::class.java)
         scenario.onActivity { activity = it }
-        shadowOf(activity.mainLooper).idle()
+        rule.waitForIdle()
     }
 
     /** Draws once afterwards, because a bar that fades is only gone with the next picture. */
     private fun passTime(millis: Long) {
-        shadowOf(activity.mainLooper).idleFor(millis, TimeUnit.MILLISECONDS)
+        rule.mainClock.advanceTimeBy(millis)
         draw()
     }
 
@@ -251,29 +260,30 @@ class AttributionsScreenTest {
 
     // Helpers for how this screen is made
 
-    private val toolbar get() = activity.findViewById<Toolbar>(R.id.attributions_toolbar)
-    private val textView get() = activity.findViewById<TextView>(R.id.attributions_text_view)
-
-    private fun View.place(): Rect {
-        val at = IntArray(2).also { getLocationInWindow(it) }
-        return Rect(at[0], at[1], at[0] + width, at[1] + height)
+    private fun SemanticsNodeInteraction.place(): Rect {
+        val at = fetchSemanticsNode().let { it.positionInWindow.round() to it.size }
+        return Rect(at.first.x, at.first.y, at.first.x + at.second.width, at.first.y + at.second.height)
     }
 
-    private fun arrowView(label: String) = toolbar.children.single { it.contentDescription == label }
+    private fun arrowNode(label: String) =
+        rule.onNode(hasContentDescription(label) and hasClickAction() and expectValue(SemanticsProperties.Role, Role.Button))
 
-    private fun arrow(label: String) = arrowView(label).place()
+    private fun arrow(label: String) = arrowNode(label).place()
 
     private fun tapArrow(label: String) {
-        assertTrue(arrowView(label).performClick())
+        arrowNode(label).performClick()
     }
 
-    private fun title() = toolbar.children.single { it is TextView && it.text == "Attributions" }.place()
+    private fun title() = rule.onNodeWithText("Attributions").place()
 
-    private fun text() = textView.place()
+    /** The whole text, with what is scrolled out of sight. */
+    private fun text() = rule.onNodeWithText("Tapt uses the following software.", substring = true).place()
 
-    private fun scrollDown(pixels: Int) {
-        (textView.parent as ScrollView).scrollBy(0, pixels)
-        shadowOf(activity.mainLooper).idle()
+    private fun scrollToTheEnd() {
+        val area = rule.onNode(hasScrollAction())
+        val hidden = area.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].maxValue()
+        area.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, hidden) }
+        rule.waitForIdle()
     }
 }
 

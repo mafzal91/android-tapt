@@ -4,11 +4,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
 import com.linute.linute.R
+import kotlin.math.roundToInt
 
 /**
  * The look of the app for screens made with Compose. The colors are the ones in colors.xml, so
@@ -66,6 +75,21 @@ fun TaptTheme(content: @Composable () -> Unit) {
         content = content,
     )
 }
+
+/**
+ * How a TextView without a style of its own looks: 14sp, black at 54%, and the same line breaks and
+ * space around the text. Compose's own text styles have more space between the lines.
+ */
+@Composable
+fun plainText(size: TextUnit = 14.sp) = TextStyle(
+    color = Color(0x8A000000),
+    // A TextView has no half pixels in its text size; with them, lines would break at other words
+    fontSize = with(LocalDensity.current) { size.toPx().roundToInt().toSp() },
+    lineBreak = LineBreak.Paragraph,
+    // English stays on the left on a phone in Arabic
+    textDirection = TextDirection.Content,
+    platformStyle = PlatformTextStyle(includeFontPadding = true),
+)
 
 /** The two fonts that come with the app. */
 object TaptFonts {
