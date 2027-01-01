@@ -9,16 +9,24 @@ import android.graphics.Rect
 import android.os.SystemClock
 import android.text.InputType
 import android.view.MotionEvent
-import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.view.inspector.WindowInspector
-import android.widget.Button
-import android.widget.EditText
-import android.widget.ImageButton
-import android.widget.TextView
-import androidx.appcompat.widget.Toolbar
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsMatcher.Companion.expectValue
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.round
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.linute.linute.API.FakeServer
@@ -48,6 +56,9 @@ class FeedbackScreenTest {
 
     @get:Rule
     val server = FakeServer()
+
+    @get:Rule
+    val rule = createEmptyComposeRule()
 
     private lateinit var scenario: ActivityScenario<FeedbackActivity>
     private lateinit var activity: FeedbackActivity
@@ -306,8 +317,7 @@ class FeedbackScreenTest {
         assertEquals("Send Feedback", title())
         assertEquals("Tell us at we could do to provide the best experience for you.", hint())
         assertEquals("Send", buttonLabel())
-        // Oddity: TalkBack can't say what the arrow is for
-        assertNull(arrowLabel())
+        assertEquals("Navigate up", arrowLabel())
     }
 
     // Where things are, in pixels
@@ -516,43 +526,49 @@ class FeedbackScreenTest {
 
     // Helpers for how this screen is made
 
-    private fun settle() = ShadowLooper.idleMainLooper()
-
-    private val toolbar get() = activity.findViewById<Toolbar>(R.id.toolbar)
-    private val fieldView get() = activity.findViewById<EditText>(R.id.input_feedback)
-    private val buttonView get() = activity.findViewById<Button>(R.id.button_deactivate)
-
-    private fun place(view: View): Rect {
-        val at = IntArray(2).also { view.getLocationInWindow(it) }
-        return Rect(at[0], at[1], at[0] + view.width, at[1] + view.height)
+    private fun settle() {
+        ShadowLooper.idleMainLooper()
+        rule.waitForIdle()
     }
 
-    private fun arrowView() = (0 until toolbar.childCount).map { toolbar.getChildAt(it) }.filterIsInstance<ImageButton>().single()
+    private fun SemanticsNodeInteraction.place(): Rect {
+        val at = fetchSemanticsNode().let { it.positionInWindow.round() to it.size }
+        return Rect(at.first.x, at.first.y, at.first.x + at.second.width, at.first.y + at.second.height)
+    }
 
-    private fun arrow() = place(arrowView())
+    private fun SemanticsNodeInteraction.has(matcher: SemanticsMatcher) = matcher.matches(fetchSemanticsNode())
 
-    private fun arrowLabel() = arrowView().contentDescription?.toString()
+    private fun <T> SemanticsNodeInteraction.read(key: SemanticsPropertyKey<T>): T? = fetchSemanticsNode().config.getOrNull(key)
 
-    private fun title() =
-        (0 until toolbar.childCount).map { toolbar.getChildAt(it) }.filterIsInstance<TextView>().single().text.toString()
+    private val arrowNode get() = rule.onNode(isButton() and hasText("Send").not())
+    private val fieldNode get() = rule.onNode(hasSetTextAction() or expectValue(SemanticsProperties.IsEditable, false))
+    private val buttonNode get() = rule.onNode(isButton() and hasText("Send"))
 
-    private fun field() = place(fieldView)
+    private fun isButton() = expectValue(SemanticsProperties.Role, Role.Button)
 
-    private fun text() = fieldView.text.toString()
+    private fun arrow() = arrowNode.place()
 
-    private fun hint() = fieldView.hint.toString()
+    private fun arrowLabel() = arrowNode.read(SemanticsProperties.ContentDescription)?.single()
 
-    private fun error(): String? = fieldView.error?.toString()
+    private fun title() = rule.onNodeWithText("Send Feedback").read(SemanticsProperties.Text)?.single()?.text
 
-    private fun inUse() = fieldView.isFocused
+    private fun field() = fieldNode.place()
 
-    private fun fieldWorks() = fieldView.isEnabled
+    private fun text() = fieldNode.read(SemanticsProperties.EditableText)?.text
 
-    private fun button() = place(buttonView)
+    private fun hint() = fieldNode.read(SemanticsProperties.Text)?.single()?.text
 
-    private fun buttonLabel() = buttonView.text.toString()
+    private fun error(): String? = fieldNode.read(SemanticsProperties.Error)
 
-    private fun buttonWorks() = buttonView.isEnabled
+    private fun inUse() = fieldNode.has(isFocused())
+
+    private fun fieldWorks() = fieldNode.has(isEnabled())
+
+    private fun button() = buttonNode.place()
+
+    private fun buttonLabel() = buttonNode.read(SemanticsProperties.Text)?.single()?.text
+
+    private fun buttonWorks() = buttonNode.has(isEnabled())
 }
 
 private const val PHONE = "w393dp-h851dp-port-440dpi"

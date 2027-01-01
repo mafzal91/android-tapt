@@ -83,8 +83,9 @@ fun TaptTheme(content: @Composable () -> Unit) {
 @Composable
 fun plainText(size: TextUnit = 14.sp) = TextStyle(
     color = Color(0x8A000000),
-    // A TextView has no half pixels in its text size; with them, lines would break at other words
-    fontSize = with(LocalDensity.current) { size.toPx().roundToInt().toSp() },
+    // A TextView has no half pixels in its text size; with them, lines would break at other words.
+    // The bit more is for larger fonts: 83 comes back as 82.99999, and that is narrower than 83
+    fontSize = with(LocalDensity.current) { (size.toPx().roundToInt() + 0.001f).toSp() },
     lineBreak = LineBreak.Paragraph,
     // English stays on the left on a phone in Arabic
     textDirection = TextDirection.Content,
