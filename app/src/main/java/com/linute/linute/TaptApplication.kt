@@ -12,8 +12,8 @@ import com.linute.linute.UtilsAndHelpers.VideoClasses.SingleVideoPlaybackManager
 import io.reactivex.rxjava3.exceptions.UndeliverableException
 import io.reactivex.rxjava3.plugins.RxJavaPlugins
 
-/** Runs before anything else in the app, also when a push or an upload starts it. The manifest has its name. */
-class TaptApplication : MultiDexApplication() {
+/** Runs before anything else in the app, also when a push or an upload starts it. The manifest has its name. Open for the tests. */
+open class TaptApplication : MultiDexApplication() {
 
     override fun onCreate() {
         super.onCreate()
