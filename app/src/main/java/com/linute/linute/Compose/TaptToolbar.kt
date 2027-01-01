@@ -17,6 +17,7 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
@@ -24,15 +25,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 
 /**
  * The blue bar with a back arrow and a title, the same as the Toolbar of the older screens. Its
  * sizes are the Toolbar's own, so they fit a phone on its side and a tablet too. The title doesn't
- * grow with the phone's font size, as there.
+ * grow with the phone's font size, as there. With an elevation it has a shadow, which falls on what
+ * comes after it in a Column.
  */
 @Composable
-fun TaptToolbar(title: String, onBack: () -> Unit) {
+fun TaptToolbar(title: String, onBack: () -> Unit, elevation: Dp = 0.dp) {
     val colors = MaterialTheme.colorScheme
     val start = dimensionResource(R.dimen.abc_action_bar_default_padding_start_material)
     val titleStart = dimensionResource(R.dimen.abc_action_bar_content_inset_with_nav)
@@ -41,6 +45,8 @@ fun TaptToolbar(title: String, onBack: () -> Unit) {
 
     Row(
         Modifier
+            .zIndex(1f) // or a background below would cover the shadow
+            .shadow(elevation, clip = false) // the ripple of the arrow is rounder than the bar
             .fillMaxWidth()
             .height(dimensionResource(R.dimen.abc_action_bar_default_height_material))
             .background(colors.primary)
