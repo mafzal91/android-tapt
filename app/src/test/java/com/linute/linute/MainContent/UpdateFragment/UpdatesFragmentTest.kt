@@ -141,9 +141,13 @@ class UpdatesFragmentTest {
         forgetTheLastTest()
     }
 
-    /** The screen and the counter live as long as the app. */
+    /**
+     * The screen, the counter and the line of banners live as long as the app. A banner that waits
+     * behind one of the last test may never show, because nothing else holds on to it.
+     */
     private fun forgetTheLastTest() {
         ReflectionHelpers.setStaticField(UpdatesFragment::class.java, "instance", null)
+        ReflectionHelpers.setStaticField(Class.forName("com.linute.linute.UtilsAndHelpers.CustomSnackbarManager"), "sSnackbarManager", null)
         TaptSocket.clear()
         counter.setNumOfNewActivities(0)
         counter.setUpdatesNeedsRefreshing(false)
@@ -435,8 +439,7 @@ class UpdatesFragmentTest {
         entries += entry("a")
         open()
         arrive(entry("b"))
-        activity.findViewById<View>(R.id.snackbar_text).let { it.parent as View }.performClick()
-        settle()
+        tapBanner()
         assertTrue(shown() is FeedDetailPage)
         assertEquals(listOf("POST activities/b/read"), marked())
         back()
@@ -449,8 +452,7 @@ class UpdatesFragmentTest {
     fun aFollowerOpenedFromTheBannerIsRead() {
         open()
         arrive(entry("b", "follower"))
-        activity.findViewById<View>(R.id.snackbar_text).let { it.parent as View }.performClick()
-        settle()
+        tapBanner()
         assertTrue(shown() is TaptUserProfileFragment)
         assertEquals(listOf("POST activities/b/read"), marked())
         back()
@@ -464,8 +466,7 @@ class UpdatesFragmentTest {
         settle()
         arrive(entry("b", "follower"))
         entries += entry("b", "follower", isRead = true)
-        activity.findViewById<View>(R.id.snackbar_text).let { it.parent as View }.performClick()
-        settle()
+        tapBanner()
         assertEquals(listOf("POST activities/b/read"), marked())
         back()
         assertEquals(listOf("OLDER", "Name b"), rows())
@@ -714,6 +715,12 @@ class UpdatesFragmentTest {
             Thread.sleep(5)
             shadowOf(Looper.getMainLooper()).idle()
         }
+    }
+
+    private fun tapBanner() {
+        waitUntil { activity.findViewById<View>(R.id.snackbar_text) != null }
+        (activity.findViewById<View>(R.id.snackbar_text).parent as View).performClick()
+        settle()
     }
 
     private fun push(intent: Intent) {
