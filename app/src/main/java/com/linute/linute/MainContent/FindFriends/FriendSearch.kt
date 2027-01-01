@@ -49,6 +49,10 @@ internal class FriendSearch(private val filters: Map<String, String>, private va
     var hasAnswer = false
         private set
 
+    /** The next ones didn't load, and wait for a tap. */
+    var waitsForTap by mutableStateOf(false)
+        private set
+
     val scroll = LazyListState()
 
     private val main = Handler(Looper.getMainLooper())
@@ -69,14 +73,21 @@ internal class FriendSearch(private val filters: Map<String, String>, private va
     /** Loads the first list, until there is one. */
     fun open() {
         name = ""
+        if (first == null) load()
+    }
+
+    /** Tries again what didn't load. */
+    fun reload(name: String) {
+        this.name = name
+        typing.removeCallbacksAndMessages(null)
+        load()
+    }
+
+    private fun load() {
+        isEmpty = false
         hasFailed = false
-        if (first == null) {
-            isEmpty = false
-            isLoading = true
-            ask(isMore = false)
-        } else {
-            isEmpty = people.isEmpty()
-        }
+        isLoading = true
+        ask(isMore = false)
     }
 
     /** Waits a moment for the next letter. */
@@ -88,9 +99,14 @@ internal class FriendSearch(private val filters: Map<String, String>, private va
 
     /** The end of the list is on the screen. */
     fun loadMore() {
-        if (!hasMore) return
+        if (!hasMore || waitsForTap) return
         typing.removeCallbacksAndMessages(null)
         ask(isMore = true)
+    }
+
+    fun reloadMore() {
+        waitsForTap = false
+        loadMore()
     }
 
     fun close() {
@@ -112,7 +128,7 @@ internal class FriendSearch(private val filters: Map<String, String>, private va
                 limit = first?.limit ?: 0
                 hasMore = false // the list on the screen is not the one that is searched
             }
-            call = send(screen) { show(it, isMore) }
+            call = send(screen, isMore) { show(it, isMore) }
             return
         }
         val first = first
@@ -121,8 +137,7 @@ internal class FriendSearch(private val filters: Map<String, String>, private va
         } else {
             firstCall?.cancel()
             skip = 0
-            // One that can't be read isn't asked for again
-            firstCall = send(screen, onUnreadable = { this.first = NOBODY }) {
+            firstCall = send(screen, isMore = false) {
                 this.first = it
                 // Too late when something else was searched by now
                 if (call == null) show(it, isMore = false)
@@ -130,19 +145,21 @@ internal class FriendSearch(private val filters: Map<String, String>, private va
         }
     }
 
-    private fun send(screen: Activity, onUnreadable: () -> Unit = {}, onAnswer: (Answer) -> Unit): Call {
+    private fun send(screen: Activity, isMore: Boolean, onAnswer: (Answer) -> Unit): Call {
+        val asked = name
+        fun fail(tell: (Activity) -> Unit) = main.post { fail(asked, isMore, tell) }
         val question = mutableMapOf<String, Any?>("filters" to filters + ("fullName" to name), "skip" to skip)
         if (limit > 0) question["limit"] = limit
         return LSDKFriendSearch(screen).searchFriendByName(question, object : Callback {
             override fun onFailure(call: Call, e: IOException) {
-                if (!call.isCanceled()) main.post { fail(Utils::showBadConnectionToast) }
+                if (!call.isCanceled()) fail(Utils::showBadConnectionToast)
             }
 
             override fun onResponse(call: Call, response: Response) {
                 val body = response.body.string()
                 if (!response.isSuccessful) {
                     Log.d("FriendSearch", body)
-                    main.post { fail(Utils::showServerErrorToast) }
+                    fail(Utils::showServerErrorToast)
                     return
                 }
                 try {
@@ -150,10 +167,7 @@ internal class FriendSearch(private val filters: Map<String, String>, private va
                     main.post { onAnswer(answer) }
                 } catch (e: JSONException) {
                     e.printStackTrace()
-                    main.post {
-                        onUnreadable()
-                        fail(Utils::showServerErrorToast)
-                    }
+                    fail(Utils::showServerErrorToast)
                 }
             }
         })
@@ -178,6 +192,8 @@ internal class FriendSearch(private val filters: Map<String, String>, private va
         limit = answer.limit
         if (screen() == null) return
         isLoading = false
+        hasFailed = false
+        waitsForTap = false
         isEmpty = answer.people.isEmpty() && !isMore
         hasAnswer = true
         hasMore = answer.hasMore
@@ -186,15 +202,18 @@ internal class FriendSearch(private val filters: Map<String, String>, private va
         if (scroll.firstVisibleItemIndex >= people.size) scroll.requestScrollToItem(0)
     }
 
-    private fun fail(tell: (Activity) -> Unit) {
+    private fun fail(asked: String, isMore: Boolean, tell: (Activity) -> Unit) {
         val screen = screen() ?: return
-        isLoading = false
         tell(screen)
-        // It stays above the list after a search that works, as it has always been
-        if (people.isEmpty()) hasFailed = true
-    }
-
-    private companion object {
-        val NOBODY = Answer(emptyList(), skip = 0, limit = 0, hasMore = false)
+        if (isMore) {
+            waitsForTap = true
+            return
+        }
+        // Something else is searched by now, and ends the wheel itself
+        if (asked != lastName) return
+        lastName = null // so that it can be asked for again
+        isLoading = false
+        isEmpty = false
+        hasFailed = people.isEmpty()
     }
 }

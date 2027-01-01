@@ -159,10 +159,6 @@
     <string name="title_activity_rooms">RoomsActivity</string>
 
     <string name="search_hint">Search</string>
-    <string name="need_contant_permission">
-        Find your Facebook friends on Tapt
-
-    </string>
     <string name="people_did_not_load">Couldn\'t load people. Check your connection.</string>
     <string name="no_friends_posts">Your friends haven\'t posted anything yet.</string>
     <string name="no_campus_post">Your school hasn\'t posted anything yet</string>

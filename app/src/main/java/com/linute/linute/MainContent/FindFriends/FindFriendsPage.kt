@@ -38,7 +38,6 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -53,8 +52,9 @@ import com.linute.linute.Compose.CenterOfARow
 import com.linute.linute.Compose.Menu
 import com.linute.linute.Compose.MenuIcon
 import com.linute.linute.Compose.LargeWheel
+import com.linute.linute.Compose.MoreOrReload
+import com.linute.linute.Compose.PeopleDidNotLoad
 import com.linute.linute.Compose.ProfilePicture
-import com.linute.linute.Compose.SmallWheel
 import com.linute.linute.Compose.TaptBar
 import com.linute.linute.Compose.TaptPages
 import com.linute.linute.Compose.TaptTabs
@@ -103,7 +103,10 @@ internal fun FindFriendsPage(
             }
             TaptTabs(listOf("Name", "Campus"), pager, accent = MaterialTheme.colorScheme.secondary, keepsRoom = true)
         }
-        TaptPages(pager) { People(searches[it], onHideKeyboard, onOpen, onButton) }
+        TaptPages(pager) {
+            val search = searches[it]
+            People(search, onReload = { search.reload(name.text.toString()) }, onHideKeyboard, onOpen, onButton)
+        }
     }
 }
 
@@ -138,6 +141,7 @@ private fun SearchField(name: TextFieldState, modifier: Modifier, onEdit: (CharS
 @Composable
 private fun People(
     search: FriendSearch,
+    onReload: () -> Unit,
     onHideKeyboard: () -> Unit,
     onOpen: (FriendSearchUser) -> Unit,
     onButton: (FriendSearchUser) -> Unit,
@@ -146,33 +150,32 @@ private fun People(
         search.scroll.interactionSource.interactions.collect { if (it is DragInteraction.Start) onHideKeyboard() }
     }
     Box(Modifier.fillMaxSize()) {
-        if (search.isEmpty) Couple(stringResource(R.string.empty_find_friends), 18.sp, top = 64.dp, gap = 0.dp)
+        if (search.isEmpty) Couple(top = 64.dp) { Text(stringResource(R.string.empty_find_friends), style = plainText(18.sp)) }
         if (search.isLoading) LargeWheel(Modifier.align(CenterOfAPlace))
         LazyColumn(Modifier.fillMaxSize(), search.scroll) {
             items(search.people) { PersonRow(it, { onOpen(it) }, { onButton(it) }) }
             if (search.hasMore && search.people.isNotEmpty()) item {
                 LaunchedEffect(search.people) { search.loadMore() }
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = CenterOfAPage) {
-                    SmallWheel(Modifier.padding(dimensionResource(R.dimen.activity_horizontal_margin)))
-                }
+                MoreOrReload(search.waitsForTap, search::reloadMore)
             }
         }
         if (search.hasFailed) {
-            val margin = dimensionResource(R.dimen.activity_horizontal_margin)
-            Couple(stringResource(R.string.need_contant_permission), 14.sp, top = 64.dp + margin, gap = 16.dp)
+            Couple(top = 64.dp + dimensionResource(R.dimen.activity_horizontal_margin)) {
+                PeopleDidNotLoad(onReload, Modifier.padding(top = 16.dp))
+            }
         }
     }
 }
 
-/** A small picture with words below it. */
+/** A small picture with something below it. */
 @Composable
-private fun BoxScope.Couple(words: String, size: TextUnit, top: Dp, gap: Dp) {
+private fun BoxScope.Couple(top: Dp, below: @Composable () -> Unit) {
     Column(
         Modifier.align(TopOfAPage).padding(start = 64.dp, top = top, end = 64.dp),
         horizontalAlignment = CenterOfAPage,
     ) {
-        Image(painterResource(R.drawable.ic_couple), null, Modifier.padding(bottom = gap))
-        Text(words, style = plainText(size).copy(textAlign = if (gap > 0.dp) TextAlign.Center else TextAlign.Start))
+        Image(painterResource(R.drawable.ic_couple), null)
+        below()
     }
 }
 
@@ -219,6 +222,6 @@ private fun Line(text: String, size: TextUnit, color: Color? = null) {
 @Composable
 private fun FindFriendsPreview() {
     TaptTheme {
-        Box(Modifier.fillMaxSize()) { Couple("No results", 18.sp, top = 64.dp, gap = 0.dp) }
+        Box(Modifier.fillMaxSize()) { Couple(top = 64.dp) { PeopleDidNotLoad({}) } }
     }
 }
