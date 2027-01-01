@@ -27,7 +27,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.FirstBaseline
@@ -211,7 +210,7 @@ private fun UpdateRow(
     }
 }
 
-/** A long name pushes the time out of the row, as it has always been. */
+/** The time is always there. A long name is cut before it. */
 @Composable
 private fun NameAndTime(name: String, time: String, onName: () -> Unit) {
     Layout(
@@ -225,15 +224,15 @@ private fun NameAndTime(name: String, time: String, onName: () -> Unit) {
             )
             Text(time, style = plainText(12.sp).copy(color = colorResource(R.color.twentyfive_black)))
         },
-        modifier = Modifier.fillMaxWidth().clipToBounds(),
+        modifier = Modifier.fillMaxWidth(),
     ) { (nameText, timeText), constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val first = nameText.measure(loose)
         val second = timeText.measure(loose)
+        val first = nameText.measure(loose.copy(maxWidth = maxOf(constraints.maxWidth - second.width - 4.dp.roundToPx(), 0)))
         val top = first[FirstBaseline] - second[FirstBaseline]
         layout(constraints.maxWidth, maxOf(first.height + 5.dp.roundToPx(), top + second.height)) {
             first.placeRelative(0, 0)
-            second.placeRelative(maxOf(constraints.maxWidth - second.width, first.width), top)
+            second.placeRelative(constraints.maxWidth - second.width, top)
         }
     }
 }

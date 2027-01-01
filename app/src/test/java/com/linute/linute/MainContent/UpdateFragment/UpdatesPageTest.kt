@@ -13,7 +13,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -166,26 +165,25 @@ class UpdatesPageTest : UpdatesTest() {
         assertEquals("three lines, not one", 2, lines.toInt())
     }
 
-    /** As it has always been. */
     @Test
-    fun aLongNamePushesTheTimeOut() {
+    fun aLongNameLeavesRoomForTheTime() {
         openWithALongName("Bartholomew Montgomery-Featherstonehaugh")
-        assertNotEquals(endOfTheLine(SHORT), endOfTheLine(LONG))
+        assertEquals(endOfTheLine(SHORT), endOfTheLine(LONG))
     }
 
     @Test
-    fun withTheLargestFontANameOf22LettersDoes() {
+    fun withTheLargestFontItDoesToo() {
         RuntimeEnvironment.setQualifiers("w320dp-h640dp-port-night-hdpi")
         RuntimeEnvironment.setFontScale(2f)
         openWithALongName("Maximiliana Montgomery")
-        assertNotEquals(endOfTheLine(SHORT), endOfTheLine(LONG))
+        assertEquals(endOfTheLine(SHORT), endOfTheLine(LONG))
     }
 
     @Test
     @Config(qualifiers = "ar-ldrtl-w393dp-h851dp-port-440dpi")
     fun inArabicItDoesSoOnTheOtherSide() {
         openWithALongName("Bartholomew Montgomery-Featherstonehaugh")
-        assertNotEquals(endOfTheLine(SHORT), endOfTheLine(LONG))
+        assertEquals(endOfTheLine(SHORT), endOfTheLine(LONG))
     }
 
     /** Both are from the same time. */
