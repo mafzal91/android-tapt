@@ -44,9 +44,16 @@ import kotlinx.coroutines.launch
  * TabLayout of the older screens: as wide as a phone, and in the middle of a tablet.
  *
  * @param accent the color of the line and of the open tab's name
+ * @param keepsRoom for a second line, also when no name needs it. With a large font there is an empty
+ *   space below the tabs then, as the older screens have it in an AppBarLayout
  */
 @Composable
-fun TaptTabs(names: List<String>, pager: PagerState, accent: Color = MaterialTheme.colorScheme.onPrimary) {
+fun TaptTabs(
+    names: List<String>,
+    pager: PagerState,
+    accent: Color = MaterialTheme.colorScheme.onPrimary,
+    keepsRoom: Boolean = false,
+) {
     val scope = rememberCoroutineScope()
     val isTablet = LocalConfiguration.current.smallestScreenWidthDp >= 600
     Layout(
@@ -58,10 +65,11 @@ fun TaptTabs(names: List<String>, pager: PagerState, accent: Color = MaterialThe
                 }
             }
             Box(Modifier.height(2.dp).background(accent))
+            Text("\n", Modifier.clearAndSetSemantics {}, style = plainText(12.sp))
         },
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primary).selectableGroup(),
     ) { parts, space ->
-        val tabs = parts.dropLast(1)
+        val tabs = parts.take(names.size)
         val widest = tabs.maxOf { it.maxIntrinsicWidth(Constraints.Infinity) }
         val isInTheMiddle = isTablet && widest * tabs.size <= space.maxWidth - 32.dp.roundToPx()
         val width = if (isInTheMiddle) widest else space.maxWidth / tabs.size
@@ -69,8 +77,9 @@ fun TaptTabs(names: List<String>, pager: PagerState, accent: Color = MaterialThe
 
         val height = tabs.maxOf { it.minIntrinsicHeight(width) }.coerceAtLeast(48.dp.roundToPx())
         val placeables = tabs.map { it.measure(Constraints.fixed(width, height)) }
-        val line = parts.last().measure(Constraints(width, width))
-        layout(space.maxWidth, height) {
+        val line = parts[names.size].measure(Constraints(width, width))
+        val room = if (keepsRoom && !isTablet) parts.last().minIntrinsicHeight(width) else 0
+        layout(space.maxWidth, maxOf(height, room)) {
             placeables.forEachIndexed { page, tab -> tab.placeRelative(start + page * width, 0) }
             val open = pager.currentPage + pager.currentPageOffsetFraction
             line.placeRelative(start + (open * width).toInt(), height - line.height)

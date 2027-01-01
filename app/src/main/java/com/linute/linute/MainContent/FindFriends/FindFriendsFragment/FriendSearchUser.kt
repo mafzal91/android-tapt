@@ -2,6 +2,9 @@ package com.linute.linute.MainContent.FindFriends.FindFriendsFragment
 
 import android.os.Parcel
 import android.os.Parcelable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import java.util.Locale
 import org.json.JSONException
 import org.json.JSONObject
@@ -20,7 +23,7 @@ class FriendSearchUser private constructor(
     @JvmField
     val fullName: String = "$firstName $lastName"
 
-    var isFollowing: Boolean = false
+    var isFollowing: Boolean by mutableStateOf(false)
 
     /** A user with the friendship inside, under "friend". */
     @Throws(JSONException::class)

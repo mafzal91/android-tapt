@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
@@ -31,57 +34,77 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 
 /**
- * The blue bar with a back arrow and a title, the same as the Toolbar of the older screens. Its
- * sizes are the Toolbar's own, so they fit a phone on its side and a tablet too. The title doesn't
- * grow with the phone's font size, as there. With an elevation it has a shadow, which falls on what
- * comes after it in a Column.
+ * The blue bar with a back arrow and a title, the same as the Toolbar of the older screens. The title
+ * doesn't grow with the phone's font size, as there. With an elevation it has a shadow, which falls
+ * on what comes after it in a Column.
  */
 @Composable
 fun TaptToolbar(title: String, onBack: () -> Unit, elevation: Dp = 0.dp) {
-    val colors = MaterialTheme.colorScheme
-    val start = dimensionResource(R.dimen.abc_action_bar_default_padding_start_material)
-    val titleStart = dimensionResource(R.dimen.abc_action_bar_content_inset_with_nav)
     val titleSize = dimensionResource(R.dimen.abc_text_size_title_material_toolbar)
-    val arrowWidth = 56.dp
-
-    Row(
+    TaptBar(
+        MaterialTheme.colorScheme.primary,
+        onBack,
         Modifier
             .zIndex(1f) // or a background below would cover the shadow
-            .shadow(elevation, clip = false) // the ripple of the arrow is rounder than the bar
+            .shadow(elevation, clip = false), // the ripple of the arrow is rounder than the bar
+    ) {
+        Text(
+            title,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = plainText(with(LocalDensity.current) { titleSize.toSp() })
+                .copy(color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Medium),
+        )
+    }
+}
+
+/**
+ * A bar with an icon at its start, and room for something else. Its sizes are the Toolbar's own, so
+ * they fit a phone on its side and a tablet too.
+ */
+@Composable
+internal fun TaptBar(
+    color: Color,
+    onIcon: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: @Composable () -> Unit = { BackArrow() },
+    content: @Composable RowScope.() -> Unit,
+) {
+    val start = dimensionResource(R.dimen.abc_action_bar_default_padding_start_material)
+    val contentStart = dimensionResource(R.dimen.abc_action_bar_content_inset_with_nav)
+    val iconWidth = 56.dp
+
+    Row(
+        modifier
             .fillMaxWidth()
             .height(dimensionResource(R.dimen.abc_action_bar_default_height_material))
-            .background(colors.primary)
-            .padding(start = start),
+            .background(color)
+            .padding(horizontal = start),
         verticalAlignment = CenterOfARow,
     ) {
         Box(
             Modifier
-                .width(arrowWidth)
+                .width(iconWidth)
                 .fillMaxHeight()
                 .clickable(
                     interactionSource = null,
-                    indication = ripple(bounded = false, color = colors.onPrimary),
+                    indication = ripple(bounded = false, color = Color.White),
                     role = Role.Button,
-                    onClick = onBack,
+                    onClick = onIcon,
                 ),
             contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painterResource(com.linute.linute.R.drawable.ic_action_navigation_arrow_back_inverted),
-                stringResource(R.string.abc_action_bar_up_description),
-                tint = colors.onPrimary,
-            )
-        }
-        Text(
-            title,
-            Modifier.padding(start = titleStart - start - arrowWidth),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = plainText(with(LocalDensity.current) { titleSize.toSp() })
-                .copy(color = colors.onPrimary, fontWeight = FontWeight.Medium),
-        )
+        ) { icon() }
+        Spacer(Modifier.width(contentStart - start - iconWidth))
+        content()
     }
 }
+
+@Composable
+internal fun BackArrow() = Icon(
+    painterResource(com.linute.linute.R.drawable.ic_action_navigation_arrow_back_inverted),
+    stringResource(R.string.abc_action_bar_up_description),
+    tint = Color.White,
+)
 
 /** The middle, rounded as Android does it. Alignment.CenterVertically can be one pixel lower. */
 internal val CenterOfARow = Alignment.Vertical { height, space -> (space - height) / 2 }
