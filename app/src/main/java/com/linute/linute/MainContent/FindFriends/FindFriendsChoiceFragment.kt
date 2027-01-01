@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.fragment.app.Fragment
 import com.linute.linute.API.LSDKPeople
+import com.linute.linute.Compose.Menu
 import com.linute.linute.Compose.TaptTheme
 import com.linute.linute.MainContent.Chat.ChatFragment
 import com.linute.linute.MainContent.EventBuses.NotificationEvent

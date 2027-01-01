@@ -3,7 +3,6 @@ package com.linute.linute.MainContent.UpdateFragment
 import android.widget.ImageView
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -22,23 +20,19 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.res.colorResource
@@ -47,7 +41,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -60,9 +53,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.linute.linute.Compose.AnonymousPicture
+import com.linute.linute.Compose.BarIcon
 import com.linute.linute.Compose.CenterOfAPage
 import com.linute.linute.Compose.CenterOfAPlace
-import com.linute.linute.Compose.CenterOfARow
 import com.linute.linute.Compose.ProfilePicture
 import com.linute.linute.Compose.SmallWheel
 import com.linute.linute.Compose.TaptButton
@@ -76,41 +69,7 @@ import com.linute.linute.UtilsAndHelpers.Utils
 /** @param messages that are new, or null for none */
 @Composable
 internal fun UpdatesBar(messages: Int?, onBack: () -> Unit, onBar: () -> Unit, onChats: () -> Unit) =
-    TaptToolbar("Updates", onBack, onBar = onBar) { ChatIcon(messages, onChats) }
-
-@Composable
-private fun ChatIcon(messages: Int?, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .size(dimensionResource(androidx.appcompat.R.dimen.abc_action_bar_default_height_material))
-            .clickable(interactionSource = null, indication = ripple(bounded = false, color = Color.White), onClick = onClick),
-    ) {
-        Image(painterResource(R.drawable.ic_action_chat), null, Modifier.align(CenterOfAPlace).size(28.dp))
-        if (messages != null) {
-            val side = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1.dp else 0.dp
-            NewOnes(
-                if (messages < 100) "$messages" else "+",
-                Modifier.align(AbsoluteAlignment.TopRight).absolutePadding(top = 12.dp, right = 12.dp + side),
-            )
-        }
-    }
-}
-
-/** A white ring, blue inside, with the number on it. */
-@Composable
-private fun NewOnes(number: String, modifier: Modifier) {
-    val blue = MaterialTheme.colorScheme.secondary
-    val ring = with(LocalDensity.current) { 2.dp.roundToPx().toDp() }
-    Box(modifier.size(16.dp), CenterOfAPlace) {
-        Canvas(Modifier.fillMaxSize()) {
-            drawCircle(blue, (size.width - ring.toPx()) / 2)
-            drawCircle(Color.White, (size.width - ring.toPx()) / 2, style = Stroke(ring.toPx()))
-        }
-        // As large as the ring allows, whatever the font size of the phone
-        val size = with(LocalDensity.current) { 10.dp.toSp() }
-        Text(number, style = plainText(size).copy(color = Color.White, fontWeight = FontWeight.Bold))
-    }
-}
+    TaptToolbar("Updates", onBack, onBar = onBar) { BarIcon(R.drawable.ic_action_chat, messages, onChats) }
 
 /**
  * @param onPerson for a tap on the name or the picture of the person
