@@ -32,6 +32,8 @@ import com.linute.linute.UtilsAndHelpers.VideoClasses.SingleVideoPlaybackManager
 import io.socket.client.Manager
 import io.socket.client.Socket
 import io.socket.emitter.Emitter
+import java.net.URI
+import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -48,8 +50,6 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
 import org.robolectric.shadows.ShadowToast
 import org.robolectric.util.ReflectionHelpers
-import java.net.URI
-import java.util.concurrent.TimeUnit
 
 /** How the notification and the content settings look, what they save and what they send. */
 @RunWith(AndroidJUnit4::class)
@@ -181,19 +181,21 @@ class BasicSettingsScreenTest {
         assertFalse(inner.any { it.isImportantForAccessibility })
     }
 
-    /** Nothing says why. */
+    /** What the server doesn't get is not saved, and the switch shows what is. */
     @Test
-    fun withoutAConnectionATapChangesNothing() {
+    fun withoutAConnectionATapSaysSoAndChangesNothing() {
         isConnected = false
         open()
         tap(row("Mentions me"))
         assertEquals(emptyList<Any>(), sent)
         assertTrue(preferences.getBoolean("notif_mention", true))
         assertTrue("Mentions me" to true in switches())
-        assertNull(ShadowToast.getTextOfLatestToast())
+        assertEquals(activity.getString(R.string.error_communicating_server), ShadowToast.getTextOfLatestToast())
 
+        ShadowToast.reset()
         isConnected = true
         tap(row("Mentions me"))
+        assertNull(ShadowToast.getTextOfLatestToast())
         assertEquals(false, sent.single().second.get("mention"))
         assertTrue("Mentions me" to false in switches())
     }

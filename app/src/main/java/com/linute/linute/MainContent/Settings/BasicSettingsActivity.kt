@@ -23,6 +23,7 @@ import com.linute.linute.R
 import com.linute.linute.Socket.TaptSocket
 import com.linute.linute.UtilsAndHelpers.BaseSocketActivity
 import com.linute.linute.UtilsAndHelpers.LinuteConstants
+import com.linute.linute.UtilsAndHelpers.Utils
 import com.linute.linute.UtilsAndHelpers.VideoClasses.SingleVideoPlaybackManager
 import org.json.JSONObject
 
@@ -53,10 +54,10 @@ class BasicSettingsActivity : BaseSocketActivity() {
         })
     }
 
-    /** The server gets all of them each time. Without a connection nothing changes. */
+    /** The server gets all of them each time. Without a connection nothing is saved. */
     private fun setNotification(name: String, isOn: Boolean) {
-        val socket = TaptSocket.getInstance() ?: return
-        if (!socket.socketConnected()) return
+        val socket = TaptSocket.getInstance()
+        if (socket == null || !socket.socketConnected()) return Utils.showServerErrorToast(this)
         val all = JSONObject()
         for ((each, value) in settings + (name to isOn)) all.put(each.removePrefix("notif_"), value)
         socket.emit(API_Methods.VERSION + ":users:notification settings", all)
