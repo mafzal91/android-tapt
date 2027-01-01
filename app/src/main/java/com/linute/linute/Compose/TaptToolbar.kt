@@ -39,6 +39,7 @@ import androidx.compose.ui.zIndex
  * on what comes after it in a Column.
  *
  * @param onBar for a tap beside the arrow
+ * @param icon instead of the arrow. A tap on it is [onBack] too
  * @param end an icon at the other side
  */
 @Composable
@@ -47,6 +48,7 @@ fun TaptToolbar(
     onBack: () -> Unit,
     elevation: Dp = 0.dp,
     onBar: (() -> Unit)? = null,
+    icon: @Composable () -> Unit = { BackArrow() },
     end: @Composable () -> Unit = {},
 ) {
     val titleSize = dimensionResource(R.dimen.abc_text_size_title_material_toolbar)
@@ -57,6 +59,7 @@ fun TaptToolbar(
             .zIndex(1f) // or a background below would cover the shadow
             .shadow(elevation, clip = false) // the ripple of the arrow is rounder than the bar
             .then(if (onBar != null) Modifier.clickable(interactionSource = null, indication = null, onClick = onBar) else Modifier),
+        icon,
     ) {
         Box(Modifier.weight(1f)) {
             Text(

@@ -12,6 +12,7 @@ import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.TextUnit
@@ -101,11 +102,11 @@ object TaptFonts {
 
     /** Titles on the Global page. */
     @Composable
-    fun abadi(): FontFamily = asset("AbadiMTCondensedExtraBold.ttf")
+    fun abadi(): FontFamily = asset("AbadiMTCondensedExtraBold.ttf", FontWeight.ExtraBold)
 
     @Composable
-    private fun asset(path: String): FontFamily {
+    private fun asset(path: String, weight: FontWeight = FontWeight.Normal): FontFamily {
         val assets = LocalContext.current.assets
-        return remember(assets, path) { FontFamily(Font(path, assets)) }
+        return remember(assets, path) { FontFamily(Font(path, assets, weight)) }
     }
 }

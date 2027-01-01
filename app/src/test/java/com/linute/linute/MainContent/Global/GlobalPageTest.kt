@@ -2,6 +2,7 @@ package com.linute.linute.MainContent.Global
 
 import android.graphics.Color
 import android.graphics.Rect
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.linute.linute.R
 import com.linute.linute.UtilsAndHelpers.Utils
@@ -98,6 +99,16 @@ class GlobalPageTest : GlobalTest() {
         // The number is at the top, after the book
         assertNear(card("From $long").top + dp(8 + 2), place("1234567").top)
         assertNear(card("From $long").left + dp(8 + 8 + 16 + 6), place("1234567").left)
+    }
+
+    /** TalkBack reads a card in one go, and a double tap opens it. */
+    @Test
+    fun aCardIsReadAsAWhole() {
+        trends += trend("School", "the first week")
+        articles += article("Exams", "Example News", views = 7)
+        open()
+        val stops = with(robot) { nodes().filter { SemanticsActions.OnClick in it.config }.map { it.text() } }
+        assertTrue("$stops", stops.containsAll(listOf("Hottest", "Friends", "School, the first week", "Exams, Example News, 7")))
     }
 
     /** Only the words grow. */
