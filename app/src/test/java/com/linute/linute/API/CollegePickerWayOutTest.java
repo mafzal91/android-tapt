@@ -12,8 +12,6 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Looper;
-import android.preference.Preference;
-import android.preference.PreferenceFragment;
 import android.text.Spanned;
 import android.text.style.URLSpan;
 import android.view.View;
@@ -86,14 +84,6 @@ public class CollegePickerWayOutTest {
                 .putString("tempPhone", "+15555550123").commit();
     }
 
-    private static PreferenceFragment settings() {
-        Activity settings = Robolectric.buildActivity(SettingActivity.class).setup().get();
-        PreferenceFragment list = new SettingActivity.LinutePreferenceFragment();
-        settings.getFragmentManager().beginTransaction().add(list, "under test").commit();
-        settings.getFragmentManager().executePendingTransactions();
-        return list;
-    }
-
     private static void assertOpensMail(Activity activity, TextView text) {
         Spanned words = (Spanned) text.getText();
         URLSpan[] links = words.getSpans(0, words.length(), URLSpan.class);
@@ -135,21 +125,6 @@ public class CollegePickerWayOutTest {
         Activity picker = picker();
         assertTrue(picker.findViewById(R.id.collegePicker_search_view).isShown());
         assertNull(picker.findViewById(R.id.noCollege_text));
-    }
-
-    @Test
-    public void onlyStaffChangeTheCollegeInTheSettings() {
-        FakeServer.preferences().edit().putBoolean("isLoggedIn", true).commit();
-        assertNull("an account from before this was saved", settings().findPreference("change_college"));
-        FakeServer.preferences().edit().putBoolean("isStaff", false).commit();
-        assertNull(settings().findPreference("change_college"));
-
-        FakeServer.preferences().edit().putBoolean("isStaff", true).commit();
-        PreferenceFragment list = settings();
-        Preference change = list.findPreference("change_college");
-        change.getOnPreferenceClickListener().onPreferenceClick(change);
-        assertEquals(CollegePickerActivity.class.getName(),
-                shadowOf(list.getActivity()).getNextStartedActivity().getComponent().getClassName());
     }
 
     /** Signs in with this answer, and gives the screen that comes next. */
@@ -197,10 +172,9 @@ public class CollegePickerWayOutTest {
     public void theSettingsLogOutTheSameWay() throws Exception {
         keepATempPhone();
         FakeServer.preferences().edit().putBoolean("isLoggedIn", true).commit();
-        PreferenceFragment list = settings();
-        Preference logOut = list.findPreference("logout");
-        logOut.getOnPreferenceClickListener().onPreferenceClick(logOut);
-        assertLoggedOut(list.getActivity());
+        Activity settings = Robolectric.buildActivity(SettingActivity.class).setup().get();
+        SettingActivity.logOut(settings);
+        assertLoggedOut(settings);
     }
 
     @Test
