@@ -1,7 +1,6 @@
 package com.linute.linute.MainContent.FriendsList
 
 import android.graphics.Color
-import android.graphics.Rect
 import androidx.fragment.app.Fragment
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.linute.linute.API.FakeServer
@@ -271,103 +270,98 @@ class FriendsListTest {
     // Something goes wrong
 
     @Test
-    fun withoutAConnectionATapOnTheEmptyPlaceTriesAgain() {
-        server.answerTo("activities", 0, "")
-        open("you")
-        assertEquals(PeopleRobot.NO_CONNECTION, robot.toast())
-        triesAgain()
-    }
+    fun withoutAConnectionReloadTriesAgain() = reloads(0, "", PeopleRobot.NO_CONNECTION)
 
-    /** Nothing is said then. */
     @Test
-    fun afterAServerErrorATapOnTheEmptyPlaceTriesAgain() {
-        server.answerTo("activities", 500, "{}")
-        open("you")
-        assertNull(robot.toast())
-        triesAgain()
-    }
+    fun afterAServerErrorReloadTriesAgain() = reloads(500, "{}", toast = null)
 
-    private fun triesAgain() {
-        assertEquals(emptyList<String>(), robot.words())
+    @Test
+    fun afterAnUnreadableAnswerReloadTriesAgain() = reloads(200, "{}", PeopleRobot.SERVER_ERROR)
+
+    private fun reloads(status: Int, answer: String, toast: String?) {
+        server.answerTo("activities", status, answer)
+        open("you")
+        assertEquals(toast, robot.toast())
+        assertEquals(DID_NOT_LOAD, robot.words())
         assertEquals(emptyList<String>(), robot.people())
         assertNull(robot.wheel())
-        assertEquals(1, server.sentTo("activities").size)
+        // It fails once more
+        robot.tap(robot.reload()!!)
+        robot.answers()
+        assertEquals(DID_NOT_LOAD, robot.words())
+        assertNull(robot.wheel())
+        assertEquals(2, server.sentTo("activities").size)
+
         val late = server.lateAnswerTo("activities", 200, friends(1, 2))
-        robot.tap(hiddenPlace())
+        robot.tap(robot.reload()!!)
         assertNotNull(robot.wheel())
+        assertEquals(emptyList<String>(), robot.words())
         late.countDown()
         robot.answers()
         assertEquals(listOf("User 1", "User 2"), robot.people())
+        assertEquals(emptyList<String>(), robot.words())
+        assertNull(robot.wheel())
         assertEquals(1, server.sentTo("activities").size)
-        // It stays there, above the list. Everyone is added once more, as it has always been
-        robot.tap(hiddenPlace())
-        robot.answers()
-        assertEquals(listOf("User 1", "User 2", "User 1", "User 2"), robot.people())
     }
 
-    /** As it has always been: both load, so everyone is there twice, and the next 25 are left out. */
     @Test
-    fun twoQuickTapsAddEveryoneTwice() {
+    fun twoQuickTapsLoadOnce() {
         server.answerTo("activities", 0, "")
         open("you")
         server.sentTo("activities")
         val late = server.lateAnswerTo("skip=0", 200, friends(1..25))
-        server.answerTo("skip=50", 200, friends(51..53))
-        repeat(2) { robot.tap(hiddenPlace()) }
+        server.answerTo("skip=25", 200, friends(26..28))
+        val reload = robot.reload()!!
+        repeat(2) { robot.tap(reload) }
         late.countDown()
         robot.answers()
-        assertEquals(2, server.sentTo("activities").size)
+        assertEquals(1, server.sentTo("activities").size)
         robot.scrollToTheEnd()
         robot.answers()
-        assertEquals(listOf("{action[0]=follower, limit=25, owner=you, skip=50}"), server.sentTo("activities"))
-    }
-
-    /** 100dp wide and high, 64dp below the bar, in the middle. */
-    private fun hiddenPlace() = robot.barPlace().run {
-        val dp = robot.main.resources.displayMetrics.density
-        Rect(centerX() - (49 * dp).toInt(), bottom + (66 * dp).toInt(), centerX() + (49 * dp).toInt(), bottom + (162 * dp).toInt())
+        assertEquals(listOf("{action[0]=follower, limit=25, owner=you, skip=25}"), server.sentTo("activities"))
+        robot.scrollToTheEnd()
+        assertEquals("User 28", robot.people().last())
     }
 
     @Test
-    fun theEmptyPlaceIsNotWider() {
+    fun afterReloadThereMayBeNobody() {
         server.answerTo("activities", 0, "")
         open("you")
-        server.sentTo("activities")
-        val place = hiddenPlace()
-        fun tapAt(x: Int, y: Int) = robot.tap(Rect(x, y, x, y))
-        for ((x, y) in listOf(place.left - 15 to place.centerY(), place.right + 15 to place.centerY(), place.centerX() to place.top - 15, place.centerX() to place.bottom + 15)) tapAt(x, y)
-        assertEquals(emptyList<String>(), server.sentTo("activities"))
-        for ((x, y) in listOf(place.left to place.top, place.right to place.bottom)) {
-            tapAt(x, y)
-            robot.answers()
-        }
-        assertEquals(2, server.sentTo("activities").size)
+        server.answerTo("activities", 200, friends())
+        robot.tap(robot.reload()!!)
+        robot.answers()
+        assertEquals(listOf("No results found"), robot.words())
     }
 
     @Test
-    fun anUnreadableAnswerLeavesThePageEmpty() {
-        server.answerTo("activities", 200, "{}")
-        open("you")
-        assertEquals(PeopleRobot.SERVER_ERROR, robot.toast())
-        assertEquals(emptyList<String>(), robot.words())
-        assertNull(robot.wheel())
-        server.sentTo("activities")
-        robot.tap(hiddenPlace())
-        assertEquals(emptyList<String>(), server.sentTo("activities"))
-    }
-
-    /** As it has always been: it says so after no answer, too. */
-    @Test
-    fun comingBackAfterNoConnectionItSaysThatThereIsNobody() {
+    fun comingBackAfterNoConnectionReloadIsStillThere() {
         server.answerTo("activities", 0, "")
         open("you")
         robot.main.addFragmentToContainer(Fragment())
         robot.settle()
         robot.back()
-        assertEquals(listOf("No results found"), robot.words())
+        assertEquals(DID_NOT_LOAD, robot.words())
         server.sentTo("activities")
-        robot.tap(hiddenPlace())
-        assertEquals(emptyList<String>(), server.sentTo("activities"))
+        server.answerTo("activities", 200, friends(1))
+        robot.tap(robot.reload()!!)
+        robot.answers()
+        assertEquals(listOf("User 1"), robot.people())
+        assertEquals(1, server.sentTo("activities").size)
+    }
+
+    @Test
+    fun whatFailsBehindAnotherPageCanBeReloaded() {
+        val late = server.lateAnswerTo("activities", 0, "")
+        robot.start()
+        robot.main.addFragmentToContainer(FriendsListHolder.newInstance("you"))
+        robot.settle()
+        robot.main.addFragmentToContainer(Fragment())
+        robot.settle()
+        late.countDown()
+        robot.answers()
+        robot.back()
+        assertEquals(DID_NOT_LOAD, robot.words())
+        assertNull(robot.wheel())
     }
 
     // Coming and going
@@ -470,5 +464,9 @@ class FriendsListTest {
         server.answerTo("activities", 200, friends(1..3))
         open()
         assertEquals("[0,0][1600,128], [0,344][1600,464], [32,364][112,444]", places())
+    }
+
+    private companion object {
+        val DID_NOT_LOAD = listOf("Couldn't load people. Check your connection.", "Reload")
     }
 }
