@@ -106,14 +106,15 @@ abstract class EditProfilePage(private val title: String, private val isShownEls
     }
 }
 
-/** The button at the bottom, and a wheel in its place while it saves. */
-@Composable
-fun BoxScope.SaveButton(isSaving: Boolean, onSave: () -> Unit) {
-    if (isSaving) SavingWheel(Modifier.align(Alignment.BottomCenter))
-    else TaptButton("Save Changes", onSave, Modifier.align(Alignment.BottomCenter).fillMaxWidth())
-}
+/** Android leaves out half a pixel, Compose would go up. */
+val CenterOfAPage = Alignment.Horizontal { size, space, _ -> (space - size) / 2 }
 
-/** Android's own small one. */
+/** At the bottom. */
+@Composable
+fun BoxScope.SaveButton(onSave: () -> Unit) =
+    TaptButton("Save Changes", onSave, Modifier.align(Alignment.BottomCenter).fillMaxWidth())
+
+/** Android's own small one, instead of the button. */
 @Composable
 fun SavingWheel(modifier: Modifier = Modifier) =
     AndroidView({ ProgressBar(it, null, android.R.attr.progressBarStyleSmall) }, modifier)

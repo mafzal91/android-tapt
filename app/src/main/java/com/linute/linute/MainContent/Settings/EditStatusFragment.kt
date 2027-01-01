@@ -97,7 +97,7 @@ private fun BioPage(savedBio: String, isSaving: Boolean, onSave: (String) -> Uni
                 style = plainText(if (isTooLong) 16.sp else 12.sp).copy(color = if (isTooLong) color else GRAY),
             )
         }
-        SaveButton(isSaving, ::save)
+        if (isSaving) SavingWheel(Modifier.align(Alignment.BottomCenter)) else SaveButton(::save)
     }
 }
 

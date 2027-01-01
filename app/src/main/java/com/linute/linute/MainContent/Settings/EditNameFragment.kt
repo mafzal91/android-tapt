@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -75,7 +76,7 @@ private fun NamePage(savedFirst: String, savedLast: String, isSaving: Boolean, o
             NameField(first, R.string.first_name_hint, firstFocus, isSaving, isFirstMissing, startsInUse = true) { isFirstMissing = false }
             NameField(last, R.string.last_name_hint, lastFocus, isSaving, isLastMissing) { isLastMissing = false }
         }
-        SaveButton(isSaving, ::save)
+        if (isSaving) SavingWheel(Modifier.align(Alignment.BottomCenter)) else SaveButton(::save)
     }
 }
 

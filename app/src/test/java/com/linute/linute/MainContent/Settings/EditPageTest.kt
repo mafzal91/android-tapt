@@ -40,9 +40,6 @@ abstract class EditPageTest(private val page: String) {
     /** Something else than what [signIn] saves. */
     protected abstract fun change()
 
-    /** Whether the change is still there when Android makes the page again. */
-    protected open val isKept = true
-
     /** What is on the page, to see whether it is still there. */
     protected abstract fun content(): String
 
@@ -162,13 +159,11 @@ abstract class EditPageTest(private val page: String) {
     @Test
     fun keepsWhatWasChangedWhenItIsMadeAgain() {
         screen.open(page)
-        val saved = content()
         change()
         val content = content()
         screen.makeAgain()
         assertEquals("an old fault", "Tapt", screen.title())
-        assertEquals(if (isKept) content else saved, content())
-        if (!isKept) change()
+        assertEquals(content, content())
         server.answer(200, answer)
         screen.save()
         assertSent(sent)
