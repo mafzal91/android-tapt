@@ -128,6 +128,10 @@ public class MainActivity extends BaseTaptActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // These keep their lists and the activity they were made in. This one starts with its own.
+        UpdatesFragment.forgetInstance();
+        RoomsActivityFragment.forgetInstance();
+        GlobalFragment.forgetInstance();
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 

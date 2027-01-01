@@ -80,6 +80,11 @@ public class RoomsActivityFragment extends BaseFragment implements RoomsAdapter.
         return instance;
     }
 
+    /** The next one starts empty. */
+    public static void forgetInstance() {
+        instance = null;
+    }
+
     private RoomsAdapter mRoomsAdapter;
 
     private List<ChatRoom> mRoomsList = new ArrayList<>(); //list of rooms
