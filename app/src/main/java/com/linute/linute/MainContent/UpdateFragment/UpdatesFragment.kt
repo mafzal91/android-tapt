@@ -131,7 +131,7 @@ class UpdatesFragment : BaseFragment() {
             .subscribe { countMessages(it.hasNewMessage()) }
 
         // An empty list can also be one whose answer came after the page was left
-        if (fragmentState == FragmentState.NEEDS_UPDATING || list.all.isEmpty() || isOutdated()) {
+        if (fragmentState != FragmentState.FINISHED_UPDATING || list.all.isEmpty() || isOutdated()) {
             wheel?.run { post { isRefreshing = true } }
             load()
         }

@@ -559,9 +559,39 @@ class UpdatesPageTest : UpdatesTest() {
         toTheEnd()
         assertEquals("Name 1", rows().last())
         assertEquals("the two older pages", 4, lists())
-        val all = ReflectionHelpers.getField<UpdatesList>(shown(), "list").all.map { it.actionID }
-        assertEquals(listOf("new") + (120 downTo 1).map { "$it" }, all)
+        assertEquals(listOf("new") + (120 downTo 1).map { "$it" }, all())
     }
+
+    /** Or the older page and the new list would mix. */
+    @Test
+    fun comingBackDuringAPullNothingOlderLoadsBeforeTheAnswer() {
+        fill(220)
+        open()
+        repeat(2) { scroll(99_999) }
+        assertEquals(150, all().size)
+        scroll(-99_999)
+        val late = CountDownLatch(1)
+        listWait = late
+        drag(dp(300))
+        assertTrue(isRefreshing())
+        activity.onBackPressedDispatcher.onBackPressed()
+        robot.settle()
+        activity.addActivityFragment()
+        robot.settle()
+        val later = CountDownLatch(1)
+        listWait = later
+        scrollOnly(99_999)
+        late.countDown()
+        robot.waitFor { all().size == 50 }
+        later.countDown()
+        settle()
+        assertFalse(isRefreshing())
+        repeat(2) { toTheEnd() }
+        assertEquals((220 downTo 1).map { "$it" }, all())
+    }
+
+    /** What is loaded, also what is not on the screen. */
+    private fun all() = ReflectionHelpers.getField<UpdatesList>(shown(), "list").all.map { it.actionID }
 
     @Test
     fun theWheelEndsWhenThePageIsLeftWhileItTurns() = leftDuringAPull { activity.onBackPressedDispatcher.onBackPressed() }
