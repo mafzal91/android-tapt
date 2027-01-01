@@ -180,9 +180,9 @@ class FindFriendsTest {
         robot.type("A")
         pass(200)
         robot.type("n")
-        pass(290)
+        pass(270) // typing moves the clock too, by up to a frame
         assertEquals(emptyList<String>(), asked())
-        pass(20)
+        pass(50)
         assertFalse("it is on its way", server.isDone)
         late.countDown()
         robot.answers()
