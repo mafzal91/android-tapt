@@ -115,16 +115,18 @@ class FeedbackScreenTest {
     }
 
     @Test
-    fun canBeSentAgainWithoutAConnection() = canBeSentAgainAfter { server.answer(0, "") }
+    fun canBeSentAgainWithoutAConnection() = canBeSentAgainAfter(0, "")
 
     @Test
-    fun canBeSentAgainWhenTheServerRefuses() = canBeSentAgainAfter { server.answer(500, """{"error":"No"}""") }
+    fun canBeSentAgainWhenTheServerRefuses() = canBeSentAgainAfter(500, """{"error":"No"}""")
 
-    private fun canBeSentAgainAfter(failure: () -> Unit) {
-        failure()
+    private fun canBeSentAgainAfter(status: Int, body: String) {
+        val answer = server.lateAnswer(status, body) // or it can be there before the field is off
         open()
         type("Nice")
         tap(button())
+        assertFalse(fieldWorks())
+        answer.countDown()
         waitFor { toast() != null }
         assertEquals(activity.getString(R.string.error_communicating_server), toast())
         assertFalse(activity.isFinishing)
