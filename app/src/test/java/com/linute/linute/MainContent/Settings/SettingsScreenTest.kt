@@ -1,5 +1,3 @@
-@file:Suppress("DEPRECATION") // the settings page uses Android's old preferences
-
 package com.linute.linute.MainContent.Settings
 
 import android.app.Activity
@@ -9,13 +7,20 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
 import android.os.SystemClock
-import android.preference.Preference
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ListView
 import android.widget.TextView
-import androidx.appcompat.widget.Toolbar
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher.Companion.expectValue
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.round
 import androidx.fragment.app.Fragment
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -52,6 +57,9 @@ class SettingsScreenTest {
     @get:Rule
     val server = FakeServer()
 
+    @get:Rule
+    val rule = createEmptyComposeRule()
+
     private lateinit var scenario: ActivityScenario<SettingActivity>
     private lateinit var activity: SettingActivity
 
@@ -73,7 +81,7 @@ class SettingsScreenTest {
     @Test
     fun theArrowGoesBack() {
         open()
-        assertNull("TalkBack has no name for it", arrowLabel())
+        assertEquals("Navigate up", arrowLabel())
         assertFalse(activity.isFinishing)
         tap(arrow())
         assertTrue(activity.isFinishing)
@@ -99,6 +107,11 @@ class SettingsScreenTest {
     /** The server only takes a college from staff. */
     @Test
     fun staffCanChangeTheCollege() {
+        preferences.edit().putBoolean("isStaff", false).commit()
+        open()
+        assertEquals(ROWS, all())
+        scenario.close()
+
         preferences.edit().putBoolean("isStaff", true).commit()
         open()
         assertEquals(ROWS + "Change College", all())
@@ -122,6 +135,7 @@ class SettingsScreenTest {
         assertFalse(activity.isFinishing)
     }
 
+    @Suppress("DEPRECATION")
     private fun assertOpens(name: String, screen: Class<*>, vararg extras: Pair<String, Any>) {
         tap(row(name))
         val next = shadowOf(activity).nextStartedActivity
@@ -148,6 +162,7 @@ class SettingsScreenTest {
 
     /** It looks like the others when it is tapped, but it leads nowhere. */
     @Test
+    @Suppress("DEPRECATION")
     fun aboutShowsTheVersion() {
         open()
         tap(row("About"))
@@ -169,6 +184,17 @@ class SettingsScreenTest {
         assertFalse(preferences.getBoolean("isLoggedIn", true))
         assertNull(preferences.getString("userToken", null))
         assertNull(TaptSocket.getInstance())
+    }
+
+    @Test
+    fun twoQuickTapsOpenOneScreen() {
+        open()
+        tapQuickly(row("Change email"), row("Change email"))
+        assertEquals(ChangeEmailActivity::class.java.name, shadowOf(activity).nextStartedActivity.component!!.className)
+        assertNull(shadowOf(activity).nextStartedActivity)
+        tapQuickly(row("Change Password"), row("Change email"))
+        assertEquals(ChangePasswordActivity::class.java.name, shadowOf(activity).nextStartedActivity.component!!.className)
+        assertNull(shadowOf(activity).nextStartedActivity)
     }
 
     // What the screen before hears
@@ -201,6 +227,7 @@ class SettingsScreenTest {
         val chat = Asking()
         activity.addFragmentOnTop(chat, "Chat")
         settle()
+        @Suppress("DEPRECATION")
         chat.startActivityForResult(Intent("pick"), 5)
         shadowOf(activity).receiveResult(shadowOf(activity).nextStartedActivity, Activity.RESULT_OK, null)
         settle()
@@ -253,7 +280,7 @@ class SettingsScreenTest {
             Notification Settings [0,1104][1080,1251] [44,1148][441,1207]
             Content Settings [0,1254][1080,1401] [44,1298][368,1357]
             Talk to Us [0,1404][1080,1551] [44,1448][238,1507]
-            Give Feedback [0,1554][1080,1701] [44,1598][330,1657]
+            Give Feedback [0,1554][1080,1701] [44,1598][329,1657]
             Attributions [0,1704][1080,1851] [44,1748][273,1807]
             Privacy [44,1898][1036,1951]
             Privacy Policy [0,1954][1080,2101] [44,1998][317,2057]
@@ -279,7 +306,7 @@ class SettingsScreenTest {
             Notification Settings [0,590][1080,737] [44,634][441,693]
             Content Settings [0,740][1080,887] [44,784][368,843]
             Talk to Us [0,890][1080,1037] [44,934][238,993]
-            Give Feedback [0,1040][1080,1187] [44,1084][330,1143]
+            Give Feedback [0,1040][1080,1187] [44,1084][329,1143]
             Attributions [0,1190][1080,1337] [44,1234][273,1293]
             Privacy [44,1384][1036,1437]
             Privacy Policy [0,1440][1080,1587] [44,1484][317,1543]
@@ -377,7 +404,7 @@ class SettingsScreenTest {
             Notification Settings [0,1104][1080,1251] [639,1148][1036,1207]
             Content Settings [0,1254][1080,1401] [712,1298][1036,1357]
             Talk to Us [0,1404][1080,1551] [842,1448][1036,1507]
-            Give Feedback [0,1554][1080,1701] [750,1598][1036,1657]
+            Give Feedback [0,1554][1080,1701] [751,1598][1036,1657]
             Attributions [0,1704][1080,1851] [807,1748][1036,1807]
             Privacy [44,1898][1036,1951]
             Privacy Policy [0,1954][1080,2101] [763,1998][1036,2057]
@@ -422,13 +449,25 @@ class SettingsScreenTest {
     /** A finger on the middle of this place, a moment after the last one or it would be a double tap. */
     private fun tap(place: Rect) {
         ShadowLooper.idleMainLooper(500, TimeUnit.MILLISECONDS)
+        touch(place)
+        settle()
+    }
+
+    private fun tapQuickly(first: Rect, second: Rect) {
+        ShadowLooper.idleMainLooper(500, TimeUnit.MILLISECONDS)
+        touch(first)
+        ShadowLooper.idleMainLooper(120, TimeUnit.MILLISECONDS)
+        touch(second)
+        settle()
+    }
+
+    private fun touch(place: Rect) {
         val down = SystemClock.uptimeMillis()
         for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
             val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, place.exactCenterX(), place.exactCenterY(), 0)
             activity.window.decorView.dispatchTouchEvent(event)
             event.recycle()
         }
-        settle()
     }
 
     private fun draw(): Bitmap {
@@ -462,45 +501,55 @@ class SettingsScreenTest {
 
     // Helpers for how this screen is made
 
-    private fun settle() = ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS)
-
-    private fun views(parent: View = activity.window.decorView): List<View> =
-        listOf(parent) + if (parent is ViewGroup) (0 until parent.childCount).flatMap { views(parent.getChildAt(it)) } else emptyList()
-
-    private fun View.place(): Rect {
-        val at = IntArray(2).also { getLocationInWindow(it) }
-        return Rect(at[0], at[1], at[0] + width, at[1] + height)
+    private fun settle() {
+        ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS)
+        rule.waitForIdle()
     }
 
-    private fun bar() = views().first { it is Toolbar } as Toolbar
+    private fun SemanticsNode.place(): Rect {
+        val at = positionInWindow.round()
+        return Rect(at.x, at.y, at.x + size.width, at.y + size.height)
+    }
 
-    private fun arrow() = views(bar()).first { it.isClickable }.place()
+    private fun SemanticsNode.words() = config.getOrNull(SemanticsProperties.Text)?.first()?.text.orEmpty()
 
-    private fun arrowLabel() = bar().navigationContentDescription
+    private fun arrowNode() = rule.onNode(expectValue(SemanticsProperties.Role, Role.Button)).fetchSemanticsNode()
 
-    private fun title() = bar().title.toString()
+    private fun arrow() = arrowNode().place()
 
-    private fun list() = views().first { it is ListView } as ListView
+    private fun arrowLabel() = arrowNode().config[SemanticsProperties.ContentDescription].single()
+
+    private fun title() = "Settings".also { rule.onNodeWithText(it).assertExists() }
+
+    private fun list() = rule.onNode(hasScrollAction())
 
     private fun scrollToTheEnd() {
-        list().setSelectionFromTop(list().count - 1, 0)
+        scenario.onActivity { list().fetchSemanticsNode().config[SemanticsActions.ScrollBy].action!!(0f, 99_999f) }
         settle()
     }
 
-    /** Every row and heading, in their order. */
-    private fun all(): List<String> = (0 until list().count).mapNotNull { (list().adapter.getItem(it) as Preference).title?.toString() }
+    /** Every row and heading, in their order. Log Out is still an Android view in a box without words. */
+    private fun rows(): List<Pair<String, SemanticsNode>> = list().fetchSemanticsNode().children
+        .map { it.words().ifEmpty { if (it.config.contains(SemanticsActions.OnClick)) "Log Out" else "" } to it }
+        .filter { it.first.isNotEmpty() }
 
-    private fun inSight(): List<String> = (0 until list().childCount)
-        .mapNotNull { at -> views(list().getChildAt(at)).firstOrNull { it is TextView && it.isShown && it.text.isNotEmpty() } as TextView? }
-        .map { it.text.toString() }.filter { text(it).top < activity.window.decorView.height }
+    private fun all(): List<String> = rows().map { it.first }
 
-    private fun textView(name: String) = views().first { it is TextView && it.text.toString() == name && it.isShown }
+    private fun inSight(): List<String> = rows().filter { (_, row) ->
+        row.place().run { bottom > arrow().bottom && top < activity.window.decorView.height }
+    }.map { it.first }
 
-    /** Where the words are, without the space around a heading. */
-    private fun text(name: String) =
-        textView(name).run { place().also { it.left += paddingLeft; it.top += paddingTop; it.right -= paddingRight } }
+    private fun place(name: String) = rows().single { it.first == name }.second.place()
 
-    private fun place(name: String) = generateSequence(textView(name)) { it.parent as View }.first { it.parent is ListView }.place()
+    private fun text(name: String): Rect {
+        if (name != "Log Out") return rule.onNodeWithText(name, useUnmergedTree = true).fetchSemanticsNode().place()
+        val view = views().first { it is TextView && it.text.toString() == name }
+        val at = IntArray(2).also { view.getLocationInWindow(it) }
+        return Rect(at[0], at[1], at[0] + view.width, at[1] + view.height)
+    }
+
+    private fun views(parent: View = activity.window.decorView): List<View> =
+        listOf(parent) + if (parent is ViewGroup) (0 until parent.childCount).flatMap { views(parent.getChildAt(it)) } else emptyList()
 }
 
 private const val PHONE = "w393dp-h851dp-port-440dpi"

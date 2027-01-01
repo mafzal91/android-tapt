@@ -1,21 +1,21 @@
-@file:Suppress("DEPRECATION")
-
 package com.linute.linute.AnonChat
 
 import android.os.Looper
-import android.preference.Preference
-import android.preference.PreferenceCategory
-import android.preference.PreferenceFragment
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.linute.linute.MainContent.Settings.SettingActivity
-import com.linute.linute.R
 import com.linute.linute.Socket.TaptSocket
 import com.linute.linute.UtilsAndHelpers.Utils
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,6 +31,9 @@ class AnonChatSettingsRowTest {
 
     @get:Rule
     val server = FakeAnonServer()
+
+    @get:Rule
+    val rule = createEmptyComposeRule()
 
     private lateinit var settings: ActivityController<SettingActivity>
 
@@ -66,9 +69,7 @@ class AnonChatSettingsRowTest {
         settings.restart().start().resume()
     }
 
-    private fun page() = settings.get().fragmentManager.findFragmentById(R.id.setting_fragment) as PreferenceFragment
-
-    private fun row(): Preference? = page().findPreference(AnonChatSettingsRow.KEY)
+    private fun row(): SemanticsNode? = rule.onAllNodesWithText("Anonymous chat").fetchSemanticsNodes().singleOrNull()
 
     private fun on() = server.reply(200, """{"direct":false,"random":false}""")
 
@@ -94,13 +95,10 @@ class AnonChatSettingsRowTest {
     fun opensThePageWhenTheServerHasIt() {
         on()
         open()
-        val row = row()!!
-        assertEquals("Anonymous chat", row.title)
-        val privacy = page().findPreference("privacy") as PreferenceCategory
-        assertEquals("above the policy and the terms", row, privacy.getPreference(0))
-        assertEquals(3, privacy.preferenceCount)
+        fun top(name: String) = rule.onNodeWithText(name).fetchSemanticsNode().positionInRoot.y
+        assertTrue("above the policy and the terms", top("Privacy") < top("Anonymous chat") && top("Anonymous chat") < top("Privacy Policy"))
 
-        row.onPreferenceClickListener.onPreferenceClick(row)
+        settings.get().runOnUiThread { row()!!.config[SemanticsActions.OnClick].action!!() }
         val next = shadowOf(settings.get()).nextStartedActivity
         assertEquals(AnonChatSettingsActivity::class.java.name, next.component!!.className)
         assertNull("nothing goes along", next.extras)
