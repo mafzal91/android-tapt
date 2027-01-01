@@ -294,7 +294,10 @@ class FullScreenTest : GlobalTest() {
         assertEquals(place, shownPicture())
     }
 
-    /** From Android 16 a large screen turns every app. The app then starts again on the feed, whatever was open. */
+    /**
+     * The app stays upright, also on a large screen. Its size can still change, as when a foldable is opened or the
+     * screen is split. The app then starts again on the feed, whatever was open.
+     */
     @Test
     @Config(qualifiers = "sw800dp-w800dp-h1280dp-port-xhdpi")
     fun aTabletThatIsTurnedLeadsToTheFeed() {
