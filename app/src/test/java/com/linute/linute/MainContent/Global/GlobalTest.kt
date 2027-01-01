@@ -9,6 +9,7 @@ import android.widget.TextView
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.fragment.app.Fragment
+import androidx.media3.ui.PlayerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.testing.WorkManagerTestInitHelper
@@ -61,7 +62,7 @@ abstract class GlobalTest {
     /** What it answers to "trends" and "articles" instead of 200. 0 is no connection. */
     protected val codes: MutableMap<String, Int> = Collections.synchronizedMap(mutableMapOf())
 
-    /** What it sends instead of its lists, or for another address. */
+    /** What it sends instead of its lists, or for one article. */
     protected val bodies: MutableMap<String, String> = Collections.synchronizedMap(mutableMapOf())
 
     /** They are answered once this is open. */
@@ -69,6 +70,9 @@ abstract class GlobalTest {
 
     /** "trends" and "articles", each time they are asked for. */
     protected val requests: MutableList<String> = Collections.synchronizedList(mutableListOf())
+
+    /** What was sent about posts: likes and views. */
+    protected val posts: MutableList<String> = Collections.synchronizedList(mutableListOf())
 
     @get:Rule(order = 0)
     val pictures = FakePictures()
@@ -113,7 +117,10 @@ abstract class GlobalTest {
         ReflectionHelpers.setField(TaptSocket.getInstance(), "mSocket", object : Socket(Manager(URI("http://tapt.test")), "/", null) {
             override fun connect() = this
             override fun disconnect() = this
-            override fun emit(event: String, vararg args: Any?): Emitter = this
+            override fun emit(event: String, vararg args: Any?): Emitter {
+                if (":posts:" in event) posts += event.substringAfter(":posts:") + " " + args[0]
+                return this
+            }
         })
     }
 
@@ -212,9 +219,11 @@ abstract class GlobalTest {
 
     protected class Word(val text: String, val place: Rect)
 
+    private fun View.isInAPlayer() = generateSequence(parent) { it.parent }.any { it is PlayerView }
+
     /** Everything to read, whatever the page is made with, from top to bottom. */
     private fun everyWord(): List<Word> = with(robot) {
-        val made = views().filterIsInstance<TextView>().filter { it.isShown }.map { Word(it.text.toString(), it.place()) }
+        val made = views().filterIsInstance<TextView>().filter { it.isShown && !it.isInAPlayer() }.map { Word(it.text.toString(), it.place()) }
         val composed = views().filter { it is ViewRootForTest && it.isShown }
             .flatMap { (it as ViewRootForTest).semanticsOwner.getAllSemanticsNodes(mergingEnabled = false) }
             .filter { it.layoutInfo.isPlaced }.map { Word(it.text(), it.place()) }
@@ -222,12 +231,14 @@ abstract class GlobalTest {
             .sortedWith(compareBy({ it.place.top }, { it.place.left }))
     }
 
-    protected fun bar(): Rect = with(robot) { views().filterIsInstance<AppBarLayout>().single().place() }
+    protected open fun bar(): Rect = with(robot) { views().filterIsInstance<AppBarLayout>().single().place() }
 
     protected fun isBarThere() = bar().bottom > robot.screen().top
 
     /** Below the bar. */
     private fun onThePage() = everyWord().filter { it.place.centerY() >= bar().bottom }
+
+    protected fun wordsInTheBar() = everyWord().filter { it.place.centerY() < bar().bottom }.map { it.text }
 
     protected fun words() = onThePage().map { it.text }
 
