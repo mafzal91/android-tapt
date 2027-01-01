@@ -21,6 +21,7 @@ import com.linute.linute.API.LSDKActivity;
 import com.linute.linute.MainContent.Chat.RoomsActivityFragment;
 import com.linute.linute.MainContent.EventBuses.NewMessageBus;
 import com.linute.linute.MainContent.EventBuses.NewMessageEvent;
+import com.linute.linute.MainContent.EventBuses.NotificationEvent;
 import com.linute.linute.MainContent.EventBuses.NotificationEventBus;
 import com.linute.linute.MainContent.EventBuses.NotificationsCounterSingleton;
 import com.linute.linute.MainContent.MainActivity;
@@ -67,8 +68,11 @@ public class UpdatesFragment extends BaseFragment {
     private View mNotificationIndicator;
     private TextView vNotificationCounter;
 
-    /** How many were unread when another screen was opened on top of this one, or -1. */
-    private int mUnreadWhenLeft = -1;
+    /** The server's number that the list stands for. -1 is none, then it loads again. */
+    private int mKnownUnread = -1;
+
+    /** The list was just loaded, and the next number is the one it stands for. */
+    private boolean mAskedForCount = false;
 
     private boolean mMarkingAll = false;
 
@@ -95,6 +99,18 @@ public class UpdatesFragment extends BaseFragment {
         super.onCreate(savedInstanceState);
         if (mUpdatesAdapter == null)
             mUpdatesAdapter = new UpdatesAdapter(getContext(), mRecentUpdates, mOldUpdates);
+
+        mCountSubscription = NotificationEventBus
+                .getInstance()
+                .getObservable()
+                .filter(event -> event.getType() == NotificationEvent.ACTIVITY)
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(event -> {
+                    if (mAskedForCount) mKnownUnread = NotificationsCounterSingleton.getInstance().getNumOfNewActivities();
+                    mAskedForCount = false;
+                    // The first heading has the button to mark all
+                    if (mUpdatesAdapter.getItemCount() > 0) mUpdatesAdapter.notifyItemChanged(0);
+                });
     }
 
     @Nullable
@@ -111,7 +127,7 @@ public class UpdatesFragment extends BaseFragment {
             @Override
             public void onClick(View v) {
                 mUpdatesRecyclerView.scrollToPosition(0);
-                if (NotificationsCounterSingleton.getInstance().updatesNeedsRefreshing() && !mSwipeRefreshLayout.isRefreshing()) {
+                if (isOutdated() && !mSwipeRefreshLayout.isRefreshing()) {
                     mSwipeRefreshLayout.setRefreshing(true);
                     getUpdatesInformation();
                 }
@@ -172,7 +188,7 @@ public class UpdatesFragment extends BaseFragment {
         mUpdatesAdapter.setOnRead(new UpdatesAdapter.OnRead() {
             @Override
             public void onOpened(Update update, String postId) {
-                markRead(update, postId);
+                markRead((MainActivity) getActivity(), update, postId);
             }
 
             @Override
@@ -244,20 +260,7 @@ public class UpdatesFragment extends BaseFragment {
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(mNewMessageSubscriber);
 
-        mCountSubscription = NotificationEventBus
-                .getInstance()
-                .getObservable()
-                .observeOn(AndroidSchedulers.mainThread())
-                .subscribe(event -> {
-                    // The first heading has the button to mark all
-                    if (mUpdatesAdapter.getItemCount() > 0) mUpdatesAdapter.notifyItemChanged(0);
-                });
-
-        // Back from an update that was opened here, the list keeps its place unless there is something new
-        boolean isOutdated = singleton.updatesNeedsRefreshing() && singleton.getNumOfNewActivities() > mUnreadWhenLeft;
-        mUnreadWhenLeft = -1;
-
-        if (getFragmentState() == FragmentState.NEEDS_UPDATING || isOutdated) {
+        if (getFragmentState() == FragmentState.NEEDS_UPDATING || isOutdated()) {
             mSwipeRefreshLayout.post(new Runnable() {
                 @Override
                 public void run() {
@@ -273,6 +276,12 @@ public class UpdatesFragment extends BaseFragment {
                 }
             }
         }
+    }
+
+    /** Otherwise the list keeps its place and the pages it has. */
+    private boolean isOutdated() {
+        NotificationsCounterSingleton counter = NotificationsCounterSingleton.getInstance();
+        return counter.updatesNeedsRefreshing() && counter.getNumOfNewActivities() > mKnownUnread;
     }
 
     private void showEmptyView(boolean show) {
@@ -293,9 +302,6 @@ public class UpdatesFragment extends BaseFragment {
         if (mChatSubscription != null) {
             mChatSubscription.dispose();
         }
-        if (mCountSubscription != null) {
-            mCountSubscription.dispose();
-        }
 
         mAppBarLayout.setExpanded(true, false);
     }
@@ -304,17 +310,18 @@ public class UpdatesFragment extends BaseFragment {
     public void onDestroyView() {
         super.onDestroyView();
         mUpdatesAdapter.setRequestManager(null);
-        mUnreadWhenLeft = NotificationsCounterSingleton.getInstance().getNumOfNewActivities();
     }
 
     @Override
     public void onDestroy() {
         super.onDestroy();
-        mUnreadWhenLeft = -1;
+        mCountSubscription.dispose();
+        mKnownUnread = -1;
+        mAskedForCount = false;
     }
 
-    private void markRead(final Update opened, final String postId) {
-        final MainActivity activity = (MainActivity) getActivity();
+    /** Also for one that was opened from its banner. */
+    public void markRead(final MainActivity activity, final Update opened, final String postId) {
         final String id = opened.getActionID();
         if (activity == null || opened.isRead() || id.isEmpty()) return;
 
@@ -330,11 +337,15 @@ public class UpdatesFragment extends BaseFragment {
                 // 404: it was deleted
                 if (!response.isSuccessful() && response.code() != 404) return;
                 activity.runOnUiThread(() -> {
-                    opened.markRead();
                     for (Update update : loadedUpdates()) {
-                        if (update.getActionID().equals(id) || (postId != null && update.isReadWithPost(postId))) update.markRead();
+                        if (!update.getActionID().equals(id) && (postId == null || !update.isReadWithPost(postId))) continue;
+                        // The server doesn't count likes of comments
+                        boolean counted = !update.isRead() && update.getUpdateType() != Update.UpdateType.LIKED_COMMENT;
+                        if (counted && mKnownUnread > 0) mKnownUnread--;
+                        update.markRead();
                     }
-                    mUpdatesAdapter.notifyDataSetChanged();
+                    opened.markRead();
+                    if (mUpdatesAdapter != null) mUpdatesAdapter.notifyDataSetChanged();
                     askForCount();
                 });
             }
@@ -365,6 +376,7 @@ public class UpdatesFragment extends BaseFragment {
                 }
                 activity.runOnUiThread(() -> {
                     for (Update update : updates) update.markRead();
+                    if (mKnownUnread > 0) mKnownUnread = 0;
                     mUpdatesAdapter.notifyDataSetChanged();
                     askForCount();
                 });
@@ -442,6 +454,8 @@ public class UpdatesFragment extends BaseFragment {
                                 @Override
                                 public void run() {
                                     NotificationsCounterSingleton.getInstance().setUpdatesNeedsRefreshing(false);
+                                    mKnownUnread = NotificationsCounterSingleton.getInstance().getNumOfNewActivities();
+                                    mAskedForCount = true;
                                     askForCount();
 
                                     mHandler.post(new Runnable() {
@@ -622,6 +636,7 @@ public class UpdatesFragment extends BaseFragment {
 
     public void addItemToRecents(final Update update) {
         if (getFragmentState() == FragmentState.FINISHED_UPDATING && !mSwipeRefreshLayout.isRefreshing()) {
+            if (mKnownUnread >= 0) mKnownUnread++;
             mHandler.post(new Runnable() {
                 @Override
                 public void run() {

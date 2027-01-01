@@ -889,7 +889,7 @@ public class MainActivity extends BaseTaptActivity {
 
                                 if (update.hasEventInformation()) {
                                     //String text = (update.isAnon() ? "Anon " : update.getUserFullName() + " ") + update.getDescription();
-                                    newEventSnackbar(update.getDescription(), update.getPost());
+                                    newEventSnackbar(update);
                                 } else {
                                     newProfileSnackBar(update);
                                 }
@@ -922,8 +922,8 @@ public class MainActivity extends BaseTaptActivity {
     }
 
 
-    private void newEventSnackbar(String text, final Post post) {
-        final CustomSnackbar sn = CustomSnackbar.make(mDrawerLayout, text, CustomSnackbar.LENGTH_SHORT);
+    private void newEventSnackbar(final Update update) {
+        final CustomSnackbar sn = CustomSnackbar.make(mDrawerLayout, update.getDescription(), CustomSnackbar.LENGTH_SHORT);
         sn.getView().setBackgroundColor(ContextCompat.getColor(this, R.color.secondaryColor));
         sn.getView().setOnClickListener(new View.OnClickListener() {
             @Override
@@ -937,7 +937,8 @@ public class MainActivity extends BaseTaptActivity {
                 if (getSupportFragmentManager().findFragmentByTag(UpdatesFragment.TAG) == null)
                     addActivityFragment();
 
-                addFragmentToContainer(FeedDetailPage.newInstance(post));
+                addFragmentToContainer(FeedDetailPage.newInstance(update.getPost()));
+                markRead(update, update.getPost().getId());
                 sn.dismiss();
             }
         });
@@ -960,10 +961,15 @@ public class MainActivity extends BaseTaptActivity {
                     addActivityFragment();
 
                 addFragmentToContainer(TaptUserProfileFragment.newInstance(update.getUserFullName(), update.getUserId()));
+                markRead(update, null);
                 sn.dismiss();
             }
         });
         sn.show();
+    }
+
+    private void markRead(Update update, String postId) {
+        ((UpdatesFragment) getFragment(FRAGMENT_INDEXES.ACTIVITY)).markRead(this, update, postId);
     }
 
 
@@ -1015,6 +1021,8 @@ public class MainActivity extends BaseTaptActivity {
                 addFragmentToContainer(FeedDetailPage.newInstance(
                         new Post("", id, null, "")
                 ));
+                // The server marks its updates as read
+                setFragmentOfIndexNeedsUpdating(BaseFragment.FragmentState.NEEDS_UPDATING, FRAGMENT_INDEXES.ACTIVITY);
             }
         } else if (type == LinuteConstants.PROFILE) {
             String id = intent.getStringExtra("user");
@@ -1023,6 +1031,7 @@ public class MainActivity extends BaseTaptActivity {
                 if (getSupportFragmentManager().findFragmentByTag(UpdatesFragment.TAG) == null)
                     addFragmentToContainer(getFragment(FRAGMENT_INDEXES.ACTIVITY));
                 addFragmentToContainer(TaptUserProfileFragment.newInstance("", id));
+                setFragmentOfIndexNeedsUpdating(BaseFragment.FragmentState.NEEDS_UPDATING, FRAGMENT_INDEXES.ACTIVITY);
             }
         } else if (type == LinuteConstants.MESSAGE) {
             /*String room = intent.getStringExtra("room");
@@ -1101,9 +1110,9 @@ public class MainActivity extends BaseTaptActivity {
                 boolean hadActivities = NotificationsCounterSingleton.getInstance().hasNewActivities();
                 NotificationsCounterSingleton.getInstance().setNumOfNewActivities(activities);
                 if (activities > 0 || hadActivities) {
-                    NotificationEventBus.getInstance().setNotification(new NotificationEvent(NotificationEvent.ACTIVITY, activities > 0));
                     NotificationsCounterSingleton.getInstance().setUpdatesNeedsRefreshing(true);
                 }
+                NotificationEventBus.getInstance().setNotification(new NotificationEvent(NotificationEvent.ACTIVITY, activities > 0));
             } catch (JSONException e) {
                 e.printStackTrace();
             }

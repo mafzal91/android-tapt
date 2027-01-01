@@ -17,6 +17,7 @@
         android:layout_marginEnd="-12dp"
         android:layout_marginStart="4dp"
         android:background="@drawable/unread_dot"
+        android:contentDescription="@string/updates_unread"
     />
 
     <FrameLayout

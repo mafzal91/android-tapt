@@ -1,6 +1,7 @@
 package com.linute.linute.MainContent.UpdateFragment
 
 import android.content.Context
+import android.content.Intent
 import android.os.Looper
 import android.provider.Settings
 import android.view.View
@@ -38,6 +39,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowToast
 import org.robolectric.util.ReflectionHelpers
@@ -46,6 +48,7 @@ import java.net.URI
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /** The Updates screen: what it lists, what a tap does, and what counts as read. */
 @RunWith(AndroidJUnit4::class)
@@ -70,12 +73,19 @@ class UpdatesFragmentTest {
     @Volatile
     private var wait: CountDownLatch? = null
 
+    // The same for following back
+    @Volatile
+    private var followWait: CountDownLatch? = null
+    private var followCode = 200
+    private val follows = AtomicInteger()
+
     /** "POST activities/read", without the lists of the feed and so on. */
     private val requests = Collections.synchronizedList(mutableListOf<String>())
 
     /** "viewed [a]", in the order they were sent. */
     private val events = Collections.synchronizedList(mutableListOf<String>())
 
+    private lateinit var controller: ActivityController<MainActivity>
     private lateinit var activity: MainActivity
 
     @Before
@@ -97,9 +107,13 @@ class UpdatesFragmentTest {
             if (isUpdates) requests += "${chain.request().method} $path"
             if (path.endsWith("read")) wait?.await(10, TimeUnit.SECONDS)
             if (isUpdates && code == 0) throw IOException("no connection")
+            if (path == "friends") {
+                follows.incrementAndGet()
+                followWait?.await(10, TimeUnit.SECONDS)
+            }
             val body = if (path == "activities") page(url.queryParameter("skip")).toString() else "{}"
             Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
-                .code(if (isUpdates) code else 500).message("")
+                .code(if (isUpdates) code else if (path == "friends") followCode else 500).message("")
                 .body(body.toResponseBody("application/json".toMediaType())).build()
         }.build()
 
@@ -377,6 +391,106 @@ class UpdatesFragmentTest {
         assertEquals(1, marked().size)
     }
 
+    @Test
+    fun theFollowBackButtonStaysAwayWhileTheServerAnswers() {
+        entries += entry("a", "follower")
+        open()
+        val late = CountDownLatch(1)
+        followWait = late
+        followBack().performClick()
+        waitUntil { unread().isEmpty() }
+        assertFalse("the list was drawn again", followBack().isShown)
+        late.countDown()
+        settle()
+        assertFalse(followBack().isShown)
+        assertEquals(1, follows.get())
+    }
+
+    @Test
+    fun theFollowBackButtonComesBackWhenItFails() {
+        entries += entry("a", "follower")
+        open()
+        followCode = 500
+        followBack().performClick()
+        settle()
+        assertTrue(followBack().isShown)
+        followCode = 200
+        followBack().performClick()
+        settle()
+        assertFalse(followBack().isShown)
+        assertEquals(2, follows.get())
+    }
+
+    @Test
+    fun theDotIsReadAloud() {
+        entries += entry("a")
+        open()
+        assertEquals("Unread", row("Name a").findViewById<View>(R.id.updatesFragment_unread).contentDescription)
+    }
+
+    // Opened from the banner or from a push
+
+    @Test
+    fun aPostOpenedFromItsBannerIsRead() {
+        entries += entry("a")
+        open()
+        arrive(entry("b"))
+        activity.findViewById<View>(R.id.snackbar_text).let { it.parent as View }.performClick()
+        settle()
+        assertTrue(shown() is FeedDetailPage)
+        assertEquals(listOf("POST activities/b/read"), marked())
+        back()
+        assertEquals(listOf("RECENT", "Name b", "Name a"), rows())
+        assertEquals(listOf("Name a"), unread())
+        assertEquals("the list kept its place", 1, requests.count { it == "GET activities" })
+    }
+
+    @Test
+    fun aFollowerOpenedFromTheBannerIsRead() {
+        open()
+        arrive(entry("b", "follower"))
+        activity.findViewById<View>(R.id.snackbar_text).let { it.parent as View }.performClick()
+        settle()
+        assertTrue(shown() is TaptUserProfileFragment)
+        assertEquals(listOf("POST activities/b/read"), marked())
+        back()
+        assertEquals(emptyList<String>(), unread())
+    }
+
+    /** Then the list is loaded on the way back. */
+    @Test
+    fun theBannerWorksBeforeUpdatesWasOpen() {
+        activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        settle()
+        arrive(entry("b", "follower"))
+        entries += entry("b", "follower", isRead = true)
+        activity.findViewById<View>(R.id.snackbar_text).let { it.parent as View }.performClick()
+        settle()
+        assertEquals(listOf("POST activities/b/read"), marked())
+        back()
+        assertEquals(listOf("OLDER", "Name b"), rows())
+    }
+
+    /** The server marks the entries of the post. A push doesn't say which entry it is about. */
+    @Test
+    fun afterAPushTheListIsLoadedAgain() {
+        entries += entry("a", post = "p")
+        open()
+        push(Intent().putExtra("NOTIFICATION", LinuteConstants.FEED_DETAIL).putExtra("event", "p"))
+        assertTrue(shown() is FeedDetailPage)
+        entries[0].put("isRead", true)
+        entries += entry("b", "follower")
+        back()
+        assertEquals(listOf("RECENT", "Name b", "OLDER", "Name a"), rows())
+
+        push(Intent().putExtra("NOTIFICATION", LinuteConstants.PROFILE).putExtra("user", "them"))
+        assertTrue(shown() is TaptUserProfileFragment)
+        entries += entry("c")
+        back()
+        assertEquals(listOf("Name c", "Name b"), unread())
+        assertEquals(emptyList<String>(), marked())
+    }
+
     // Mark all as read
 
     @Test
@@ -460,7 +574,6 @@ class UpdatesFragmentTest {
         val heard = NotificationEventBus.getInstance().observable.test()
         badge(2)
         badge(0)
-        badge(0)
         assertEquals(listOf(true, false), heard.values().map { it.hasNotification() })
         assertEquals(0, counter.numOfNewActivities)
         heard.dispose()
@@ -485,6 +598,52 @@ class UpdatesFragmentTest {
     }
 
     @Test
+    fun comingBackToTheAppKeepsTheListUnlessThereIsMore() {
+        entries += listOf(entry("a"), entry("b"))
+        open()
+        badge(2)
+        repeat(2) { leaveTheAppAndReturn(2) }
+        activity.findViewById<View>(R.id.toolbar).performClick()
+        settle()
+        assertEquals(1, requests.count { it == "GET activities" })
+
+        entries += entry("c")
+        leaveTheAppAndReturn(3)
+        assertEquals(2, requests.count { it == "GET activities" })
+        assertEquals(listOf("Name c", "Name b", "Name a"), unread())
+    }
+
+    /** One is opened and another one arrives, so the number is the same as before. */
+    @Test
+    fun anEntryThatWasMissedIsLoaded() {
+        entries += listOf(entry("a"), entry("b"))
+        open()
+        badge(2)
+        row("Name b").performClick()
+        settle()
+        badge(1)
+        entries[1].put("isRead", true)
+        entries += entry("c")
+        leaveTheAppAndReturn(2)
+        back()
+        assertEquals(listOf("RECENT", "Name c", "Name a", "OLDER", "Name b"), rows())
+    }
+
+    /** The server doesn't count it, so the number doesn't change. */
+    @Test
+    fun openingALikedCommentKeepsTheList() {
+        entries += listOf(entry("a"), entry("b", "liked comment"))
+        open()
+        badge(1)
+        row("Name b").performClick()
+        settle()
+        badge(1)
+        back()
+        assertEquals(1, requests.count { it == "GET activities" })
+        assertEquals(listOf("Name a"), unread())
+    }
+
+    @Test
     fun openingTheScreenAgainLoadsWhatWasReadElsewhere() {
         entries += entry("a")
         open()
@@ -500,7 +659,8 @@ class UpdatesFragmentTest {
     // Helpers
 
     private fun open() {
-        activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        activity = controller.get()
         settle()
         activity.addActivityFragment()
         settle()
@@ -544,6 +704,32 @@ class UpdatesFragmentTest {
 
     /** Every way to mark something as read. */
     private fun marked(): List<String> = requests.filter { it.startsWith("POST") } + events.filter { it.startsWith("read") }
+
+    private fun followBack(): View = row("Name a").findViewById(R.id.updatesFragment_update_picture)
+
+    private fun waitUntil(done: () -> Boolean) {
+        val end = System.nanoTime() + 10_000_000_000
+        while (!done()) {
+            assertFalse("it never happened", System.nanoTime() > end)
+            Thread.sleep(5)
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+    }
+
+    private fun push(intent: Intent) {
+        controller.newIntent(intent)
+        settle()
+    }
+
+    /** The server says how many are unread when the app connects again. */
+    private fun leaveTheAppAndReturn(unread: Int) {
+        controller.pause().stop()
+        settle()
+        controller.restart().start().resume()
+        badge(unread)
+        controller.pause().resume()
+        settle()
+    }
 
     private fun back() {
         activity.onBackPressedDispatcher.onBackPressed()
