@@ -51,7 +51,7 @@ fun TaptToolbar(title: String, onBack: () -> Unit, elevation: Dp = 0.dp) {
             .height(dimensionResource(R.dimen.abc_action_bar_default_height_material))
             .background(colors.primary)
             .padding(start = start),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = CenterOfARow,
     ) {
         Box(
             Modifier
@@ -81,3 +81,6 @@ fun TaptToolbar(title: String, onBack: () -> Unit, elevation: Dp = 0.dp) {
         )
     }
 }
+
+/** The middle, rounded as Android does it. Alignment.CenterVertically can be one pixel lower. */
+internal val CenterOfARow = Alignment.Vertical { height, space -> (space - height) / 2 }

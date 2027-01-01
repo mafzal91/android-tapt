@@ -10,10 +10,18 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ListView
 import android.widget.Switch
-import android.widget.TextView
-import androidx.appcompat.widget.Toolbar
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.test.SemanticsMatcher.Companion.expectValue
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.round
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -51,6 +59,9 @@ class BasicSettingsScreenTest {
 
     @get:Rule
     val server = FakeServer()
+
+    @get:Rule
+    val rule = createEmptyComposeRule()
 
     private lateinit var scenario: ActivityScenario<BasicSettingsActivity>
     private lateinit var activity: BasicSettingsActivity
@@ -145,6 +156,29 @@ class BasicSettingsScreenTest {
         assertEquals(listOf(false, true), sent.map { it.second.get("mention") })
         assertTrue(preferences.getBoolean("notif_mention", false))
         assertTrue("Mentions me" to true in switches())
+    }
+
+    @Test
+    fun twoQuickTapsCountOnce() {
+        open()
+        tapQuickly(row("Mentions me"), row("Mentions me"))
+        assertEquals(listOf(false), sent.map { it.second.get("mention") })
+        assertTrue("Mentions me" to false in switches())
+        tapQuickly(row("Follows me"), row("Messages me"))
+        assertEquals(2, sent.size)
+        assertTrue("Follows me" to false in switches())
+        assertTrue("Messages me" to true in switches())
+    }
+
+    /** The row says on or off. The switch in it would say it again. */
+    @Test
+    fun talkBackHearsTheStateOnce() {
+        open()
+        val inner = generateSequence(listOf(activity.window.decorView)) { views ->
+            views.filterIsInstance<ViewGroup>().flatMap { view -> (0 until view.childCount).map { view.getChildAt(it) } }.ifEmpty { null }
+        }.flatten().filter { it is Switch }.toList()
+        assertEquals(NAMES.size, inner.size)
+        assertFalse(inner.any { it.isImportantForAccessibility })
     }
 
     /** Nothing says why. */
@@ -361,13 +395,25 @@ class BasicSettingsScreenTest {
     /** A finger on the middle of this place, a moment after the last one or it would be a double tap. */
     private fun tap(place: Rect) {
         ShadowLooper.idleMainLooper(500, TimeUnit.MILLISECONDS)
+        touch(place)
+        settle()
+    }
+
+    private fun tapQuickly(first: Rect, second: Rect) {
+        ShadowLooper.idleMainLooper(500, TimeUnit.MILLISECONDS)
+        touch(first)
+        ShadowLooper.idleMainLooper(120, TimeUnit.MILLISECONDS)
+        touch(second)
+        settle()
+    }
+
+    private fun touch(place: Rect) {
         val down = SystemClock.uptimeMillis()
         for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
             val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, place.exactCenterX(), place.exactCenterY(), 0)
             activity.window.decorView.dispatchTouchEvent(event)
             event.recycle()
         }
-        settle()
     }
 
     private fun draw(): Bitmap {
@@ -399,42 +445,43 @@ class BasicSettingsScreenTest {
 
     // Helpers for how this screen is made
 
-    private fun settle() = ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS)
-
-    private fun views(parent: View = activity.window.decorView): List<View> =
-        listOf(parent) + if (parent is ViewGroup) (0 until parent.childCount).flatMap { views(parent.getChildAt(it)) } else emptyList()
-
-    private fun View.place(): Rect {
-        val at = IntArray(2).also { getLocationInWindow(it) }
-        return Rect(at[0], at[1], at[0] + width, at[1] + height)
+    private fun settle() {
+        ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS)
+        rule.waitForIdle()
     }
 
-    private fun bar() = views().first { it is Toolbar } as Toolbar
+    private fun SemanticsNodeInteraction.place() = fetchSemanticsNode().place()
 
-    private fun arrow() = views(bar()).first { it.isClickable }.place()
-
-    private fun arrowLabel() = bar().navigationContentDescription
-
-    private fun title() = bar().title.toString()
-
-    private fun text(name: String) = views().first { it is TextView && it.text.toString() == name && it.isShown }
-
-    /** Where the words are, without the space around a heading. */
-    private fun words(name: String) =
-        text(name).run { place().also { it.left += paddingLeft; it.top += paddingTop; it.right -= paddingRight } }
-
-    private fun rowView(name: String): View = generateSequence(text(name)) { it.parent as View }.first { it.parent is ListView }
-
-    private fun row(name: String) = rowView(name).place()
-
-    private fun switch(name: String) = views(rowView(name)).first { it is Switch }.place()
-
-    /** What the switches are called, and whether they are on. */
-    private fun switches(): List<Pair<String, Boolean>> = (views().first { it is ListView } as ListView).let { list ->
-        (0 until list.childCount).map { views(list.getChildAt(it)) }.filter { row -> row.any { it is Switch } }.map { row ->
-            (row.first { it is TextView && it.isShown } as TextView).text.toString() to (row.first { it is Switch } as Switch).isChecked
-        }
+    private fun SemanticsNode.place(): Rect {
+        val at = positionInWindow.round()
+        return Rect(at.x, at.y, at.x + size.width, at.y + size.height)
     }
+
+    private fun arrowNode() = rule.onNode(expectValue(SemanticsProperties.Role, Role.Button))
+
+    private fun arrow() = arrowNode().place()
+
+    private fun arrowLabel() = arrowNode().fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
+
+    private fun title() = rule.onAllNodes(hasText("Notifications") or hasText("Content")).fetchSemanticsNodes().single()
+        .config[SemanticsProperties.Text].single().text
+
+    private fun words(name: String) = rule.onNodeWithText(name, useUnmergedTree = true).place()
+
+    private fun row(name: String) = rule.onNode(isToggleable() and hasText(name)).place()
+
+    private fun switch(name: String) = androidSwitches(activity.window.decorView).single { row(name).contains(it) }
+
+    private fun androidSwitches(view: View): List<Rect> = when (view) {
+        is Switch -> IntArray(2).let { view.getLocationInWindow(it); listOf(Rect(it[0], it[1], it[0] + view.width, it[1] + view.height)) }
+        is ViewGroup -> (0 until view.childCount).flatMap { androidSwitches(view.getChildAt(it)) }
+        else -> emptyList()
+    }
+
+    /** What the switches in sight are called, and whether they are on. */
+    private fun switches(): List<Pair<String, Boolean>> = rule.onAllNodes(isToggleable()).fetchSemanticsNodes()
+        .filter { it.place().top < activity.window.decorView.height }
+        .map { it.config[SemanticsProperties.Text].single().text to (it.config[SemanticsProperties.ToggleableState] == ToggleableState.On) }
 }
 
 private const val PHONE = "w393dp-h851dp-port-440dpi"
