@@ -13,7 +13,6 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.view.inspector.WindowInspector
-import android.widget.ListView
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.appcompat.widget.Toolbar
@@ -158,34 +157,6 @@ class EditProfileRobot : ExternalResource() {
 
     fun arrow() = views(bar()).first { it.isClickable }.place()
 
-    // The list
-
-    private fun list() = views().first { it is ListView } as ListView
-
-    private fun words(row: View) = views(row).filter { it is TextView && it.isShown }.map { (it as TextView).text.toString() }
-
-    private fun rowView(name: String) = (0 until list().childCount).map { list().getChildAt(it) }.first { words(it).firstOrNull() == name }
-
-    /** Where this row is, once it is in sight. */
-    fun row(name: String): Rect {
-        if ((0 until list().childCount).none { words(list().getChildAt(it)).firstOrNull() == name }) scrollToTheEnd()
-        return rowView(name).place()
-    }
-
-    /** The words under the name of a row. */
-    fun note(name: String) = words(rowView(name)).getOrNull(1)
-
-    /** Every heading, and every row with its words and its place. */
-    fun rows(): List<String> = (0 until list().childCount).map { list().getChildAt(it) }.map {
-        if (list().getPositionForView(it).let(list().adapter::isEnabled)) "${words(it)} ${it.place().top}-${it.place().bottom}"
-        else words(it).single()
-    }
-
-    fun scrollToTheEnd() {
-        list().setSelection(list().count - 1)
-        settle()
-    }
-
     // What is made with Compose
 
     private fun nodes(): List<SemanticsNode> = views().filter { it is ViewRootForTest && it.isShown }
@@ -196,6 +167,32 @@ class EditProfileRobot : ExternalResource() {
     private fun SemanticsNode.place(): Rect {
         val at = positionInWindow.round()
         return Rect(at.x, at.y, at.x + size.width, at.y + size.height)
+    }
+
+    // The list
+
+    private fun list() = nodes().first { SemanticsActions.ScrollBy in it.config }
+
+    private fun rowNode(name: String) = list().children.first { it.words().firstOrNull() == name }
+
+    /** Where this row is, once it is in sight. */
+    fun row(name: String): Rect {
+        if (rowNode(name).place().bottom > activity.window.decorView.height) scrollToTheEnd()
+        return rowNode(name).place()
+    }
+
+    /** The words under the name of a row. */
+    fun note(name: String) = rowNode(name).words().getOrNull(1)
+
+    /** Every heading, and every row with its words and its place. */
+    fun rows(): List<String> = list().children.filter { it.words().isNotEmpty() }.map {
+        if (SemanticsActions.OnClick in it.config) "${it.words()} ${it.place().top}-${it.place().bottom}"
+        else it.words().single()
+    }
+
+    fun scrollToTheEnd() {
+        list().config[SemanticsActions.ScrollBy].action!!(0f, 99_999f)
+        settle()
     }
 
     // The pages

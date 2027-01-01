@@ -28,7 +28,6 @@ class EditGenderFragment : EditProfilePage("Sex", isShownElsewhere = false) {
     }
 
     companion object {
-        @JvmStatic
         fun getGenderFromIndex(position: Int): String = SEXES.getOrElse(position) { SEXES[0] }
     }
 }
