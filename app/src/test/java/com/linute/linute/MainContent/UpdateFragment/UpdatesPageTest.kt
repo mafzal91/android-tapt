@@ -23,6 +23,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
 import org.robolectric.shadows.ShadowToast
+import org.robolectric.util.ReflectionHelpers
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -524,6 +525,71 @@ class UpdatesPageTest : UpdatesTest() {
         assertTrue(isEmptyPage())
         assertFalse(isRefreshing())
         assertEquals("it looks again, there may be some now", 2, lists())
+    }
+
+    /** The one that arrives is not the whole list. */
+    @Test
+    fun anEntryThatArrivesAfterLeavingEarlyIsNotAlone() {
+        fill(1)
+        leaveBeforeTheListIsThere().countDown()
+        settle()
+        val new = entry("new")
+        entries += new
+        arrive(new)
+        activity.addActivityFragment()
+        settle()
+        assertEquals(listOf("RECENT", "Name new", "OLDER", "Name 1"), rows())
+        assertFalse(isRefreshing())
+        assertEquals(2, lists())
+    }
+
+    @Test
+    fun anEntryThatArrivesAfterALostConnectionBringsTheWholeList() {
+        fill(120)
+        code = 0
+        open()
+        assertEquals(1, lists())
+        code = 200
+        val new = entry("new")
+        entries += new
+        firstPageAt++
+        arrive(new)
+        assertEquals(listOf("RECENT", "Name new", "OLDER", "Name 120"), rows().take(4))
+        assertEquals(2, lists())
+        toTheEnd()
+        assertEquals("Name 1", rows().last())
+        assertEquals("the two older pages", 4, lists())
+        val all = ReflectionHelpers.getField<UpdatesList>(shown(), "list").all.map { it.actionID }
+        assertEquals(listOf("new") + (120 downTo 1).map { "$it" }, all)
+    }
+
+    @Test
+    fun theWheelEndsWhenThePageIsLeftWhileItTurns() = leftDuringAPull { activity.onBackPressedDispatcher.onBackPressed() }
+
+    @Test
+    fun theWheelEndsWhenAnotherPageIsOpenedWhileItTurns() =
+        leftDuringAPull { activity.addFragmentToContainer(FindFriendsChoiceFragment.newInstance(false)) }
+
+    private fun leftDuringAPull(leave: () -> Unit) {
+        fill(3)
+        open()
+        val late = CountDownLatch(1)
+        listWait = late
+        drag(dp(300))
+        assertTrue(isRefreshing())
+        leave()
+        robot.settle()
+        assertFalse(shown() is UpdatesFragment)
+        late.countDown()
+        settle()
+        if (shown() is FindFriendsChoiceFragment) back() else activity.addActivityFragment()
+        settle()
+        assertTrue(shown() is UpdatesFragment)
+        assertFalse(isRefreshing())
+        entries += entry("new")
+        pull()
+        assertEquals(listOf("RECENT", "Name new", "OLDER", "Name 3", "Name 2", "Name 1"), rows())
+        assertFalse(isRefreshing())
     }
 
     /** The server answers once this is counted down. */
