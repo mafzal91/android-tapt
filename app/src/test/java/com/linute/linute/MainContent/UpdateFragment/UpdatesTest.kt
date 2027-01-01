@@ -133,7 +133,7 @@ abstract class UpdatesTest {
                 return@addInterceptor Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
                     .code(200).message("").body(FakeServer.brokenOff()).build()
             }
-            val body = if (path == "activities") page(url.queryParameter("skip")).toString() else "{}"
+            val body = if (path == "activities") page(url.queryParameter("skip"), url.queryParameter("limit")!!.toInt()).toString() else "{}"
             Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
                 .code(if (isUpdates) code else if (path == "friends") followCode else 500).message("")
                 .body(body.toResponseBody("application/json".toMediaType())).build()
@@ -178,9 +178,9 @@ abstract class UpdatesTest {
         counter.setUpdatesNeedsRefreshing(false)
     }
 
-    protected fun page(skip: String?): JSONObject {
+    protected fun page(skip: String?, limit: Int): JSONObject {
         val from = skip?.toInt() ?: firstPageAt
-        val to = if (skip == null) entries.size else firstPageAt
+        val to = if (skip == null) entries.size else minOf(from + limit, entries.size)
         return JSONObject().put("skip", from).put("activities", JSONArray(entries.subList(from, to)))
     }
 
