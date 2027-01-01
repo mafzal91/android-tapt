@@ -209,9 +209,8 @@ class FindFriendsTest {
         assertEquals("An", robot.searchText())
     }
 
-    /** As it has always been: the second one stops the first one, and doesn't ask itself. */
     @Test
-    fun theSameSearchAgainStopsTheSearch() {
+    fun theSameSearchAgainKeepsTheSearch() {
         server.answerTo("friends/search", 200, found(1))
         open()
         val late = server.lateAnswerTo("fullName=An", 200, found(3))
@@ -223,7 +222,7 @@ class FindFriendsTest {
         late.countDown()
         robot.answers()
         assertEquals(emptyList<String>(), asked())
-        assertEquals(people(1), robot.people())
+        assertEquals(people(3), robot.people())
     }
 
     @Test
@@ -516,9 +515,8 @@ class FindFriendsTest {
         assertEquals(listOf("No results"), robot.words())
     }
 
-    /** As it has always been: the first list is asked for, but doesn't come after a search. */
     @Test
-    fun afterASearchTheFirstListComesTooLate() {
+    fun afterASearchTheFirstListStillComes() {
         server.answerTo("friends/search", 0, "")
         open()
         server.answerTo("friends/search", 200, found(1, 2))
@@ -528,7 +526,31 @@ class FindFriendsTest {
         robot.clear()
         robot.answers()
         assertEquals(1, asked().size)
-        assertEquals(people(3), robot.people())
+        assertEquals(people(1, 2), robot.people())
+        assertNull(robot.wheel())
+    }
+
+    @Test
+    fun comingBackTheFirstListWaitsUntilTheFieldIsEmpty() {
+        server.answerTo("friends/search", 0, "")
+        open()
+        server.answerTo("friends/search", 200, found(1, 2))
+        server.answerTo("fullName=An", 200, found(3))
+        search("An")
+        robot.tap(robot.row("Jo Number 3"))
+        robot.answers()
+        asked()
+        val late = server.lateAnswerTo("fullName=An", 200, found(3, 4))
+        robot.back()
+        robot.waitFor { asked().any { "fullName=An" in it } }
+        assertEquals("not the first list", people(3), robot.people())
+        late.countDown()
+        robot.answers()
+        assertEquals(people(3, 4), robot.people())
+        assertNull(robot.wheel())
+        robot.clear()
+        robot.answers()
+        assertEquals(people(1, 2), robot.people())
     }
 
     @Test
