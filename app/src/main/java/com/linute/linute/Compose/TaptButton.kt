@@ -16,7 +16,6 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -29,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.toUpperCase
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 
 /** The gray button with capital letters that an old screen gets from a plain Button. */
@@ -47,8 +47,9 @@ fun TaptButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
             .background(Color(0xFFD6D7D7))
             .indication(interactions, ripple(color = Color.Black))
             .padding(horizontal = 8.dp, vertical = 4.dp.wholePixels()),
-        contentAlignment = { size, space, direction ->
-            Alignment.Center.align(size, space, direction).copy(y = (space.height - size.height) / 2)
+        // The same as a TextView, which takes an even width to find the middle
+        contentAlignment = { size, space, _ ->
+            IntOffset((space.width - (size.width - 1) / 2 * 2) / 2, (space.height - size.height) / 2)
         },
     ) {
         Text(
@@ -63,6 +64,6 @@ fun TaptButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     }
 }
 
-/** The old button leaves out what is less than a pixel. */
+/** The old views leave out what is less than a pixel. */
 @Composable
-private fun Dp.wholePixels() = with(LocalDensity.current) { toPx().toInt().toDp() }
+internal fun Dp.wholePixels() = with(LocalDensity.current) { toPx().toInt().toDp() }
