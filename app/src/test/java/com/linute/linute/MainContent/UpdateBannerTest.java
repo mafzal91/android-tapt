@@ -33,7 +33,7 @@ import io.socket.emitter.Emitter;
 public class UpdateBannerTest {
 
     @Before
-    public void signIn() {
+    public void signIn() throws Exception {
         Context context = ApplicationProvider.getApplicationContext();
         context.getSharedPreferences(LinuteConstants.SHARED_PREF_NAME, Context.MODE_PRIVATE).edit()
                 .putBoolean("isLoggedIn", true)
@@ -42,6 +42,10 @@ public class UpdateBannerTest {
         Settings.Secure.putString(context.getContentResolver(), Settings.Secure.ANDROID_ID, "device");
         WorkManagerTestInitHelper.initializeTestWorkManager(context);
         TaptSocket.clear();
+        // The line of banners lives as long as the app. One that waits behind a banner of the last
+        // test may never show, because nothing else holds on to it
+        ReflectionHelpers.setStaticField(
+                Class.forName("com.linute.linute.UtilsAndHelpers.CustomSnackbarManager"), "sSnackbarManager", null);
         API_Methods.HOST = "127.0.0.1";
     }
 
