@@ -1,7 +1,5 @@
 package com.linute.linute.MainContent.FindFriends
 
-import android.widget.ImageView
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.DragInteraction
@@ -47,12 +45,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
 import com.linute.linute.Compose.BackArrow
 import com.linute.linute.Compose.CenterOfAPage
 import com.linute.linute.Compose.CenterOfAPlace
 import com.linute.linute.Compose.CenterOfARow
+import com.linute.linute.Compose.Menu
+import com.linute.linute.Compose.MenuIcon
 import com.linute.linute.Compose.LargeWheel
 import com.linute.linute.Compose.ProfilePicture
 import com.linute.linute.Compose.SmallWheel
@@ -65,12 +64,6 @@ import com.linute.linute.Compose.plainText
 import com.linute.linute.MainContent.FindFriends.FindFriendsFragment.FriendSearchUser
 import com.linute.linute.R
 import kotlinx.coroutines.flow.drop
-
-/** The icon of the menu, with a dot when there is something new. */
-internal enum class Menu(@DrawableRes val icon: Int) {
-    PLAIN(R.drawable.ic_action_navigation_menu),
-    WITH_NEWS(R.drawable.nav_icon),
-}
 
 /** @param menu instead of the back arrow */
 @Composable
@@ -113,10 +106,6 @@ internal fun FindFriendsPage(
         TaptPages(pager) { People(searches[it], onHideKeyboard, onOpen, onButton) }
     }
 }
-
-/** Android's own view, since Compose can't draw the one with the dot. */
-@Composable
-private fun MenuIcon(menu: Menu) = AndroidView(::ImageView) { it.setImageResource(menu.icon) }
 
 @Composable
 private fun SearchField(name: TextFieldState, modifier: Modifier, onEdit: (CharSequence) -> Unit, onSearch: () -> Unit) {
