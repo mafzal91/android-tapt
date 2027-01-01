@@ -61,7 +61,7 @@ fun TaptToolbar(
             .then(if (onBar != null) Modifier.clickable(interactionSource = null, indication = null, onClick = onBar) else Modifier),
         icon,
     ) {
-        Box(Modifier.weight(1f)) {
+        Box(Modifier.weight(1f).padding(end = 8.dp)) {
             Text(
                 title,
                 maxLines = 1,
@@ -130,6 +130,9 @@ internal val CenterOfARow = Alignment.Vertical { height, space -> (space - heigh
 internal val CenterOfAPage = Alignment.Horizontal { size, space, _ -> (space - size) / 2 }
 
 internal val TopOfAPage = Alignment { size, space, _ -> IntOffset((space.width - size.width) / 2, 0) }
+
+internal val BottomOfAPage =
+    Alignment { size, space, _ -> IntOffset((space.width - size.width) / 2, space.height - size.height) }
 
 internal val CenterOfAPlace =
     Alignment { size, space, _ -> IntOffset((space.width - size.width) / 2, (space.height - size.height) / 2) }

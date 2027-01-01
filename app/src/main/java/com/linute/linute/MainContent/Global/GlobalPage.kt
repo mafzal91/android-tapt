@@ -34,7 +34,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -44,8 +43,6 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,6 +54,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.linute.linute.Compose.BarIcon
+import com.linute.linute.Compose.Capitals
 import com.linute.linute.Compose.CenterOfAPage
 import com.linute.linute.Compose.CenterOfAPlace
 import com.linute.linute.Compose.CenterOfARow
@@ -237,18 +235,6 @@ private fun PlayArrow(modifier: Modifier) {
         Text("", Modifier.clearAndSetSemantics {}, style = plainText())
         Image(painterResource(R.drawable.ic_action_av_play_arrow), null)
     }
-}
-
-/** Seen in capitals, and read aloud as it was written. */
-@Composable
-private fun Capitals(words: String, style: TextStyle, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) {
-    Text(
-        words.uppercase(LocalConfiguration.current.locales[0]),
-        modifier.clearAndSetSemantics { text = AnnotatedString(words) },
-        maxLines = maxLines,
-        overflow = TextOverflow.Ellipsis,
-        style = style,
-    )
 }
 
 @Composable

@@ -6,16 +6,10 @@ import static org.junit.Assert.fail;
 import android.app.Instrumentation;
 import android.content.Context;
 import android.net.Uri;
-import android.view.ContextThemeWrapper;
-import android.widget.FrameLayout;
 
 import androidx.media3.common.Player;
-import androidx.media3.ui.PlayerView;
-import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
-
-import com.linute.linute.R;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -38,23 +32,15 @@ public class ArticleVideoTest {
     public void loadsTheVideoInThePlayer() throws Exception {
         Context context = mInstrumentation.getTargetContext();
 
-        // The name has "http" in it so the adapter uses the URL as it is
+        // The name has "http" in it so the player uses the URL as it is
         File video = new File(context.getCacheDir(), "http-article.mp4");
         try (InputStream in = mInstrumentation.getContext().getAssets().open("sample.mp4")) {
             Files.copy(in, video.toPath(), StandardCopyOption.REPLACE_EXISTING);
         }
 
-        ArticleElementAdapter adapter = new ArticleElementAdapter(new Article(articleJson(video)));
+        ArticleElement element = new Article(articleJson(video)).elements.get(0);
         AtomicReference<Player> player = new AtomicReference<>();
-        mInstrumentation.runOnMainSync(() -> {
-            FrameLayout parent = new FrameLayout(new ContextThemeWrapper(context,
-                    androidx.appcompat.R.style.Theme_AppCompat_Light));
-            RecyclerView.ViewHolder holder =
-                    adapter.onCreateViewHolder(parent, ArticleElement.ElementTypes.VIDEO);
-            adapter.onBindViewHolder(holder, 1);
-            PlayerView view = holder.itemView.findViewById(R.id.exo_player);
-            player.set(view.getPlayer());
-        });
+        mInstrumentation.runOnMainSync(() -> player.set(ArticlePageKt.articlePlayer(context, element)));
 
         long end = System.currentTimeMillis() + 15000;
         AtomicInteger state = new AtomicInteger();
