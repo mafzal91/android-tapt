@@ -17,7 +17,7 @@ import java.util.TimeZone
 
 /**
  * The app sends a birthday as a date. The server keeps it as midnight in UTC and answers with that
- * moment, and the app shows the date that this moment has on the phone.
+ * moment, and the app shows that date in every zone. The iPhone app sends midnight in its own zone.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = EDIT_PHONE)
@@ -67,20 +67,45 @@ class EditBirthdayTest : EditPageTest("Birthday") {
     // The time zone
 
     @Test
-    fun isTheSameDayEastOfGreenwich() {
-        for (zone in listOf("Europe/Berlin", "Asia/Karachi", "Pacific/Auckland")) assertShows(zone, "May 17, 1999", "1999-05-17")
+    fun isTheSameDayEverywhere() {
+        for (zone in ZONES) assertShows(zone, "May 17, 1999", "1999-05-17")
     }
 
-    /** An old fault, kept for now. */
+    /** Midnight in UTC is another hour there then, in some zones also another offset. */
     @Test
-    fun isTheDayBeforeWestOfGreenwich() {
-        for (zone in listOf("America/New_York", "America/Los_Angeles", "Pacific/Honolulu")) assertShows(zone, "May 16, 1999", "1999-05-16")
-    }
-
-    @Test
-    fun canBeTheYearBefore() {
+    fun isTheSameDayInWinterAndOnNewYear() {
         preferences.edit().putString("dob", "2000-01-01T00:00:00.000Z").commit()
-        assertShows("America/New_York", "Dec 31, 1999", "1999-12-31")
+        for (zone in ZONES) assertShows(zone, "Jan 1, 2000", "2000-01-01")
+        // The days on which summer time starts
+        preferences.edit().putString("dob", "1999-04-04T00:00:00.000Z").commit()
+        assertShows("America/New_York", "Apr 4, 1999", "1999-04-04")
+        preferences.edit().putString("dob", "1999-03-28T00:00:00.000Z").commit()
+        for (zone in listOf("Europe/London", "Europe/Berlin")) assertShows(zone, "Mar 28, 1999", "1999-03-28")
+    }
+
+    @Test
+    fun fromAnIPhoneInTheSameZoneIsTheSameDayToo() {
+        for ((zone, moment) in listOf(
+            "America/New_York" to "1999-05-17T04:00:00.000Z",
+            "America/Los_Angeles" to "1999-05-17T07:00:00.000Z",
+            "UTC" to "1999-05-17T00:00:00.000Z",
+            "Europe/London" to "1999-05-16T23:00:00.000Z",
+            "Europe/Berlin" to "1999-05-16T22:00:00.000Z",
+            "Asia/Karachi" to "1999-05-16T19:00:00.000Z",
+            "Pacific/Auckland" to "1999-05-16T12:00:00.000Z",
+        )) {
+            preferences.edit().putString("dob", moment).commit()
+            assertShows(zone, "May 17, 1999", "1999-05-17")
+        }
+        for ((zone, moment) in listOf(
+            "America/New_York" to "1999-12-17T05:00:00.000Z",
+            "Europe/London" to "1999-12-17T00:00:00.000Z",
+            "Europe/Berlin" to "1999-12-16T23:00:00.000Z",
+            "Pacific/Auckland" to "1999-12-16T11:00:00.000Z",
+        )) {
+            preferences.edit().putString("dob", moment).commit()
+            assertShows(zone, "Dec 17, 1999", "1999-12-17")
+        }
     }
 
     private fun assertShows(zone: String, note: String, date: String) {
@@ -107,9 +132,8 @@ class EditBirthdayTest : EditPageTest("Birthday") {
         }
     }
 
-    /** The same old fault: the day that was just chosen comes back as the day before. */
     @Test
-    fun savesTheDayBeforeWestOfGreenwich() {
+    fun showsTheChosenDayAfterSavingWestOfGreenwich() {
         liveIn("America/New_York")
         server.answer(200, answer)
         screen.open("Birthday")
@@ -117,9 +141,9 @@ class EditBirthdayTest : EditPageTest("Birthday") {
         screen.save()
         screen.waitFor { screen.title() == "Edit Profile" }
         assertEquals("Saved", screen.toast())
-        assertEquals("May 19, 1999", screen.note("Birthday"))
+        assertEquals("May 20, 1999", screen.note("Birthday"))
         screen.tap(screen.row("Birthday"))
-        assertEquals("1999-05-19", content())
+        assertEquals("1999-05-20", content())
     }
 
     // No birthday yet
@@ -213,4 +237,7 @@ class EditBirthdayTest : EditPageTest("Birthday") {
     }
 }
 
-private val ZONES = listOf("UTC", "America/New_York", "Pacific/Honolulu", "Asia/Karachi", "Pacific/Auckland")
+private val ZONES = listOf(
+    "UTC", "America/New_York", "America/Los_Angeles", "America/Sao_Paulo", "Pacific/Honolulu",
+    "Europe/London", "Europe/Berlin", "Asia/Karachi", "Pacific/Auckland",
+)

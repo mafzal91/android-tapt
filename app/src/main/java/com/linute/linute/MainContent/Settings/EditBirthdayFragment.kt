@@ -19,7 +19,6 @@ import com.linute.linute.R
 import com.linute.linute.UtilsAndHelpers.Utils
 import java.text.ParseException
 import java.util.Calendar
-import java.util.Date
 import java.util.Locale
 
 class EditBirthdayFragment : EditProfilePage("Birthday", isShownElsewhere = false) {
@@ -36,7 +35,7 @@ private fun BirthdayPage(savedDay: String, isSaving: Boolean, onSave: (String) -
     // Android's own wheels. There are none for Compose
     val picker = remember {
         (View.inflate(context, R.layout.birthday_picker, null) as DatePicker).apply {
-            val start = Calendar.getInstance().apply { time = dayOrToday(savedDay) }
+            val start = dayOrToday(savedDay)
             updateDate(start[Calendar.YEAR], start[Calendar.MONTH], start[Calendar.DAY_OF_MONTH])
         }
     }
@@ -51,10 +50,11 @@ private fun BirthdayPage(savedDay: String, isSaving: Boolean, onSave: (String) -
     }
 }
 
-private fun dayOrToday(saved: String) = try {
-    Utils.getDateFormat().parse(saved)!!
+private fun dayOrToday(saved: String): Calendar = try {
+    val day = Utils.getDateFormat().parse(saved)!!
+    Calendar.getInstance(Utils.zoneOfBirthday(day)).apply { time = day }
 } catch (e: ParseException) {
-    Date()
+    Calendar.getInstance()
 }
 
 /** As the server reads it, which knows only these digits. */

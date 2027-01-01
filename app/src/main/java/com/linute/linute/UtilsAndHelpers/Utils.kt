@@ -214,11 +214,19 @@ object Utils {
     @JvmStatic
     fun formatDateToReadableString(date: String): String =
         try {
-            SimpleDateFormat.getDateInstance().format(getDateFormat().parse(date)!!)
+            val day = getDateFormat().parse(date)!!
+            SimpleDateFormat.getDateInstance().apply { timeZone = zoneOfBirthday(day) }.format(day)
         } catch (e: ParseException) {
             e.printStackTrace()
             ""
         }
+
+    /**
+     * The zone in which this moment is the day that was chosen. This app sends a date, which the
+     * server keeps as midnight in UTC. The iPhone app sends midnight in its own zone.
+     */
+    fun zoneOfBirthday(day: Date): TimeZone =
+        if (day.time % DateUtils.DAY_IN_MILLIS == 0L) TimeZone.getTimeZone("UTC") else TimeZone.getDefault()
 
     @JvmStatic
     fun getRoomDateFormat(before: Long): String {
