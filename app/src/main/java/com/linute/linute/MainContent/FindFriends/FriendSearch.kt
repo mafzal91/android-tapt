@@ -115,11 +115,11 @@ internal class FriendSearch(private val filters: Map<String, String>, private va
         call?.cancel()
     }
 
-    /** The same name again only stops the search before, as it has always been. */
+    /** The same name again changes nothing: its answer is there, or on its way. */
     private fun ask(isMore: Boolean) {
         val screen = screen() ?: return
-        call?.cancel()
         if (name == lastName && !isMore) return
+        call?.cancel()
         lastName = name
 
         if (name.isNotBlank() || isMore) {
@@ -139,8 +139,8 @@ internal class FriendSearch(private val filters: Map<String, String>, private va
             skip = 0
             firstCall = send(screen, isMore = false) {
                 this.first = it
-                // Too late when something else was searched by now
-                if (call == null) show(it, isMore = false)
+                // It waits when there is a name by now
+                if (name.isBlank()) show(it, isMore = false)
             }
         }
     }
