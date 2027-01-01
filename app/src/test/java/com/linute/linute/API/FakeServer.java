@@ -21,13 +21,17 @@ import org.junit.rules.ExternalResource;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.IOException;
+import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -64,6 +68,8 @@ public class FakeServer extends ExternalResource {
 
     private final BlockingQueue<Request> mRequests = new LinkedBlockingQueue<>();
     private final BlockingQueue<Object[]> mAnswers = new LinkedBlockingQueue<>();
+    /** The newest is first. */
+    private final Deque<Map.Entry<String, Object[]>> mAnswersTo = new ConcurrentLinkedDeque<>();
     private volatile boolean mLastAnswerClosed;
     private OkHttpClient mRealClient;
     private String mRealHost;
@@ -82,7 +88,8 @@ public class FakeServer extends ExternalResource {
         API_Methods.USER_ID = "me";
         API_Methods.CLIENT = new OkHttpClient.Builder().addInterceptor(chain -> {
             mRequests.add(chain.request());
-            Object[] answer = mAnswers.poll();
+            Object[] answer = mAnswersTo.isEmpty() ? null : answerFor(words(chain.request()));
+            if (answer == null) answer = mAnswers.poll();
             if (answer == null) answer = new Object[]{200, "{}"};
             if (answer.length > 2) await((CountDownLatch) answer[2]);
             if ((int) answer[0] == 0) throw new IOException("no connection");
@@ -142,6 +149,52 @@ public class FakeServer extends ExternalResource {
         CountDownLatch arrives = new CountDownLatch(1);
         mAnswers.add(new Object[]{status, body, arrives});
         return arrives;
+    }
+
+    /**
+     * The answer to every request that has this in {@link #words}, until a newer one fits too. For
+     * screens that ask for more than one thing at once.
+     */
+    public void answerTo(String part, int status, String body) {
+        mAnswersTo.addFirst(new AbstractMap.SimpleEntry<>(part, new Object[]{status, body}));
+    }
+
+    public CountDownLatch lateAnswerTo(String part, int status, String body) {
+        CountDownLatch arrives = new CountDownLatch(1);
+        mAnswersTo.addFirst(new AbstractMap.SimpleEntry<>(part, new Object[]{status, body, arrives}));
+        return arrives;
+    }
+
+    private Object[] answerFor(String request) {
+        for (Map.Entry<String, Object[]> answer : mAnswersTo) {
+            if (request.contains(answer.getKey())) return answer.getValue();
+        }
+        return null;
+    }
+
+    /** What was sent to this path since the last time, in the order it was sent. */
+    public List<String> sentTo(String path) {
+        List<String> sent = new ArrayList<>();
+        for (Iterator<Request> requests = mRequests.iterator(); requests.hasNext(); ) {
+            String words = words(requests.next());
+            if (!words.startsWith(path + " ")) continue;
+            sent.add(words.substring(path.length() + 1));
+            requests.remove();
+        }
+        return sent;
+    }
+
+    /** As "friends/search {filters={fullName=Jo}, skip=0}" or "activities {limit=25, skip=0}", with sorted names. */
+    private static String words(Request request) {
+        Map<String, Object> values = new TreeMap<>();
+        for (String name : request.url().queryParameterNames()) values.put(name, request.url().queryParameter(name));
+        String path = request.url().encodedPath().replaceAll("^/v9/|/$", "");
+        try {
+            String body = request.body() == null ? "" : body(request);
+            return path + " " + (body.startsWith("{") ? sorted(body) : values);
+        } catch (IOException | JSONException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static void await(CountDownLatch arrives) throws IOException {
