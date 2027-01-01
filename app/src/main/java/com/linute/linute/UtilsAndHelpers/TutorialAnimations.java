@@ -8,9 +8,10 @@ import android.os.Handler;
 import android.preference.PreferenceManager;
 import com.google.android.material.navigation.NavigationView;
 import androidx.drawerlayout.widget.DrawerLayout;
-import androidx.recyclerview.widget.RecyclerView;
 import android.view.View;
 
+import com.linute.linute.MainContent.Global.GlobalChoiceItem;
+import com.linute.linute.MainContent.Global.TrendingPostsFragment;
 import com.linute.linute.MainContent.MainActivity;
 import com.linute.linute.R;
 
@@ -226,37 +227,29 @@ public class TutorialAnimations {
                             frag.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
                                 @Override
                                 public void onLayoutChange(View view, int i, int i1, int i2, int i3, int i4, int i5, int i6, int i7) {
-                                    final RecyclerView globalrv = (RecyclerView) activity.findViewById(R.id.recycler_view);
-                                    final View.OnLayoutChangeListener listener = new View.OnLayoutChangeListener() {
-                                        @Override
-                                        public void onLayoutChange(View view, int i, int i1, int i2, int i3, int i4, int i5, int i6, int i7) {
-                                            if (globalrv != null && globalrv.getChildCount() > 0) {
-                                                final View hottestView = globalrv.getChildAt(0);
-                                                hottestView.getLocationInWindow(pos);
-                                                fairy.animate()
-                                                        .x(pos[0] + hottestView.getWidth() / 2)
-                                                        .y(pos[1])
-                                                        .withEndAction(new Runnable() {
-                                                            @Override
-                                                            public void run() {
-                                                                hottestView.setPressed(true);
-                                                                globalrv.invalidate();
-                                                                handler.postDelayed(new Runnable() {
-                                                                    @Override
-                                                                    public void run() {
-                                                                        hottestView.performClick();
-                                                                        fairy.setVisibility(View.GONE);
-                                                                        activity.lockDrawer(DrawerLayout.LOCK_MODE_UNLOCKED);
-                                                                    }
-                                                                }, 700);
-                                                            }
-                                                        }).start();
-                                                globalrv.removeOnLayoutChangeListener(this);
-                                            }
-                                        }
-                                    };
-                                    globalrv.addOnLayoutChangeListener(listener);
+                                    final View global = activity.findViewById(R.id.global_list);
+                                    if (global == null) return; // the page isn't there yet
                                     frag.removeOnLayoutChangeListener(this);
+
+                                    // Hottest is the left half of its first line
+                                    global.getLocationInWindow(pos);
+                                    fairy.animate()
+                                            .x(pos[0] + global.getWidth() / 4)
+                                            .y(pos[1])
+                                            .withEndAction(new Runnable() {
+                                                @Override
+                                                public void run() {
+                                                    handler.postDelayed(new Runnable() {
+                                                        @Override
+                                                        public void run() {
+                                                            GlobalChoiceItem hottest = new GlobalChoiceItem("Hottest", null, GlobalChoiceItem.TYPE_HEADER_HOT);
+                                                            activity.addFragmentToContainer(TrendingPostsFragment.newInstance(hottest), "TREND");
+                                                            fairy.setVisibility(View.GONE);
+                                                            activity.lockDrawer(DrawerLayout.LOCK_MODE_UNLOCKED);
+                                                        }
+                                                    }, 700);
+                                                }
+                                            }).start();
                                 }
                             });
                     }

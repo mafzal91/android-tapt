@@ -61,7 +61,7 @@ abstract class GlobalTest {
     /** What it answers to "trends" and "articles" instead of 200. 0 is no connection. */
     protected val codes: MutableMap<String, Int> = Collections.synchronizedMap(mutableMapOf())
 
-    /** What it sends instead of its lists. */
+    /** What it sends instead of its lists, or for another address. */
     protected val bodies: MutableMap<String, String> = Collections.synchronizedMap(mutableMapOf())
 
     /** They are answered once this is open. */
@@ -102,7 +102,7 @@ abstract class GlobalTest {
             }
             if (list != null) requests += path
             waits[path]?.await(10, TimeUnit.SECONDS)
-            val code = if (list == null) 500 else codes[path] ?: 200
+            val code = codes[path] ?: if (list == null && path !in bodies) 500 else 200
             if (code == 0) throw IOException("no connection")
             val body = bodies[path] ?: JSONObject().put(path, JSONArray(list.orEmpty())).toString()
             Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(code).message("")
