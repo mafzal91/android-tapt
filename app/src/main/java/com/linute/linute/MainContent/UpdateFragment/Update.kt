@@ -1,10 +1,14 @@
 package com.linute.linute.MainContent.UpdateFragment
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.linute.linute.MainContent.DiscoverFragment.Post
 import com.linute.linute.UtilsAndHelpers.Utils
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * A row in the list of updates: somebody liked your post, or follows you.
@@ -36,10 +40,13 @@ class Update @Throws(JSONException::class) constructor(json: JSONObject) {
         LIKED_COMMENT,
     }
 
+    /** Tells it from the others in a list. The server could send the same one twice. */
+    internal val key = keys.getAndIncrement()
+
     val updateType: UpdateType = getUpdateTypeFromString(getStringFromJson(json, "action"))
 
     /** Whether the viewer has opened this update, or marked all as read. The server counts the others. */
-    var isRead: Boolean = getBooleanFromJson(json, "isRead")
+    var isRead: Boolean by mutableStateOf(getBooleanFromJson(json, "isRead"))
         private set
 
     /** Whether the viewer has opened this update before. */
@@ -58,7 +65,7 @@ class Update @Throws(JSONException::class) constructor(json: JSONObject) {
     /** Only for an update about a friendship, otherwise null. */
     var friendshipID: String? = null
         private set
-    var followedBack: Boolean = false
+    var followedBack: Boolean by mutableStateOf(false)
 
     /** Only for an update about a post, otherwise null. */
     val post: Post?
@@ -120,6 +127,8 @@ class Update @Throws(JSONException::class) constructor(json: JSONObject) {
         get() = post!!.isImagePost
 
     companion object {
+        private val keys = AtomicInteger()
+
         private fun getUpdateTypeFromString(action: String): UpdateType = when (action) {
             "liked status" -> UpdateType.LIKED_STATUS
             "liked photo" -> UpdateType.LIKED_PHOTO

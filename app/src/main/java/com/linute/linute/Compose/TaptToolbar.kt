@@ -37,24 +37,37 @@ import androidx.compose.ui.zIndex
  * The blue bar with a back arrow and a title, the same as the Toolbar of the older screens. The title
  * doesn't grow with the phone's font size, as there. With an elevation it has a shadow, which falls
  * on what comes after it in a Column.
+ *
+ * @param onBar for a tap beside the arrow
+ * @param end an icon at the other side
  */
 @Composable
-fun TaptToolbar(title: String, onBack: () -> Unit, elevation: Dp = 0.dp) {
+fun TaptToolbar(
+    title: String,
+    onBack: () -> Unit,
+    elevation: Dp = 0.dp,
+    onBar: (() -> Unit)? = null,
+    end: @Composable () -> Unit = {},
+) {
     val titleSize = dimensionResource(R.dimen.abc_text_size_title_material_toolbar)
     TaptBar(
         MaterialTheme.colorScheme.primary,
         onBack,
         Modifier
             .zIndex(1f) // or a background below would cover the shadow
-            .shadow(elevation, clip = false), // the ripple of the arrow is rounder than the bar
+            .shadow(elevation, clip = false) // the ripple of the arrow is rounder than the bar
+            .then(if (onBar != null) Modifier.clickable(interactionSource = null, indication = null, onClick = onBar) else Modifier),
     ) {
-        Text(
-            title,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = plainText(with(LocalDensity.current) { titleSize.toSp() })
-                .copy(color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Medium),
-        )
+        Box(Modifier.weight(1f)) {
+            Text(
+                title,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = plainText(with(LocalDensity.current) { titleSize.toSp() })
+                    .copy(color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Medium),
+            )
+        }
+        end()
     }
 }
 

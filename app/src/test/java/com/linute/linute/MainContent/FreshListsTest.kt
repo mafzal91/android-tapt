@@ -19,7 +19,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
-import org.robolectric.util.ReflectionHelpers
 
 /** Updates, messages and Global are kept while the main screen is there, and no longer. */
 @RunWith(AndroidJUnit4::class)
@@ -57,7 +56,7 @@ class FreshListsTest {
         before.zip(kept()).forEach { (old, new) -> assertNotSame(old, new) }
     }
 
-    /** What is tapped opens in the activity that the list was made with. */
+    /** What is tapped opens in the activity that the list is in. */
     @Test
     fun updatesBelongToTheNewMainScreen() {
         val first = Robolectric.buildActivity(MainActivity::class.java).setup()
@@ -65,8 +64,7 @@ class FreshListsTest {
         first.pause().stop().destroy()
         val second = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         showUpdates(second)
-        val adapter = ReflectionHelpers.getField<Any>(UpdatesFragment.getInstance(), "mUpdatesAdapter")
-        assertSame(second, ReflectionHelpers.getField(adapter, "mContext"))
+        assertSame(second, UpdatesFragment.getInstance().activity)
     }
 
     private fun showUpdates(main: MainActivity) {

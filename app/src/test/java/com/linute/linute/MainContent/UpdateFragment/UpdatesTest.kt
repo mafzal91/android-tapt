@@ -11,10 +11,12 @@ import android.provider.Settings
 import android.view.View
 import android.widget.ImageView
 import android.widget.ProgressBar
-import android.widget.TextView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.fragment.app.Fragment
-import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.linute.linute.API.API_Methods
@@ -220,23 +222,30 @@ abstract class UpdatesTest {
     /** One line of the list: an entry, or a heading with its words as the name. */
     protected class Line(val name: String, val place: Rect, val namePlace: Rect, val time: String?, val words: String?, val isUnread: Boolean)
 
+    private fun list() = robot.nodes().first { SemanticsProperties.VerticalScrollAxisRange in it.config }
+
+    private fun SemanticsNode.isClickable() = SemanticsActions.OnClick in config
+
     protected fun lines(): List<Line> = with(robot) {
-        val list = main.findViewById<RecyclerView>(R.id.updatesFragment_recycler_view)
-        (0 until list.childCount).map { list.getChildAt(it) }.mapNotNull { row ->
-            val title = row.findViewById<TextView>(R.id.updateFragment_section_title)
-            val name = title ?: row.findViewById<TextView>(R.id.updatesFragment_name_text) ?: return@mapNotNull null
-            Line(
-                name.text.toString(), row.place(), name.place(),
-                row.findViewById<TextView>(R.id.time)?.text?.toString(),
-                row.findViewById<TextView>(R.id.updatesFragment_description)?.text?.toString(),
-                row.findViewById<View>(R.id.updatesFragment_unread)?.takeIf { it.isShown }?.contentDescription == "Unread",
-            )
+        val list = list()
+        val (rows, rest) = list.children.filter { it.layoutInfo.isPlaced }.sortedBy { it.place().top }.partition { it.isClickable() && it.text() != MARK_ALL }
+        val headings = rest.filter { it.text().isNotEmpty() && it.text() != MARK_ALL }.map { heading ->
+            // It is as high as the room between the rows
+            val above = rows.map { it.place().bottom }.filter { it <= heading.place().top }.maxOrNull() ?: list.place().top
+            val below = rows.map { it.place().top }.filter { it >= heading.place().bottom }.minOrNull() ?: list.place().bottom
+            Line(heading.text(), Rect(list.place().left, above, list.place().right, below), heading.place(), null, null, false)
         }
+        val updates = rows.map { row ->
+            val name = row.children.first { it.isClickable() && it.text().isNotEmpty() }
+            val (time, words) = row.config[SemanticsProperties.Text].map { it.text }
+            Line(name.text(), row.place(), name.place(), time, words, row.config.getOrNull(SemanticsProperties.ContentDescription) == listOf("Unread"))
+        }
+        (headings + updates).sortedBy { it.place.top }
     }
 
     /** "Mark all as read", or null when it isn't there. */
     protected fun markAll(): Rect? = with(robot) {
-        main.findViewById<View>(R.id.updateFragment_mark_all)?.takeIf { it.isShown }?.place()
+        list().children.firstOrNull { it.layoutInfo.isPlaced && it.text() == MARK_ALL }?.place()
     }
 
     /** A finger would move the bar too. */
@@ -247,7 +256,7 @@ abstract class UpdatesTest {
 
     /** Without waiting for what loads then. */
     protected fun scrollOnly(y: Int) {
-        activity.findViewById<RecyclerView>(R.id.updatesFragment_recycler_view).scrollBy(0, y)
+        ReflectionHelpers.getField<UpdatesList>(shown(), "list").scroll.dispatchRawDelta(y.toFloat())
         robot.settle()
     }
 
@@ -258,21 +267,23 @@ abstract class UpdatesTest {
 
     /** Everything that can be read on the page, also by TalkBack. */
     protected fun allWords(): List<String> = with(robot) {
-        views().filter { it.isShown }.flatMap { listOfNotNull((it as? TextView)?.text, it.contentDescription) }.map { it.toString() }
+        nodes().flatMap { listOf(it.text()) + it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }.filter { it.isNotEmpty() }
     }
 
     /** The number at the chat icon, or null. */
-    protected fun messages(): String? = activity.findViewById<TextView>(R.id.notification_count).takeIf { it.isShown }?.text?.toString()
+    protected fun messages(): String? = with(robot) { nodes().first { it.place() == chatIcon() }.text().ifEmpty { null } }
 
-    protected fun chatIcon() = bar().run { square(right - dp(48), top + dp(4), dp(48)) }
+    protected fun chatIcon() = bar().run { Rect(right - height(), top, right, bottom) }
 
     protected fun backArrow() = bar().run { square(left + dp(4), top + dp(4), dp(48)) }
 
-    protected fun emptyButton() = with(robot) { main.findViewById<View>(R.id.empty_view_button).place() }
+    private fun findFriends() = with(robot) { nodes().firstOrNull { it.text() == "Find friends" } }
 
-    protected fun isEmptyPage() = activity.findViewById<View>(R.id.empty_view).isShown
+    protected fun emptyButton() = with(robot) { findFriends()!!.place() }
 
-    protected fun bar() = with(robot) { main.findViewById<View>(R.id.toolbar).place() }
+    protected fun isEmptyPage() = findFriends() != null
+
+    protected fun bar() = with(robot) { nodes().first { "Updates" in it.text() && it.isClickable() }.place() }
 
     /** The headings and names, from top to bottom. */
     protected fun rows(): List<String> = lines().map { it.name }
@@ -382,4 +393,8 @@ abstract class UpdatesTest {
     protected fun arrive(entry: JSONObject) = hear("newActivity", entry)
 
     protected fun badge(count: Int) = hear("badge", JSONObject().put("activities", count).put("messages", 0).put("anonChats", 0))
+
+    private companion object {
+        const val MARK_ALL = "Mark all as read"
+    }
 }
