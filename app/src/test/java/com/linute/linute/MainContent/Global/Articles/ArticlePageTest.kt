@@ -278,48 +278,61 @@ class ArticlePageTest : GlobalTest() {
         assertNull(robot.toast())
     }
 
-    /** An old fault: nobody stops it. */
     @Test
-    fun aVideoGoesOnWhenThePageIsLeft() {
+    fun aVideoStopsWhenThePageIsLeft() {
         openVideo()
         val player = player()
         player.play()
         back()
         assertSame(GlobalFragment::class.java, shown()!!.javaClass)
-        assertTrue(player.isGoingOn())
+        assertTrue(player.isReleased)
     }
 
-    /** The same fault. */
+    /** And waits at the same place for somebody who comes back. */
     @Test
-    fun aVideoGoesOnUnderTheComments() {
+    fun aVideoStopsUnderTheComments() {
         openVideo()
         val player = player()
+        player.seekTo(5000)
         player.play()
         tap(place("Comment"))
-        assertTrue(player.isGoingOn())
+        assertFalse(player.isGoingOn())
+        back()
+        assertFalse(player().playWhenReady)
+        assertEquals(5000, player().currentPosition)
     }
 
-    /** The same fault. */
     @Test
-    fun aVideoGoesOnInTheBackground() {
+    fun aVideoStopsInTheBackground() {
         openVideo()
         val player = player()
+        player.seekTo(5000)
         player.play()
-        robot.controller.pause().stop()
+        robot.controller.pause()
         settle()
-        assertTrue(player.isGoingOn())
+        assertTrue("a window over the app doesn't stop it", player.isGoingOn())
+        robot.controller.stop()
+        settle()
+        assertFalse(player.isGoingOn())
         robot.controller.restart().start().resume()
+        settle()
+        assertFalse(player.playWhenReady)
+        assertSame(player, player())
+        assertEquals(5000, player.currentPosition)
     }
 
-    /** The same fault. */
     @Test
-    fun aVideoGoesOnWhenItIsScrolledAway() {
+    fun aVideoStopsWhenItIsScrolledAway() {
         openVideo()
         val player = player()
+        player.seekTo(5000)
         player.play()
         repeat(3) { drag(-dp(600)) }
         assertEquals(0, videos().size)
-        assertTrue(player.isGoingOn())
+        assertFalse(player.isGoingOn())
+        repeat(3) { drag(dp(600)) }
+        assertFalse(player().playWhenReady)
+        assertEquals(5000, player().currentPosition)
     }
 
     /** It takes taps, and leaves drags to the page. */
@@ -489,6 +502,9 @@ class ArticlePageTest : GlobalTest() {
         bodies["articles/some"] = json().toString()
         openById()
         assertEquals(buttons, words())
+        for (button in listOf("Fire", "Comment")) robot.tap(place(button))
+        robot.settle()
+        assertEquals("nothing to like yet", emptyList<String>(), posts)
         answer.countDown()
         settle()
         assertEquals((top + buttons).sorted(), words().sorted())
