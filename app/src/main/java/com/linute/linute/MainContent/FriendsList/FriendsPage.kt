@@ -26,9 +26,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.linute.linute.Compose.CenterOfAPage
 import com.linute.linute.Compose.LargeWheel
+import com.linute.linute.Compose.MoreOrReload
+import com.linute.linute.Compose.PeopleDidNotLoad
 import com.linute.linute.Compose.ProfilePicture
-import com.linute.linute.Compose.SmallWheel
-import com.linute.linute.Compose.TaptButton
 import com.linute.linute.Compose.TaptTheme
 import com.linute.linute.Compose.TopOfAPage
 import com.linute.linute.Compose.plainText
@@ -51,21 +51,12 @@ internal fun FriendsPage(list: FriendsList, advice: Advice?, onOpen: (name: Stri
             }
             if (list.hasMore) item {
                 LaunchedEffect(list.people) { list.reachEnd() }
-                End(list.waitsForTap, list::tapReload)
+                MoreOrReload(list.waitsForTap, list::tapReload)
             }
         }
         if (list.isLoading) LargeWheel(Modifier.align(TopOfAPage).padding(top = 150.dp))
         if (list.isEmpty) Nobody(advice, Modifier.align(TopOfAPage))
-        // An empty place, where a tap tries again
-        if (list.hasFailed) {
-            Box(
-                Modifier
-                    .align(TopOfAPage)
-                    .padding(top = 64.dp)
-                    .clickable(interactionSource = null, indication = null, onClick = list::load)
-                    .size(100.dp),
-            )
-        }
+        if (list.hasFailed) PeopleDidNotLoad(list::load, Modifier.align(TopOfAPage).padding(top = 64.dp).padding(50.dp))
     }
 }
 
@@ -85,15 +76,6 @@ private fun FriendRow(name: String, picture: String?, onOpen: () -> Unit) {
             overflow = TextOverflow.Ellipsis,
             style = plainText(16.sp).copy(color = colorResource(R.color.user_name_blue), fontWeight = FontWeight.Bold),
         )
-    }
-}
-
-/** More is on its way, or didn't come. */
-@Composable
-private fun End(waitsForTap: Boolean, onReload: () -> Unit) {
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = CenterOfAPage) {
-        if (waitsForTap) TaptButton("Reload", onReload, Modifier.padding(dimensionResource(R.dimen.half_margin)))
-        else SmallWheel(Modifier.padding(dimensionResource(R.dimen.activity_horizontal_margin)))
     }
 }
 
@@ -118,7 +100,6 @@ private fun FriendsPreview() {
         Column {
             FriendRow("Jo Doe", null) {}
             FriendRow("Someone with a very long name that doesn't fit", null) {}
-            End(waitsForTap = true) {}
             Nobody(Advice("You don't have any followers", "Try making a post") {}, Modifier)
         }
     }

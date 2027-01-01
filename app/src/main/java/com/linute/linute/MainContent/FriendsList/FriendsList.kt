@@ -59,28 +59,23 @@ internal class FriendsList(
         if (!wasOpened) {
             wasOpened = true
             load()
-        } else {
-            // Also after a failure, as it has always been
-            isEmpty = people.isEmpty() && !isBusy
-            hasFailed = false
         }
     }
 
     fun load() {
+        if (isBusy) return
         isEmpty = false
+        hasFailed = false
         isLoading = true
         ask(0, onProblem = { screen, problem ->
             isLoading = false
-            // Without a word after an error of the server, as it has always been
+            hasFailed = true
+            // The page itself says enough after an error of the server
             if (problem != Problem.SERVER) problem.tell(screen)
-            if (problem != Problem.UNREADABLE) hasFailed = true
         }) {
             isLoading = false
             add(it)
-            if (people.isEmpty()) {
-                isEmpty = true
-                hasFailed = false
-            }
+            isEmpty = people.isEmpty()
         }
     }
 
