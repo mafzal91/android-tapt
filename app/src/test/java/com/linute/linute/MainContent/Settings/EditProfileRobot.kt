@@ -14,16 +14,25 @@ import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.view.inspector.WindowInspector
 import android.widget.Button
-import android.widget.EditText
 import android.widget.ListView
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.appcompat.widget.Toolbar
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.round
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import com.linute.linute.API.FakeServer
 import com.linute.linute.Socket.TaptSocket
 import org.junit.Assert.assertTrue
 import org.junit.rules.ExternalResource
+import org.junit.runner.Description
+import org.junit.runners.model.Statement
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowLooper
 import org.robolectric.shadows.ShadowToast
@@ -35,6 +44,10 @@ class EditProfileRobot : ExternalResource() {
     private var scenario: ActivityScenario<EditProfileInfoActivity>? = null
     lateinit var activity: EditProfileInfoActivity
         private set
+
+    private val compose = createEmptyComposeRule()
+
+    override fun apply(base: Statement, description: Description) = compose.apply(super.apply(base, description), description)
 
     override fun after() {
         close()
@@ -125,7 +138,10 @@ class EditProfileRobot : ExternalResource() {
 
     // The frame, which stays as it is
 
-    fun settle() = ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS)
+    fun settle() {
+        ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS)
+        if (views().any { it is ViewRootForTest }) compose.waitForIdle() // without Compose it would wait two seconds
+    }
 
     fun views(parent: View = activity.window.decorView): List<View> =
         listOf(parent) + if (parent is ViewGroup) (0 until parent.childCount).flatMap { views(parent.getChildAt(it)) } else emptyList()
@@ -171,38 +187,52 @@ class EditProfileRobot : ExternalResource() {
         settle()
     }
 
+    // What is made with Compose
+
+    private fun nodes(): List<SemanticsNode> = views().filter { it is ViewRootForTest && it.isShown }
+        .flatMap { (it as ViewRootForTest).semanticsOwner.getAllSemanticsNodes(mergingEnabled = true) }
+
+    private fun SemanticsNode.words() = config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+
+    private fun SemanticsNode.place(): Rect {
+        val at = positionInWindow.round()
+        return Rect(at.x, at.y, at.x + size.width, at.y + size.height)
+    }
+
     // The pages
 
-    private fun button() = views().firstOrNull { it is Button && it.isShown && it.text.toString() == "Save Changes" }
+    private fun button() = nodes().firstOrNull { it.words() == listOf("Save Changes") }?.place()
+        ?: views().firstOrNull { it is Button && it.isShown && it.text.toString() == "Save Changes" }?.place()
 
-    fun buttonPlace() = button()!!.place()
+    fun buttonPlace() = button()!!
 
     fun hasButton() = button() != null
 
     fun save() = tap(buttonPlace())
 
-    private fun progress() = views().firstOrNull { it is ProgressBar && it.isShown }
-
-    fun progressPlace() = progress()?.place()
+    fun progressPlace() = views().firstOrNull { it is ProgressBar && it.isShown }?.place()
 
     /** The field with this hint. */
-    private fun field(hint: String) = views().first { view ->
-        view is EditText && view.isShown && (view.hint ?: (view.parent.parent as? com.google.android.material.textfield.TextInputLayout)?.hint)?.toString() == hint
-    } as EditText
+    private fun field(hint: String) = nodes().first { SemanticsProperties.EditableText in it.config && hint in it.words() }
 
     fun fieldPlace(hint: String) = field(hint).place()
 
-    fun text(hint: String) = field(hint).text.toString()
+    fun text(hint: String) = field(hint).config[SemanticsProperties.EditableText].text
 
-    fun cursor(hint: String) = field(hint).selectionStart
+    fun cursor(hint: String) = field(hint).config[SemanticsProperties.TextSelectionRange].run { check(collapsed); start }
 
-    fun error(hint: String): String? = field(hint).error?.toString()
+    fun error(hint: String): String? = field(hint).config.getOrNull(SemanticsProperties.Error)
 
-    fun inUse(hint: String) = field(hint).isFocused
+    fun inUse(hint: String) = field(hint).config.getOrNull(SemanticsProperties.Focused) == true
 
     private fun input(hint: String): InputConnection {
-        if (!inUse(hint)) tap(fieldPlace(hint))
+        if (!inUse(hint) || !activity.window.decorView.findFocus().onCheckIsTextEditor()) tap(fieldPlace(hint))
         return activity.window.decorView.findFocus()!!.onCreateInputConnection(EditorInfo())
+    }
+
+    fun tapWithTalkBack(hint: String) {
+        field(hint).config[SemanticsActions.OnClick].action!!()
+        settle()
     }
 
     /** What the keyboard is told about the field: which keys it shows, and what its last key does. */

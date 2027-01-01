@@ -39,11 +39,20 @@ class EditNameTest : EditPageTest("Name") {
     }
 
     @Test
+    fun aTapWithTalkBackOpensTheKeyboard() {
+        screen.open("Name")
+        screen.tapWithTalkBack(FIRST)
+        assertTrue(screen.keyboard())
+        screen.type(FIRST, "!")
+        assertEquals("Jo!,Doe", content())
+    }
+
+    @Test
     fun theKeyboardOfEachField() {
         screen.open("Name")
         screen.tap(screen.fieldPlace(FIRST))
-        assertEquals("2061 6", screen.keyboardKind(FIRST))
-        assertEquals("2061 6", screen.keyboardKind(LAST))
+        assertEquals("2001 2000006", screen.keyboardKind(FIRST))
+        assertEquals("2001 2000006", screen.keyboardKind(LAST))
     }
 
     @Test
@@ -160,7 +169,7 @@ class EditNameTest : EditPageTest("Name") {
     @Config(qualifiers = "ar-ldrtl-$EDIT_PHONE")
     fun isTurnedAroundFromRightToLeft() {
         screen.open("Name")
-        assertEquals("first [551,225][1025,312] last [55,241][529,310] button [0,2208][1080,2340]", look())
+        assertEquals("first [551,225][1025,295] last [55,240][529,293] button [0,2208][1080,2340]", look())
     }
 
     private fun look() = "first ${ink(screen.fieldPlace(FIRST))} last ${ink(screen.fieldPlace(LAST))} button ${screen.buttonPlace().toShortString()}"

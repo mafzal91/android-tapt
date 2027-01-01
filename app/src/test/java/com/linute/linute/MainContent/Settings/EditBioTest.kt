@@ -53,7 +53,7 @@ class EditBioTest : EditPageTest("Bio") {
     fun theKeyboard() {
         screen.open("Bio")
         screen.tap(screen.fieldPlace(BIO))
-        assertEquals("24001 40000006", screen.keyboardKind(BIO))
+        assertEquals("24001 42000000", screen.keyboardKind(BIO))
     }
 
     /** Unlike the name, which says "Saved". */
@@ -163,8 +163,8 @@ class EditBioTest : EditPageTest("Bio") {
         screen.clear(BIO)
         screen.type(BIO, "a\nb\nc\nd\ne\nf")
         screen.save()
-        assertEquals("label [55,203][370,228] field [55,228][1025,410] number [918,451][1023,478] button [0,2208][1080,2340]", look())
-        assertEquals("[368,348][1067,546]", screen.bubble()!!.toShortString())
+        assertEquals("label [55,203][370,228] field [55,228][1025,411] number [918,452][1023,479] button [0,2208][1080,2340]", look())
+        assertEquals("[368,349][1067,547]", screen.bubble()!!.toShortString())
     }
 
     /** Words, line and number turn red, and the number grows. */
@@ -172,7 +172,7 @@ class EditBioTest : EditPageTest("Bio") {
     fun turnsRedWhenItIsTooLong() {
         screen.open("Bio")
         screen.type(BIO, "abcd ".repeat(40))
-        assertEquals("label [55,203][370,228] field [55,228][1025,410] number [859,455][1023,490] button [0,2208][1080,2340]", look())
+        assertEquals("label [55,203][370,228] field [55,228][1025,411] number [859,456][1023,491] button [0,2208][1080,2340]", look())
         assertEquals("FB284C", screen.color(500, screen.fieldPlace(BIO).bottom - 20))
     }
 
@@ -195,7 +195,7 @@ class EditBioTest : EditPageTest("Bio") {
     @Config(qualifiers = "ar-ldrtl-$EDIT_PHONE")
     fun isTurnedAroundFromRightToLeft() {
         screen.open("Bio")
-        assertEquals("label [55,203][370,228] field [55,228][1025,425] number [57,466][115,493] button [0,2208][1080,2340]", look())
+        assertEquals("label [55,203][370,228] field [55,228][1025,411] number [57,452][115,479] button [0,2208][1080,2340]", look())
     }
 
     /** The label above the field, the field with its line, the number below it, and the button. */
