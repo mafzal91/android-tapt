@@ -187,6 +187,16 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun twoQuickTapsOnLogOutLogOutOnce() {
+        open()
+        val row = row("Log Out")
+        tapQuickly(row, row)
+        assertEquals(PreLoginActivity::class.java.name, shadowOf(activity).nextStartedActivity.component!!.className)
+        assertNull(shadowOf(activity).nextStartedActivity)
+        assertFalse(preferences.getBoolean("isLoggedIn", true))
+    }
+
+    @Test
     fun twoQuickTapsOpenOneScreen() {
         open()
         tapQuickly(row("Change email"), row("Change email"))
@@ -528,10 +538,9 @@ class SettingsScreenTest {
         settle()
     }
 
-    /** Every row and heading, in their order. Log Out is still an Android view in a box without words. */
-    private fun rows(): List<Pair<String, SemanticsNode>> = list().fetchSemanticsNode().children
-        .map { it.words().ifEmpty { if (it.config.contains(SemanticsActions.OnClick)) "Log Out" else "" } to it }
-        .filter { it.first.isNotEmpty() }
+    /** Every row and heading, in their order. */
+    private fun rows(): List<Pair<String, SemanticsNode>> =
+        list().fetchSemanticsNode().children.map { it.words() to it }.filter { it.first.isNotEmpty() }
 
     private fun all(): List<String> = rows().map { it.first }
 
@@ -541,12 +550,7 @@ class SettingsScreenTest {
 
     private fun place(name: String) = rows().single { it.first == name }.second.place()
 
-    private fun text(name: String): Rect {
-        if (name != "Log Out") return rule.onNodeWithText(name, useUnmergedTree = true).fetchSemanticsNode().place()
-        val view = views().first { it is TextView && it.text.toString() == name }
-        val at = IntArray(2).also { view.getLocationInWindow(it) }
-        return Rect(at[0], at[1], at[0] + view.width, at[1] + view.height)
-    }
+    private fun text(name: String) = rule.onNodeWithText(name, useUnmergedTree = true).fetchSemanticsNode().place()
 
     private fun views(parent: View = activity.window.decorView): List<View> =
         listOf(parent) + if (parent is ViewGroup) (0 until parent.childCount).flatMap { views(parent.getChildAt(it)) } else emptyList()
