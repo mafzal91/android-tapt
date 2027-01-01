@@ -129,11 +129,10 @@ class UpdatesFragment : BaseFragment() {
             .observeOn(AndroidSchedulers.mainThread())
             .subscribe { countMessages(it.hasNewMessage()) }
 
-        if (fragmentState == FragmentState.NEEDS_UPDATING || isOutdated()) {
+        // An empty list can also be one whose answer came after the page was left
+        if (fragmentState == FragmentState.NEEDS_UPDATING || list.all.isEmpty() || isOutdated()) {
             wheel?.run { post { isRefreshing = true } }
             load()
-        } else if (list.all.isEmpty()) {
-            isEmpty = true
         }
     }
 
