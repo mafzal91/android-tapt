@@ -465,6 +465,21 @@ class FindFriendsTest {
         assertEquals(emptyList<String>(), robot.words())
     }
 
+    /** As it has always been. */
+    @Test
+    fun afterASearchThatFailsTheSameWordIsNotSearchedAgain() {
+        server.answerTo("friends/search", 200, found(1))
+        server.answerTo("fullName=An", 0, "")
+        open()
+        search("An")
+        asked()
+        server.answerTo("fullName=An", 200, found(3))
+        robot.tapSearchKey()
+        robot.answers()
+        assertEquals(emptyList<String>(), asked())
+        assertEquals(people(1), robot.people())
+    }
+
     // The keyboard, the menu, coming and going
 
     @Test

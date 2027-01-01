@@ -305,6 +305,23 @@ class FriendsListTest {
         assertEquals(listOf("User 1", "User 2", "User 1", "User 2"), robot.people())
     }
 
+    /** As it has always been: both load, so everyone is there twice, and the next 25 are left out. */
+    @Test
+    fun twoQuickTapsAddEveryoneTwice() {
+        server.answerTo("activities", 0, "")
+        open("you")
+        server.sentTo("activities")
+        val late = server.lateAnswerTo("skip=0", 200, friends(1..25))
+        server.answerTo("skip=50", 200, friends(51..53))
+        repeat(2) { robot.tap(hiddenPlace()) }
+        late.countDown()
+        robot.answers()
+        assertEquals(2, server.sentTo("activities").size)
+        robot.scrollToTheEnd()
+        robot.answers()
+        assertEquals(listOf("{action[0]=follower, limit=25, owner=you, skip=50}"), server.sentTo("activities"))
+    }
+
     /** 100dp wide and high, 64dp below the bar, in the middle. */
     private fun hiddenPlace() = robot.barPlace().run {
         val dp = robot.main.resources.displayMetrics.density
