@@ -292,8 +292,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                     ((BaseTaptActivity) aContext).addFragmentOnTop(
                             ViewFullScreenFragment.newInstance(
                                     Uri.parse(mUrl),
-                                    type,
-                                    0
+                                    type
                             ),
                             "full_view"
                     );

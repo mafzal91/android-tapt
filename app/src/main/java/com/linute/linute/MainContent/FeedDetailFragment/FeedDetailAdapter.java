@@ -615,8 +615,7 @@ public class FeedDetailAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
                         activity.addFragmentOnTop(
                                 ViewFullScreenFragment.newInstance(
                                         Uri.parse(mImageUrl),
-                                        POST_TYPE_IMAGE,
-                                        0
+                                        POST_TYPE_IMAGE
                                 ),
                                 "full_view"
                         );
