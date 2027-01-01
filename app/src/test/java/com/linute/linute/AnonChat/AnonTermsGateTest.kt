@@ -62,7 +62,12 @@ class AnonTermsGateTest {
         val client = AnonChatClient(server.context)
         val gate = AnonTermsGate(client, this)
 
-        fun say(): Deferred<AnonAnswer<AnonMessage>> = async { gate.run { client.say(CHAT, AnonOutgoing("hi"), revealed = false) } }
+        /** Answers that came back. Counted on the thread of the test, unlike [calls], so none is lost. */
+        var answers = 0
+
+        fun say(): Deferred<AnonAnswer<AnonMessage>> = async {
+            gate.run { client.say(CHAT, AnonOutgoing("hi"), revealed = false).also { answers++ } }
+        }
 
         suspend fun shown(check: (State.Shown) -> Boolean = { true }) =
             gate.state.first { it is State.Shown && check(it) } as State.Shown
@@ -165,7 +170,7 @@ class AnonTermsGateTest {
         val one = say()
         val two = say()
         shown()
-        while (calls < 2) kotlinx.coroutines.delay(10)
+        while (answers < 2) kotlinx.coroutines.delay(10)
         gate.agree()
         assertTrue(one.await() is AnonAnswer.Ok)
         assertTrue(two.await() is AnonAnswer.Ok)
