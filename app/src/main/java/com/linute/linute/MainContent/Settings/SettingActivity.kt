@@ -1,6 +1,5 @@
 package com.linute.linute.MainContent.Settings
 
-import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
@@ -119,9 +118,9 @@ class SettingActivity : BaseSocketActivity() {
     @Suppress("DEPRECATION")
     private fun editProfile() = startActivityForResult(Intent(this, EditProfileInfoActivity::class.java), EDIT_PROFILE)
 
-    @SuppressLint("MissingSuperCall") // as before, so an answer for the chat gets lost
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data) // a picture that was picked in the chat
         if (requestCode == EDIT_PROFILE && resultCode == RESULT_OK) setUpdateNeeded(true)
     }
 

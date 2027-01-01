@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
+import android.net.Uri
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
@@ -21,15 +22,18 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.round
-import androidx.fragment.app.Fragment
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.linute.linute.API.FakeServer
 import com.linute.linute.BuildConfig
 import com.linute.linute.LoginAndSignup.CollegePickerActivity
 import com.linute.linute.LoginAndSignup.PreLoginActivity
+import com.linute.linute.MainContent.Chat.ChatFragment
 import com.linute.linute.Socket.TaptSocket
+import com.linute.linute.SquareCamera.CameraActivity
 import com.linute.linute.UtilsAndHelpers.WebViewActivity
+import java.util.Date
+import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -45,8 +49,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
-import java.util.Date
-import java.util.concurrent.TimeUnit
+import org.robolectric.util.ReflectionHelpers
 
 /** How the Settings look and where each row leads. AnonChatSettingsRowTest has the row that comes and goes. */
 @RunWith(AndroidJUnit4::class)
@@ -230,27 +233,23 @@ class SettingsScreenTest {
         assertEquals(Activity.RESULT_CANCELED, shadowOf(activity).resultCode)
     }
 
-    /** An old fault, kept for now: a picture that is picked in the chat over the settings never reaches it. */
+    /** And it doesn't count as a changed profile. */
     @Test
-    fun anAnswerForTheChatGetsLost() {
+    fun aPictureThatIsPickedInTheChatReachesIt() {
         open()
-        val chat = Asking()
-        activity.addFragmentOnTop(chat, "Chat")
-        settle()
+        tap(row("Talk to Us"))
+        val chat = chat()!!
+        val picture = Uri.parse("content://pictures/1")
         @Suppress("DEPRECATION")
-        chat.startActivityForResult(Intent("pick"), 5)
-        shadowOf(activity).receiveResult(shadowOf(activity).nextStartedActivity, Activity.RESULT_OK, null)
+        chat.startActivityForResult(Intent("pick"), ReflectionHelpers.getStaticField(ChatFragment::class.java, "ATTACH_PHOTO_OR_IMAGE"))
+        shadowOf(activity).receiveResult(
+            shadowOf(activity).nextStartedActivity, Activity.RESULT_OK,
+            Intent().putExtra("type", CameraActivity.IMAGE).putExtra("image", picture).putExtra("title", "Hi"),
+        )
         settle()
-        assertEquals(0, chat.answers)
-    }
-
-    class Asking : Fragment() {
-        var answers = 0
-
-        @Deprecated("Deprecated in Java")
-        override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-            answers++
-        }
+        assertEquals(picture, ReflectionHelpers.getField(chat, "mImageUri"))
+        assertEquals("Hi", ReflectionHelpers.getField(chat, "mMessageText"))
+        assertEquals(Activity.RESULT_CANCELED, shadowOf(activity).resultCode)
     }
 
     private fun editProfile(result: Int) {
