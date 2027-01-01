@@ -1,6 +1,7 @@
 package com.linute.linute.MainContent.UpdateFragment
 
 import android.graphics.Color
+import android.view.View
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.linute.linute.API.FakeServer
 import com.linute.linute.MainContent.Chat.RoomsActivityFragment
@@ -12,6 +13,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -162,6 +164,55 @@ class UpdatesPageTest : UpdatesTest() {
         open()
         val lines = (row("Name a").height() - row("Name b").height()) / (activity.resources.displayMetrics.density * 14)
         assertEquals("three lines, not one", 2, lines.toInt())
+    }
+
+    /** As it has always been. */
+    @Test
+    fun aLongNamePushesTheTimeOut() {
+        openWithALongName("Bartholomew Montgomery-Featherstonehaugh")
+        assertNotEquals(endOfTheLine(SHORT), endOfTheLine(LONG))
+    }
+
+    @Test
+    fun withTheLargestFontANameOf22LettersDoes() {
+        RuntimeEnvironment.setQualifiers("w320dp-h640dp-port-night-hdpi")
+        RuntimeEnvironment.setFontScale(2f)
+        openWithALongName("Maximiliana Montgomery")
+        assertNotEquals(endOfTheLine(SHORT), endOfTheLine(LONG))
+    }
+
+    @Test
+    @Config(qualifiers = "ar-ldrtl-w393dp-h851dp-port-440dpi")
+    fun inArabicItDoesSoOnTheOtherSide() {
+        openWithALongName("Bartholomew Montgomery-Featherstonehaugh")
+        assertNotEquals(endOfTheLine(SHORT), endOfTheLine(LONG))
+    }
+
+    /** Both are from the same time. */
+    private fun openWithALongName(name: String) {
+        entries += entry(SHORT, isRead = true)
+        entries += entry(LONG, isRead = true).apply { getJSONObject("user").put("fullName", name) }
+        longName = name
+        open()
+    }
+
+    private var longName = ""
+
+    private fun lineOf(id: String) = line(if (id == LONG) longName else "Name $id")
+
+    /** From where the time of the short name begins up to the picture, on the line of the name. */
+    private fun endOfTheLine(id: String): List<Int> {
+        val isLtr = activity.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_LTR
+        val screen = robot.draw()
+        val short = lineOf(SHORT)
+        val end = if (isLtr) short.place.right - dp(72) else short.place.left + dp(72)
+        val afterTheName = if (isLtr) short.namePlace.right until end else short.namePlace.left - 1 downTo end
+        val paper = screen.getPixel(short.place.left + 1, short.place.top + 1)
+        val isInk = { x: Int -> (short.namePlace.top until short.namePlace.bottom).any { screen.getPixel(x, it) != paper } }
+        val start = afterTheName.first(isInk)
+        val columns = if (isLtr) start until end else end..start
+        val top = lineOf(id).namePlace.top
+        return (0 until short.namePlace.height()).flatMap { y -> columns.map { screen.getPixel(it, top + y) } }
     }
 
     @Test
@@ -422,6 +473,42 @@ class UpdatesPageTest : UpdatesTest() {
     @Test
     fun leavingBeforeTheListIsThereLeavesItEmpty() {
         entries += entry("a", isRead = true)
+        leaveBeforeTheListIsThere().countDown()
+        settle()
+        activity.addActivityFragment()
+        settle()
+        assertEquals(1, lists())
+        assertTrue(isEmptyPage())
+    }
+
+    @Test
+    fun comingBackBeforeTheListIsThereSaysThatThereIsNone() {
+        entries += entry("a", isRead = true)
+        val late = leaveBeforeTheListIsThere()
+        activity.addActivityFragment()
+        robot.settle()
+        assertTrue(isEmptyPage())
+        late.countDown()
+        settle()
+        assertEquals(listOf("OLDER", "Name a"), rows())
+        assertFalse(isEmptyPage())
+        assertEquals(1, lists())
+    }
+
+    @Test
+    fun withoutUpdatesItSaysSoAgainTheNextTime() {
+        open()
+        assertTrue(isEmptyPage())
+        back()
+        activity.addActivityFragment()
+        settle()
+        assertTrue(isEmptyPage())
+        assertFalse(isRefreshing())
+        assertEquals(1, lists())
+    }
+
+    /** The server answers once this is counted down. */
+    private fun leaveBeforeTheListIsThere(): CountDownLatch {
         start()
         val late = CountDownLatch(1)
         listWait = late
@@ -429,12 +516,7 @@ class UpdatesPageTest : UpdatesTest() {
         robot.settle()
         activity.onBackPressedDispatcher.onBackPressed()
         robot.settle()
-        late.countDown()
-        settle()
-        activity.addActivityFragment()
-        settle()
-        assertEquals(1, lists())
-        assertTrue(isEmptyPage())
+        return late
     }
 
     // Around the list
@@ -486,5 +568,10 @@ class UpdatesPageTest : UpdatesTest() {
         arrive(entry("a"))
         assertFalse(isEmptyPage())
         assertEquals(listOf("RECENT", "Name a"), rows())
+    }
+
+    private companion object {
+        const val SHORT = "a"
+        const val LONG = "b"
     }
 }
