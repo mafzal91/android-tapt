@@ -375,6 +375,9 @@ class FindFriendsTest {
     fun withoutAConnectionMoreComeWithReload() = failsToLoadMore(0, "", PeopleRobot.NO_CONNECTION)
 
     @Test
+    fun afterHalfAnAnswerMoreComeWithReload() = failsToLoadMore(FakeServer.BREAKS_OFF, "", PeopleRobot.NO_CONNECTION)
+
+    @Test
     fun afterAServerErrorMoreComeWithReload() = failsToLoadMore(500, "{}", PeopleRobot.SERVER_ERROR)
 
     @Test
@@ -433,6 +436,9 @@ class FindFriendsTest {
 
     @Test
     fun withoutAConnectionReloadTriesAgain() = reloads(0, "", PeopleRobot.NO_CONNECTION)
+
+    @Test
+    fun afterHalfAnAnswerReloadTriesAgain() = reloads(FakeServer.BREAKS_OFF, "", PeopleRobot.NO_CONNECTION)
 
     @Test
     fun afterAServerErrorReloadTriesAgain() = reloads(500, "{}", PeopleRobot.SERVER_ERROR)
@@ -528,6 +534,28 @@ class FindFriendsTest {
         assertEquals(1, asked().size)
         assertEquals(people(1, 2), robot.people())
         assertNull(robot.wheel())
+    }
+
+    @Test
+    fun nobodyIsAddedBelowTheResultsOfAClearedSearch() {
+        server.answerTo("friends/search", 0, "")
+        open()
+        server.answerTo("fullName=An", 200, found(1..25, isLast = false))
+        search("An")
+        robot.clear()
+        robot.answers()
+        asked()
+        server.answerTo("friends/search", 200, found(1..25))
+        robot.scrollToTheEnd()
+        robot.answers()
+        robot.scrollToTheEnd()
+        assertEquals(emptyList<String>(), asked())
+        assertEquals(people(25).single(), robot.people().last())
+        assertFalse(robot.hasSmallWheel())
+        // The first list can still be asked for
+        robot.tapSearchKey()
+        robot.answers()
+        assertEquals(1, asked().size)
     }
 
     @Test

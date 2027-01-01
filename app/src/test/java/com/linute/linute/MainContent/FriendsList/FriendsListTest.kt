@@ -188,6 +188,9 @@ class FriendsListTest {
     fun withoutAConnectionMoreComeWithReload() = failsToLoadMore(0, "", PeopleRobot.NO_CONNECTION)
 
     @Test
+    fun afterHalfAnAnswerMoreComeWithReload() = failsToLoadMore(FakeServer.BREAKS_OFF, "", PeopleRobot.NO_CONNECTION)
+
+    @Test
     fun afterAServerErrorMoreComeWithReload() = failsToLoadMore(500, "{}", PeopleRobot.SERVER_ERROR)
 
     @Test
@@ -271,6 +274,9 @@ class FriendsListTest {
 
     @Test
     fun withoutAConnectionReloadTriesAgain() = reloads(0, "", PeopleRobot.NO_CONNECTION)
+
+    @Test
+    fun afterHalfAnAnswerReloadTriesAgain() = reloads(FakeServer.BREAKS_OFF, "", PeopleRobot.NO_CONNECTION)
 
     @Test
     fun afterAServerErrorReloadTriesAgain() = reloads(500, "{}", toast = null)

@@ -333,7 +333,11 @@ class UpdatesFragment : BaseFragment() {
             }
 
             override fun onResponse(call: Call, response: Response) {
-                val answer = read(response)
+                val answer = try {
+                    read(response)
+                } catch (e: IOException) {
+                    return onFailure(call, e) // lost in the middle
+                }
                 if (answer == null) {
                     stopWheel(Utils::showServerErrorToast)
                 } else activity?.let {
@@ -371,7 +375,11 @@ class UpdatesFragment : BaseFragment() {
             }
 
             override fun onResponse(call: Call, response: Response) {
-                val answer = read(response)
+                val answer = try {
+                    read(response)
+                } catch (e: IOException) {
+                    return onFailure(call, e) // lost in the middle
+                }
                 if (answer == null) {
                     tell(Utils::showServerErrorToast)
                 } else activity?.let {
@@ -389,7 +397,11 @@ class UpdatesFragment : BaseFragment() {
 
     private class Answer(val updates: List<Update>, val skip: Int)
 
-    /** Null when it is an error. */
+    /**
+     * Null when it is an error.
+     *
+     * @throws IOException when the connection is lost in the middle
+     */
     private fun read(response: Response): Answer? {
         val body = response.body.string()
         if (!response.isSuccessful) {

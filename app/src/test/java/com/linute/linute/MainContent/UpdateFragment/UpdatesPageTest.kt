@@ -2,6 +2,7 @@ package com.linute.linute.MainContent.UpdateFragment
 
 import android.graphics.Color
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.linute.linute.API.FakeServer
 import com.linute.linute.MainContent.Chat.RoomsActivityFragment
 import com.linute.linute.MainContent.FindFriends.FindFriendsChoiceFragment
 import com.linute.linute.MainContent.TaptUser.TaptUserProfileFragment
@@ -213,6 +214,9 @@ class UpdatesPageTest : UpdatesTest() {
     fun withoutAConnectionMoreLoadsTheNextTime() = failsToLoadMore(0, R.string.bad_connection_text)
 
     @Test
+    fun afterHalfAnAnswerMoreLoadsTheNextTime() = failsToLoadMore(FakeServer.BREAKS_OFF, R.string.bad_connection_text)
+
+    @Test
     fun afterAnErrorMoreLoadsTheNextTime() = failsToLoadMore(500, R.string.error_communicating_server)
 
     private fun failsToLoadMore(failure: Int, text: Int) {
@@ -313,7 +317,8 @@ class UpdatesPageTest : UpdatesTest() {
     fun whenPullingFailsTheListStays() {
         fill(3)
         open()
-        for ((failure, text) in listOf(0 to R.string.bad_connection_text, 500 to R.string.error_communicating_server)) {
+        val lost = R.string.bad_connection_text
+        for ((failure, text) in listOf(0 to lost, FakeServer.BREAKS_OFF to lost, 500 to R.string.error_communicating_server)) {
             code = failure
             pull()
             assertEquals(activity.getString(text), ShadowToast.getTextOfLatestToast())

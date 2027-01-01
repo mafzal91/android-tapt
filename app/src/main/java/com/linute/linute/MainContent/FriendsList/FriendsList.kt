@@ -110,7 +110,11 @@ internal class FriendsList(
             override fun onFailure(call: Call, e: IOException) = fail(Problem.NO_CONNECTION)
 
             override fun onResponse(call: Call, response: Response) {
-                val answer = response.body.string()
+                val answer = try {
+                    response.body.string()
+                } catch (e: IOException) {
+                    return onFailure(call, e) // lost in the middle
+                }
                 if (!response.isSuccessful) {
                     Log.e("FriendsList", answer)
                     return fail(Problem.SERVER)

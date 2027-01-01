@@ -121,12 +121,12 @@ internal class FriendSearch(private val filters: Map<String, String>, private va
         if (name == lastName && !isMore) return
         call?.cancel()
         lastName = name
+        if (!isMore) hasMore = false // the list on the screen is not the one that is searched
 
         if (name.isNotBlank() || isMore) {
             if (!isMore) {
                 skip = 0
                 limit = first?.limit ?: 0
-                hasMore = false // the list on the screen is not the one that is searched
             }
             call = send(screen, isMore) { show(it, isMore) }
             return
@@ -156,7 +156,11 @@ internal class FriendSearch(private val filters: Map<String, String>, private va
             }
 
             override fun onResponse(call: Call, response: Response) {
-                val body = response.body.string()
+                val body = try {
+                    response.body.string()
+                } catch (e: IOException) {
+                    return onFailure(call, e) // lost in the middle
+                }
                 if (!response.isSuccessful) {
                     Log.d("FriendSearch", body)
                     fail(Utils::showServerErrorToast)
