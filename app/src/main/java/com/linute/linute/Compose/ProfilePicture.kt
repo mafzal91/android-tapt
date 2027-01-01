@@ -23,7 +23,16 @@ import com.linute.linute.UtilsAndHelpers.Utils
  * @param name how the server calls the picture
  */
 @Composable
-fun ProfilePicture(name: String?, modifier: Modifier = Modifier) {
+fun ProfilePicture(name: String?, modifier: Modifier = Modifier) = Face(Utils.getImageUrlOfUser(name), modifier)
+
+/** The same for someone who stays anonymous. The name is of one of our own pictures. */
+@Composable
+fun AnonymousPicture(name: String?, modifier: Modifier = Modifier) =
+    Face(if (name.isNullOrEmpty()) R.drawable.profile_picture_placeholder else Utils.getAnonImageUrl(name), modifier)
+
+/** @param picture an address, or a picture of the app */
+@Composable
+private fun Face(picture: Any, modifier: Modifier) {
     val context = LocalContext.current
     val pictures = remember(context) { Glide.with(context) }
     // Changes when I change my own picture
@@ -36,7 +45,7 @@ fun ProfilePicture(name: String?, modifier: Modifier = Modifier) {
         onReset = {}, // a list uses the view again for someone else
         onRelease = { pictures.clear(it) },
         update = {
-            pictures.load(Utils.getImageUrlOfUser(name))
+            pictures.load(picture)
                 .dontAnimate()
                 .placeholder(R.drawable.image_loading_background)
                 .signature(ObjectKey(version))

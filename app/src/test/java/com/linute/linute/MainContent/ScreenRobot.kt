@@ -179,15 +179,15 @@ open class ScreenRobot(private val isDone: () -> Boolean) : ExternalResource() {
 
     // What is made with Compose
 
-    protected fun nodes(): List<SemanticsNode> = views().filter { it is ViewRootForTest }
+    fun nodes(): List<SemanticsNode> = views().filter { it is ViewRootForTest }
         .flatMap { (it as ViewRootForTest).semanticsOwner.getAllSemanticsNodes(mergingEnabled = true) }
 
-    protected fun SemanticsNode.place(): Rect {
+    fun SemanticsNode.place(): Rect {
         val at = positionInWindow.round()
         return Rect(at.x, at.y, at.x + size.width, at.y + size.height)
     }
 
-    protected fun SemanticsNode.role() = config.getOrNull(SemanticsProperties.Role)
+    fun SemanticsNode.role() = config.getOrNull(SemanticsProperties.Role)
 
-    protected fun SemanticsNode.text() = config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString { it.text }
+    fun SemanticsNode.text() = config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString { it.text }
 }

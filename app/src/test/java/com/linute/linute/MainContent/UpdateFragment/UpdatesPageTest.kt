@@ -250,6 +250,24 @@ class UpdatesPageTest : UpdatesTest() {
         assertEquals(listOf("RECENT", "Name 60", "Name 10", "OLDER", "Name 59"), rows().take(5))
     }
 
+    /** What is unread on an older page goes to the top. */
+    @Test
+    fun theListKeepsItsPlaceWhenMoreIsAddedAbove() {
+        fill(60)
+        entries[9].put("isRead", false)
+        entries[59].put("isRead", false)
+        open()
+        val late = CountDownLatch(1)
+        listWait = late
+        scrollOnly(99_999)
+        val before = rows().first()
+        val place = row(before)
+        late.countDown()
+        settle()
+        assertEquals(before, rows().first())
+        assertEquals(place, row(before))
+    }
+
     // Pulled down
 
     @Test
@@ -261,6 +279,18 @@ class UpdatesPageTest : UpdatesTest() {
         assertEquals(listOf("RECENT", "Name new", "OLDER", "Name 3", "Name 2", "Name 1"), rows())
         assertEquals(2, lists())
         assertFalse(isRefreshing())
+    }
+
+    @Test
+    fun aPullOfNinetyIsEnough() {
+        fill(3)
+        open()
+        drag(dp(80))
+        settle()
+        assertEquals(1, lists())
+        drag(dp(90))
+        settle()
+        assertEquals(2, lists())
     }
 
     @Test
@@ -333,6 +363,23 @@ class UpdatesPageTest : UpdatesTest() {
         drag(dp(100))
         assertEquals("before the top of the list", 0, bar().top)
         assertFalse("Name 40" in rows())
+    }
+
+    @Test
+    fun aShortListAndAnEmptyOneBringTheBarBackToo() {
+        for (count in listOf(3, 0)) {
+            entries.clear()
+            fill(count)
+            open()
+            drag(-dp(200))
+            assertEquals("$count", -bar().height(), bar().top)
+            drag(dp(60))
+            assertEquals("$count", 0, bar().top)
+            assertFalse(isRefreshing())
+            assertEquals("$count", 1, lists())
+            robot.close()
+            requests.clear()
+        }
     }
 
     @Test
