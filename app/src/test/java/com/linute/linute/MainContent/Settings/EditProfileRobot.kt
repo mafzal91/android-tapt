@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
+import android.os.Bundle
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
@@ -24,7 +25,9 @@ import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
 import com.linute.linute.API.FakeServer
 import com.linute.linute.Socket.TaptSocket
 import org.junit.Assert.assertTrue
@@ -78,6 +81,18 @@ class EditProfileRobot : ExternalResource() {
 
     fun back() {
         activity.onBackPressedDispatcher.onBackPressed()
+        settle()
+    }
+
+    /** As when another app is opened: Android saves the state of the screen. */
+    fun leave() {
+        scenario!!.moveToState(Lifecycle.State.CREATED)
+        InstrumentationRegistry.getInstrumentation().callActivityOnSaveInstanceState(activity, Bundle())
+        settle()
+    }
+
+    fun comeBack() {
+        scenario!!.moveToState(Lifecycle.State.RESUMED)
         settle()
     }
 

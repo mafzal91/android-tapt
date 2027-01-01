@@ -49,6 +49,7 @@ abstract class EditProfilePage(private val title: String, private val isShownEls
         private set
 
     private var isSaving by mutableStateOf(false)
+    private var closesOnResume = false
 
     @Composable
     protected abstract fun Page(isSaving: Boolean)
@@ -85,7 +86,8 @@ abstract class EditProfilePage(private val title: String, private val isShownEls
                 finish {
                     Utils.showSavedToast(it)
                     if (isShownElsewhere) it.setMainActivityNeedsToUpdate(true)
-                    fragmentManager.popBackStack()
+                    if (isResumed) fragmentManager.popBackStack()
+                    else closesOnResume = true // going back now would crash
                 }
             }
         })
@@ -97,6 +99,14 @@ abstract class EditProfilePage(private val title: String, private val isShownEls
             val screen = screen ?: return@runOnUiThread
             isSaving = false
             then(screen)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (closesOnResume) {
+            closesOnResume = false
+            fragmentManager.popBackStack()
         }
     }
 

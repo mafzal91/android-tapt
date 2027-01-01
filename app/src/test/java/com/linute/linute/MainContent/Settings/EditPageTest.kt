@@ -73,6 +73,27 @@ abstract class EditPageTest(private val page: String) {
         server.assertNothingMore()
     }
 
+    /** Android has saved the state of the page by then, and nothing on it may change. */
+    @Test
+    fun anAnswerInTheBackgroundClosesThePageLater() {
+        val arrives = server.lateAnswer(200, answer)
+        screen.open(page)
+        change()
+        screen.save()
+        screen.leave()
+        arrives.countDown()
+        screen.waitFor { screen.toast() == "Saved" }
+        screen.comeBack()
+        assertEquals("Edit Profile", screen.title())
+        assertEquals(noteAfter, screen.note(page))
+        assertEquals(if (isTold) Activity.RESULT_OK else Activity.RESULT_CANCELED, screen.result())
+        // Only this page, and only once
+        screen.leave()
+        screen.comeBack()
+        assertEquals("Edit Profile", screen.title())
+        assertFalse(screen.activity.isFinishing)
+    }
+
     @Test
     fun withoutAConnection() = staysAndCanBeSavedAgain(0, "", R.string.bad_connection_text)
 
