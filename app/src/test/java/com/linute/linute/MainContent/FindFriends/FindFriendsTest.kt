@@ -320,10 +320,10 @@ class FindFriendsTest {
     }
 
     @Test
-    fun theKeyboardIsForNames() {
+    fun theKeyboardHasASearchKey() {
         server.answerTo("friends/search", 200, found(1))
         open()
-        assertEquals("61 3", robot.keyboardKind())
+        assertEquals("1 3", robot.keyboardKind())
     }
 
     // More of them
@@ -557,6 +557,53 @@ class FindFriendsTest {
         robot.clear()
         robot.answers()
         assertEquals(people(1), robot.people())
+    }
+
+    @Test
+    fun moreOfTheSameNameComesAfterAProfile() {
+        server.answerTo("friends/search", 200, found(1))
+        server.answerTo("fullName=An", 200, found(1..25, isLast = false))
+        open()
+        search("An")
+        robot.tap(robot.row("Jo Number 1"))
+        robot.answers()
+        robot.back()
+        robot.answers()
+        asked()
+        server.answerTo("skip=25", 200, found(26))
+        robot.scrollToTheEnd()
+        robot.answers()
+        assertEquals(listOf("{filters={fullName=An}, limit=30, skip=25}"), asked())
+        robot.scrollToTheEnd()
+        assertEquals(people(26).single(), robot.people().last())
+    }
+
+    @Test
+    fun aTapInTheFieldKeepsTheSearch() {
+        server.answerTo("friends/search", 200, found(1))
+        open()
+        val late = server.lateAnswerTo("fullName=An", 200, found(3))
+        robot.type("An")
+        pass(310)
+        robot.tap(robot.searchPlace().apply { right = left + 20 }) // before the first letter
+        late.countDown()
+        robot.answers()
+        assertEquals(people(3), robot.people())
+    }
+
+    @Test
+    fun theEndOfTheOldListLoadsNothingWhileASearchRuns() {
+        server.answerTo("friends/search", 200, found(1..25, isLast = false))
+        open()
+        asked()
+        val late = server.lateAnswerTo("fullName=An", 200, found(30, 31))
+        robot.type("An")
+        pass(310)
+        robot.scrollToTheEnd()
+        late.countDown()
+        robot.answers()
+        assertEquals(people(30, 31), robot.people())
+        assertEquals(listOf("{filters={fullName=An}, limit=30, skip=0}"), asked())
     }
 
     @Test

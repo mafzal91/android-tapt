@@ -13,11 +13,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
-import android.widget.EditText
-import android.widget.ImageView
 import android.widget.ProgressBar
-import android.widget.TextView
-import androidx.appcompat.widget.Toolbar
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -30,11 +26,8 @@ import androidx.compose.ui.unit.round
 import androidx.core.content.ContextCompat
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.fragment.app.Fragment
-import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ApplicationProvider
-import androidx.viewpager.widget.ViewPager
 import androidx.work.testing.WorkManagerTestInitHelper
-import com.google.android.material.tabs.TabLayout
 import com.linute.linute.API.FakeServer
 import com.linute.linute.R
 import com.linute.linute.Socket.TaptSocket
@@ -52,10 +45,7 @@ import org.robolectric.shadows.ShadowToast
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
-/**
- * Opens a page with lists of people in the main screen, and finds, reads and taps what is on it. Find
- * Friends still has the old views, the friends list is made with Compose.
- */
+/** Opens a page with lists of people in the main screen, and finds, reads and taps what is on it. */
 class PeopleRobot(private val server: FakeServer, private val pictures: FakePictures) : ExternalResource() {
 
     private lateinit var controller: ActivityController<MainActivity>
@@ -77,7 +67,7 @@ class PeopleRobot(private val server: FakeServer, private val pictures: FakePict
             .putString("collegeId", "campus").putString("collegeName", "College").commit()
         WorkManagerTestInitHelper.initializeTestWorkManager(ApplicationProvider.getApplicationContext<Context>())
         TaptSocket.clear()
-        show(Robolectric.buildActivity(MainActivity::class.java).setup())
+        show(Robolectric.buildActivity(MainActivity::class.java).setup().windowFocusChanged(true))
         ShadowToast.reset()
         pictures.asked.clear()
     }
@@ -243,13 +233,13 @@ class PeopleRobot(private val server: FakeServer, private val pictures: FakePict
 
     private fun arrow() = nodes().first { it.role() == Role.Button }
 
-    fun barPlace() = if (isCompose()) arrow().place().run { Rect(0, top, main.window.decorView.width, bottom) } else oldBar().place()
+    fun barPlace() = arrow().place().run { Rect(0, top, main.window.decorView.width, bottom) }
 
-    fun title() = if (isCompose()) nodes().first { it.text().isNotEmpty() && barPlace().contains(it.place()) }.text() else oldBar().title.toString()
+    fun title() = nodes().first { it.text().isNotEmpty() && barPlace().contains(it.place()) }.text()
 
     fun tapNavigation() = tap(navigation())
 
-    private fun navigation() = if (isCompose()) arrow().place() else oldNavigation().place()
+    private fun navigation() = arrow().place()
 
     /** "back", "menu" or "menu with a dot". */
     fun navigationIcon() = icon(
@@ -262,18 +252,17 @@ class PeopleRobot(private val server: FakeServer, private val pictures: FakePict
     private fun tabs() = nodes().filter { it.role() == Role.Tab }
 
     /** Their names, with a star at the one that is open. */
-    fun tabNames(): List<String> =
-        if (isCompose()) tabs().map { it.text() + if (it.config[SemanticsProperties.Selected]) "*" else "" } else oldTabNames()
+    fun tabNames(): List<String> = tabs().map { it.text() + if (it.config[SemanticsProperties.Selected]) "*" else "" }
 
-    fun tapTab(name: String) = tap(if (isCompose()) tabs().first { it.text() == name }.place() else oldTab(name))
+    fun tapTab(name: String) = tap(tabs().first { it.text() == name }.place())
 
     // The search
 
-    private fun field() = views().first { it is EditText } as EditText
+    private fun field() = nodes().first { SemanticsProperties.EditableText in it.config }
 
     fun searchPlace() = field().place()
 
-    fun searchText() = field().text.toString()
+    fun searchText() = field().config[SemanticsProperties.EditableText].text
 
     fun type(text: String) {
         connection().commitText(text, 1)
@@ -291,13 +280,13 @@ class PeopleRobot(private val server: FakeServer, private val pictures: FakePict
     }
 
     private fun connection(): InputConnection {
-        if (!field().hasFocus()) tap(searchPlace())
+        if (field().config.getOrNull(SemanticsProperties.Focused) != true) tap(searchPlace())
         return main.window.decorView.findFocus()!!.onCreateInputConnection(EditorInfo())!!
     }
 
     /** What the keyboard is told: which keys it shows, and what its last key does. */
     fun keyboardKind(): String {
-        if (!field().hasFocus()) tap(searchPlace())
+        if (field().config.getOrNull(SemanticsProperties.Focused) != true) tap(searchPlace())
         val info = EditorInfo()
         main.window.decorView.findFocus()!!.onCreateInputConnection(info)
         return "%X %X".format(info.inputType, info.imeOptions and EditorInfo.IME_MASK_ACTION)
@@ -311,25 +300,29 @@ class PeopleRobot(private val server: FakeServer, private val pictures: FakePict
         .sortedBy { it.place().top }
 
     /** The words of each row that is on the screen. */
-    fun people(): List<String> = if (isCompose()) rows().map { it.text() } else oldPeople()
+    fun people(): List<String> = rows().map { it.text() }
 
-    fun row(person: String) = if (isCompose()) rows().first { it.text() == person }.place() else oldRow(person).place()
+    private fun rowOf(person: String) = rows().first { it.config[SemanticsProperties.Text].first().text == person }
+
+    fun row(person: String) = rowOf(person).place()
 
     fun picture(person: String) = row(person).let { row ->
         views().filter { it is RoundImageView }.map { it.place() }.first { row.contains(it) }
     }
 
     /** "add" or "message". */
-    fun button(person: String) = icon(oldButton(person), "add" to R.drawable.add_friend, "message" to R.drawable.message_friend)
+    fun button(person: String) = icon(buttonPlace(person), "add" to R.drawable.add_friend, "message" to R.drawable.message_friend)
 
-    fun tapButton(person: String) = tap(oldButton(person))
+    fun tapButton(person: String) = tap(buttonPlace(person))
+
+    private fun buttonPlace(person: String) = rowOf(person).children.single { SemanticsActions.OnClick in it.config }.place()
 
     fun scrollToTheEnd() = repeat(3) { scroll(99_999) }
 
     fun scrollToTheTop() = scroll(-99_999)
 
     private fun scroll(y: Int) {
-        if (isCompose()) list().config[SemanticsActions.ScrollBy].action!!(0f, y.toFloat()) else recycler().scrollBy(0, y)
+        list().config[SemanticsActions.ScrollBy].action!!(0f, y.toFloat())
         settle()
     }
 
@@ -344,55 +337,16 @@ class PeopleRobot(private val server: FakeServer, private val pictures: FakePict
     fun wheel() = wheels().firstOrNull { !it.isSmall() }
 
     /** The button below the last person. */
-    fun reload() = if (isCompose()) nodes().firstOrNull { it.text() == "Reload" }?.place() else oldReload()
+    fun reload() = nodes().firstOrNull { it.text() == "Reload" }?.place()
 
     private fun notes() = list().run {
-        nodes().filter { it.text().isNotEmpty() && it.place().top >= place().top && isInSight(it.place()) && it !in children }
+        nodes().filter { it.text().isNotEmpty() && it.place().top >= place().top && isInSight(it.place()) && children.none { row -> row.id == it.id } }
     }
 
     /** What else is written on the page. */
-    fun words(): List<String> = if (isCompose()) notes().map { it.text() } else oldNotes().map { it.text.toString().trim() }
+    fun words(): List<String> = notes().map { it.text() }
 
-    fun tapWords(text: String) =
-        tap(if (isCompose()) notes().first { it.text() == text }.place() else oldNotes().first { it.text.toString() == text }.place())
-
-    // The old views
-
-    private fun oldBar() = views().first { it is Toolbar } as Toolbar
-
-    private fun oldNavigation() = views(oldBar()).first { it is ImageView && it.isClickable }
-
-    private fun oldTabs() = views().firstOrNull { it is TabLayout && it.isShown } as TabLayout?
-
-    private fun oldTabNames(): List<String> = oldTabs()?.run {
-        (0 until tabCount).map { getTabAt(it)!!.run { "$text" + if (isSelected) "*" else "" } }
-    }.orEmpty()
-
-    private fun oldTab(name: String) = oldTabs()!!.run {
-        (0 until tabCount).map { getTabAt(it)!! }.first { it.text == name }.view.place()
-    }
-
-    private fun oldList(): View {
-        val pager = views().first { it is ViewPager } as ViewPager
-        return (0 until pager.childCount).map { pager.getChildAt(it) }.first { it.place().left == pager.place().left }
-    }
-
-    private fun recycler() = views(oldList()).first { it is RecyclerView } as RecyclerView
-
-    private fun oldRows() = (0 until recycler().childCount).map { recycler().getChildAt(it) }
-        .filter { row -> views(row).any { it is TextView && it !is Button && it.isShown } }
-
-    private fun words(view: View) = views(view).filter { it is TextView && it.isShown && it !is Button }.map { (it as TextView).text.toString() }
-
-    private fun oldPeople(): List<String> = oldRows().map { words(it).filter(String::isNotEmpty).joinToString() }
-
-    private fun oldRow(person: String) = oldRows().first { words(it).first() == person }
-
-    private fun oldButton(person: String) = views(oldRow(person)).last { it is ImageView }.place()
-
-    private fun oldReload() = views(recycler()).firstOrNull { it is Button && it.isShown }?.place()
-
-    private fun oldNotes() = views(oldList()).filter { it !in views(recycler()) && it is TextView && it.isShown }.map { it as TextView }
+    fun tapWords(text: String) = tap(notes().first { it.text() == text }.place())
 
     companion object {
         const val NO_CONNECTION = "Could not connect with server"
