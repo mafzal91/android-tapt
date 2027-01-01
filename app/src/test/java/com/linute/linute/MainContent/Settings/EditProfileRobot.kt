@@ -1,0 +1,229 @@
+package com.linute.linute.MainContent.Settings
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Rect
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputMethodManager
+import android.view.inspector.WindowInspector
+import android.widget.Button
+import android.widget.EditText
+import android.widget.ListView
+import android.widget.ProgressBar
+import android.widget.TextView
+import androidx.appcompat.widget.Toolbar
+import androidx.test.core.app.ActivityScenario
+import com.linute.linute.API.FakeServer
+import com.linute.linute.Socket.TaptSocket
+import org.junit.Assert.assertTrue
+import org.junit.rules.ExternalResource
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowLooper
+import org.robolectric.shadows.ShadowToast
+import java.util.concurrent.TimeUnit
+
+/** Opens Edit Profile and its pages, and finds, reads and taps what is on them. */
+class EditProfileRobot : ExternalResource() {
+
+    private var scenario: ActivityScenario<EditProfileInfoActivity>? = null
+    lateinit var activity: EditProfileInfoActivity
+        private set
+
+    override fun after() {
+        close()
+        TaptSocket.clear()
+    }
+
+    fun open() {
+        scenario = ActivityScenario.launch(EditProfileInfoActivity::class.java)
+        scenario!!.onActivity { activity = it }
+        settle()
+    }
+
+    /** From the list, with a tap on its row. */
+    fun open(page: String) {
+        open()
+        tap(row(page))
+        check(title() == page) { "$page did not open" }
+    }
+
+    fun makeAgain() {
+        scenario!!.recreate()
+        scenario!!.onActivity { activity = it }
+        settle()
+    }
+
+    fun close() {
+        scenario?.close()
+        scenario = null
+    }
+
+    fun back() {
+        activity.onBackPressedDispatcher.onBackPressed()
+        settle()
+    }
+
+    fun toast(): String? = ShadowToast.getTextOfLatestToast()
+
+    fun waitFor(what: () -> Boolean) {
+        val end = System.nanoTime() + 10_000_000_000
+        while (!what()) {
+            assertTrue("it never happened", System.nanoTime() < end)
+            Thread.sleep(5)
+            settle()
+        }
+    }
+
+    /** A finger on the middle of this place, a moment after the last one or it would be a double tap. */
+    fun tap(place: Rect) {
+        ShadowLooper.idleMainLooper(500, TimeUnit.MILLISECONDS)
+        val down = SystemClock.uptimeMillis()
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, place.exactCenterX(), place.exactCenterY(), 0)
+            activity.window.decorView.dispatchTouchEvent(event)
+            event.recycle()
+        }
+        settle()
+    }
+
+    fun result() = shadowOf(activity).resultCode
+
+    // What is drawn
+
+    fun draw(): Bitmap {
+        val view = activity.window.decorView
+        return Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
+    }
+
+    /** Where something else than white is drawn in this part of the screen. */
+    fun ink(part: Rect = Rect(0, toolbar().bottom, activity.window.decorView.width, activity.window.decorView.height)): Rect {
+        val drawn = draw()
+        val ink = Rect()
+        for (y in part.top until part.bottom) for (x in part.left until part.right) {
+            if (drawn.getPixel(x, y) != Color.WHITE) ink.union(x, y, x + 1, y + 1)
+        }
+        return ink
+    }
+
+    fun color(x: Int, y: Int) = "%06X".format(draw().getPixel(x, y) and 0xFFFFFF)
+
+    /** Where the window with the words under the red mark is, or null when there is none. */
+    fun bubble(): Rect? {
+        val view = WindowInspector.getGlobalWindowViews().firstOrNull { it !== activity.window.decorView && it.isShown }
+        val at = view?.layoutParams as? WindowManager.LayoutParams ?: return null
+        return Rect(at.x, at.y, at.x + view.width, at.y + view.height)
+    }
+
+    fun keyboard() = shadowOf(activity.getSystemService(InputMethodManager::class.java)).isSoftInputVisible
+
+    // The frame, which stays as it is
+
+    fun settle() = ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS)
+
+    fun views(parent: View = activity.window.decorView): List<View> =
+        listOf(parent) + if (parent is ViewGroup) (0 until parent.childCount).flatMap { views(parent.getChildAt(it)) } else emptyList()
+
+    fun View.place(): Rect {
+        val at = IntArray(2).also { getLocationInWindow(it) }
+        return Rect(at[0], at[1], at[0] + width, at[1] + height)
+    }
+
+    private fun bar() = views().first { it is Toolbar } as Toolbar
+
+    fun toolbar() = bar().place()
+
+    fun title() = bar().title.toString()
+
+    fun arrow() = views(bar()).first { it.isClickable }.place()
+
+    // The list
+
+    private fun list() = views().first { it is ListView } as ListView
+
+    private fun words(row: View) = views(row).filter { it is TextView && it.isShown }.map { (it as TextView).text.toString() }
+
+    private fun rowView(name: String) = (0 until list().childCount).map { list().getChildAt(it) }.first { words(it).firstOrNull() == name }
+
+    /** Where this row is, once it is in sight. */
+    fun row(name: String): Rect {
+        if ((0 until list().childCount).none { words(list().getChildAt(it)).firstOrNull() == name }) scrollToTheEnd()
+        return rowView(name).place()
+    }
+
+    /** The words under the name of a row. */
+    fun note(name: String) = words(rowView(name)).getOrNull(1)
+
+    /** Every heading, and every row with its words and its place. */
+    fun rows(): List<String> = (0 until list().childCount).map { list().getChildAt(it) }.map {
+        if (list().getPositionForView(it).let(list().adapter::isEnabled)) "${words(it)} ${it.place().top}-${it.place().bottom}"
+        else words(it).single()
+    }
+
+    fun scrollToTheEnd() {
+        list().setSelection(list().count - 1)
+        settle()
+    }
+
+    // The pages
+
+    private fun button() = views().firstOrNull { it is Button && it.isShown && it.text.toString() == "Save Changes" }
+
+    fun buttonPlace() = button()!!.place()
+
+    fun hasButton() = button() != null
+
+    fun save() = tap(buttonPlace())
+
+    private fun progress() = views().firstOrNull { it is ProgressBar && it.isShown }
+
+    fun progressPlace() = progress()?.place()
+
+    /** The field with this hint. */
+    private fun field(hint: String) = views().first { view ->
+        view is EditText && view.isShown && (view.hint ?: (view.parent.parent as? com.google.android.material.textfield.TextInputLayout)?.hint)?.toString() == hint
+    } as EditText
+
+    fun fieldPlace(hint: String) = field(hint).place()
+
+    fun text(hint: String) = field(hint).text.toString()
+
+    fun cursor(hint: String) = field(hint).selectionStart
+
+    fun error(hint: String): String? = field(hint).error?.toString()
+
+    fun inUse(hint: String) = field(hint).isFocused
+
+    private fun input(hint: String): InputConnection {
+        if (!inUse(hint)) tap(fieldPlace(hint))
+        return activity.window.decorView.findFocus()!!.onCreateInputConnection(EditorInfo())
+    }
+
+    /** What the keyboard is told about the field: which keys it shows, and what its last key does. */
+    fun keyboardKind(hint: String): String {
+        if (!inUse(hint)) tap(fieldPlace(hint))
+        val info = EditorInfo()
+        activity.window.decorView.findFocus()!!.onCreateInputConnection(info)
+        return "%X %X".format(info.inputType, info.imeOptions)
+    }
+
+    /** As a keyboard on the screen does it. */
+    fun type(hint: String, text: String) {
+        input(hint).commitText(text, 1)
+        settle()
+    }
+
+    fun clear(hint: String) {
+        input(hint).deleteSurroundingText(1000, 1000)
+        settle()
+    }
+}
+
+const val EDIT_PHONE = "w393dp-h851dp-port-440dpi"
+const val SMALL_EDIT_PHONE = "w320dp-h480dp-port-hdpi"
