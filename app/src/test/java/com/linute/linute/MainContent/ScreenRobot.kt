@@ -126,7 +126,7 @@ open class ScreenRobot(private val isDone: () -> Boolean) : ExternalResource() {
     }
 
     /** What was pushed comes to rest. Pages, lists and the menu only move on while they are drawn. */
-    private fun rest() = repeat(10) {
+    fun rest() = repeat(10) {
         ShadowLooper.idleMainLooper(60, TimeUnit.MILLISECONDS)
         draw()
         if (isCompose()) compose.waitForIdle()
