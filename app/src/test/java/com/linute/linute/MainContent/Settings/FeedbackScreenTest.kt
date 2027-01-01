@@ -114,20 +114,14 @@ class FeedbackScreenTest {
         assertEquals(1, ShadowToast.shownToastCount())
     }
 
-    /** Oddity: nobody gets to know that the server refused it. */
     @Test
-    fun saysThanksEvenWhenTheServerRefuses() {
-        server.answer(500, """{"error":"No"}""")
-        open()
-        type("Nice")
-        tap(button())
-        waitFor { activity.isFinishing && toast() != null }
-        assertEquals(THANKS, toast())
-    }
+    fun canBeSentAgainWithoutAConnection() = canBeSentAgainAfter { server.answer(0, "") }
 
     @Test
-    fun canBeSentAgainWithoutAConnection() {
-        server.answer(0, "")
+    fun canBeSentAgainWhenTheServerRefuses() = canBeSentAgainAfter { server.answer(500, """{"error":"No"}""") }
+
+    private fun canBeSentAgainAfter(failure: () -> Unit) {
+        failure()
         open()
         type("Nice")
         tap(button())
@@ -144,6 +138,7 @@ class FeedbackScreenTest {
         tap(button())
         assertSent("Nice!")
         waitFor { activity.isFinishing }
+        assertEquals(THANKS, toast())
     }
 
     /** Both reach the button before it is drawn as off. */
@@ -290,15 +285,16 @@ class FeedbackScreenTest {
         }
     }
 
-    /** Sentences start with a capital letter, and the key at the bottom right closes the keyboard. */
+    /** Sentences start with a capital letter, and the key at the bottom right makes a new line. */
     @Test
     fun theKindOfKeyboard() {
         open()
         tap(field())
         val info = EditorInfo()
         activity.window.decorView.findFocus()!!.onCreateInputConnection(info)
-        assertEquals(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, info.inputType)
-        assertEquals(EditorInfo.IME_ACTION_DONE, info.imeOptions and EditorInfo.IME_MASK_ACTION)
+        val sentences = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        assertEquals(sentences or InputType.TYPE_TEXT_FLAG_MULTI_LINE, info.inputType)
+        assertEquals(EditorInfo.IME_FLAG_NO_ENTER_ACTION, info.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION)
     }
 
     @Test
@@ -367,16 +363,15 @@ class FeedbackScreenTest {
 
     // Words
 
-    /** With a typing mistake ("at"), and cut off at the edge. */
     @Test
     fun words() {
         open()
         assertEquals("Send Feedback", title())
-        assertEquals("Tell us at we could do to provide the best experience for you.", hint())
+        assertEquals("Tell us what we could do to provide the best experience for you...", hint())
         assertEquals("Send", buttonLabel())
         assertEquals("Navigate up", arrowLabel())
         type("Nice")
-        assertEquals("TalkBack still has a name for the field", "Tell us at we could do to provide the best experience for you.", hint())
+        assertEquals("TalkBack still has a name for the field", "Tell us what we could do to provide the best experience for you...", hint())
     }
 
     // Where things are, in pixels
@@ -449,15 +444,50 @@ class FeedbackScreenTest {
         assertEquals(50..797, inkOfTheText())
     }
 
-    /** Oddity: a long text stays on one line and moves to the left, though there is room for more. */
     @Test
-    fun aLongTextStaysOnOneLine() {
+    fun theHintIsNotCutOff() {
+        open()
+        assertEquals("two lines of 58 pixels", 2, linesWithInk())
+    }
+
+    @Test
+    fun aLongTextGoesOnBelow() {
         open()
         type("Nice ".repeat(40))
         assertEquals("Nice ".repeat(40), text())
+        tap(button())
+        assertTrue("${linesWithInk()}", linesWithInk() in 3..6)
+    }
+
+    /** The end is in sight while typing, and nothing is drawn outside the field. */
+    @Test
+    fun aTextHigherThanTheFieldScrolls() {
+        open()
+        type("Nice\n".repeat(30))
+        type("A much longer line")
+        tap(button())
+        val field = field()
         val drawn = draw()
-        val ink = (198 until 638).filter { y -> (44 until 1036).any { drawn.getPixel(it, y) != Color.WHITE } }
-        assertTrue("$ink", ink.last() < 198 + 80)
+        fun ink(rows: IntRange) = rows.filter { y -> (600 downTo 200).any { drawn.getPixel(it, y) != Color.WHITE } }
+        assertTrue("only the last line goes this far", ink(field.top until field.bottom - 80).isEmpty())
+        assertTrue(ink(field.bottom - 80 until field.bottom).isNotEmpty())
+        assertTrue(ink(field.bottom + 1 until field.bottom + 40).isEmpty())
+    }
+
+    @Test
+    fun sendsSeveralLines() {
+        open()
+        type("Nice")
+        type("\n")
+        type("app")
+        tap(button())
+        assertSent("Nice\\napp")
+    }
+
+    private fun linesWithInk(): Int {
+        val drawn = draw()
+        val rows = (field().top until field().bottom).map { y -> (44 until 1036).any { drawn.getPixel(it, y) != Color.WHITE } }
+        return rows.indices.count { rows[it] && (it == 0 || !rows[it - 1]) }
     }
 
     private fun assertPlaces(arrow: Rect, field: Rect, line: IntRange, button: Rect) {

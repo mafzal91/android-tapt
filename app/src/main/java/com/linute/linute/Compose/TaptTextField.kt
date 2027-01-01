@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
@@ -38,7 +37,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
@@ -51,8 +49,9 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 
 /**
- * One line to write sentences in, the same as an EditText without its line below. An error shows as
- * a red mark, and its words in a bubble under the mark while the field is in use.
+ * A place to write sentences in, the same as an EditText without its line below. A text that is
+ * higher than the field scrolls. An error shows as a red mark, and its words in a bubble under the
+ * mark while the field is in use.
  */
 @Composable
 fun TaptTextField(
@@ -85,9 +84,7 @@ fun TaptTextField(
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Sentences,
                 autoCorrectEnabled = false,
-                imeAction = ImeAction.Done,
             ),
-            lineLimits = TextFieldLineLimits.SingleLine,
             cursorBrush = SolidColor(accent),
             decorator = { field ->
                 Row {
@@ -97,8 +94,6 @@ fun TaptTextField(
                         Text(
                             hint,
                             Modifier.drawWithContent { if (state.text.isEmpty()) drawContent() },
-                            maxLines = 1,
-                            softWrap = false,
                             style = style.copy(color = HINT),
                         )
                         field()

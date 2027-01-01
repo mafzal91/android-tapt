@@ -54,14 +54,12 @@ class FeedbackActivity : AppCompatActivity() {
         LSDKUser(this).sendFeedback(text, object : Callback {
             override fun onFailure(call: Call, e: IOException) {
                 e.printStackTrace()
-                runOnUiThread {
-                    Utils.showServerErrorToast(this@FeedbackActivity)
-                    sending = false
-                }
+                failed()
             }
 
             override fun onResponse(call: Call, response: Response) {
                 response.close()
+                if (!response.isSuccessful) return failed()
                 runOnUiThread {
                     Toast.makeText(
                         this@FeedbackActivity,
@@ -72,6 +70,11 @@ class FeedbackActivity : AppCompatActivity() {
                 }
             }
         })
+    }
+
+    private fun failed() = runOnUiThread {
+        Utils.showServerErrorToast(this)
+        sending = false
     }
 }
 
@@ -84,7 +87,7 @@ private fun FeedbackScreen(sending: Boolean, onBack: () -> Unit, onSend: (String
         TaptToolbar("Send Feedback", onBack, elevation = 4.dp)
         TaptTextField(
             text,
-            hint = "Tell us at we could do to provide the best experience for you.",
+            hint = "Tell us what we could do to provide the best experience for you...",
             Modifier
                 .padding(dimensionResource(R.dimen.activity_horizontal_margin))
                 .fillMaxWidth()
