@@ -469,27 +469,48 @@ class UpdatesPageTest : UpdatesTest() {
         assertEquals(place, row(before[3]))
     }
 
-    /** As it has always been: the answer is lost, and nothing says that there is something to load. */
     @Test
-    fun leavingBeforeTheListIsThereLeavesItEmpty() {
+    fun afterLeavingBeforeTheListIsThereItLoadsAgain() {
         entries += entry("a", isRead = true)
         leaveBeforeTheListIsThere().countDown()
         settle()
         activity.addActivityFragment()
         settle()
-        assertEquals(1, lists())
-        assertTrue(isEmptyPage())
+        assertEquals(2, lists())
+        assertEquals(listOf("OLDER", "Name a"), rows())
+        assertFalse(isEmptyPage())
+        assertFalse(isRefreshing())
     }
 
     @Test
-    fun comingBackBeforeTheListIsThereSaysThatThereIsNone() {
+    fun withoutAConnectionItDoesNotSayThatThereAreNone() {
+        entries += entry("a", isRead = true)
+        leaveBeforeTheListIsThere().countDown()
+        settle()
+        code = 0
+        activity.addActivityFragment()
+        settle()
+        assertEquals(activity.getString(R.string.bad_connection_text), ShadowToast.getTextOfLatestToast())
+        assertFalse(isEmptyPage())
+        assertFalse(isRefreshing())
+        code = 200
+        back()
+        activity.addActivityFragment()
+        settle()
+        assertEquals(listOf("OLDER", "Name a"), rows())
+    }
+
+    @Test
+    fun comingBackBeforeTheListIsThereWaitsForIt() {
         entries += entry("a", isRead = true)
         val late = leaveBeforeTheListIsThere()
         activity.addActivityFragment()
         robot.settle()
-        assertTrue(isEmptyPage())
+        assertFalse(isEmptyPage())
+        assertTrue(isRefreshing())
         late.countDown()
         settle()
+        assertFalse(isRefreshing())
         assertEquals(listOf("OLDER", "Name a"), rows())
         assertFalse(isEmptyPage())
         assertEquals(1, lists())
@@ -504,7 +525,7 @@ class UpdatesPageTest : UpdatesTest() {
         settle()
         assertTrue(isEmptyPage())
         assertFalse(isRefreshing())
-        assertEquals(1, lists())
+        assertEquals("it looks again, there may be some now", 2, lists())
     }
 
     /** The server answers once this is counted down. */
