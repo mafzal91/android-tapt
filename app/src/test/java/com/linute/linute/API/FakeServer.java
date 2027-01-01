@@ -66,6 +66,9 @@ public class FakeServer extends ExternalResource {
         }
     };
 
+    /** Instead of a status: the answer begins, and then the connection is lost. */
+    public static final int BREAKS_OFF = -1;
+
     private final BlockingQueue<Request> mRequests = new LinkedBlockingQueue<>();
     private final BlockingQueue<Object[]> mAnswers = new LinkedBlockingQueue<>();
     /** The newest is first. */
@@ -93,6 +96,10 @@ public class FakeServer extends ExternalResource {
             if (answer == null) answer = new Object[]{200, "{}"};
             if (answer.length > 2) await((CountDownLatch) answer[2]);
             if ((int) answer[0] == 0) throw new IOException("no connection");
+            if ((int) answer[0] == BREAKS_OFF) {
+                return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                        .code(200).message("").body(brokenOff()).build();
+            }
             mLastAnswerClosed = false;
             Buffer body = new Buffer().writeUtf8((String) answer[1]);
             BufferedSource source = Okio.buffer(new ForwardingSource(body) {
@@ -118,6 +125,19 @@ public class FakeServer extends ExternalResource {
         API_Methods.VERSION = mRealVersion;
         API_Methods.USER_ID = mRealUserId;
         forgetDevice();
+    }
+
+    /** Its first bytes arrive, then reading it fails. */
+    public static ResponseBody brokenOff() {
+        Buffer start = new Buffer().writeUtf8("{");
+        return ResponseBody.create(Okio.buffer(new ForwardingSource(start) {
+            @Override
+            public long read(Buffer sink, long byteCount) throws IOException {
+                long count = super.read(sink, byteCount);
+                if (count == -1) throw new IOException("the connection was lost");
+                return count;
+            }
+        }), MediaType.get("application/json"), 100);
     }
 
     static Context context() {

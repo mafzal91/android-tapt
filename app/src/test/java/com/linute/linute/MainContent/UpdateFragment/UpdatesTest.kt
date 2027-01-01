@@ -20,6 +20,7 @@ import androidx.fragment.app.Fragment
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.linute.linute.API.API_Methods
+import com.linute.linute.API.FakeServer
 import com.linute.linute.MainContent.EventBuses.NotificationsCounterSingleton
 import com.linute.linute.MainContent.MainActivity
 import com.linute.linute.MainContent.ScreenRobot
@@ -68,7 +69,7 @@ abstract class UpdatesTest {
     /** The first page starts here. Above 0 there is an older one. */
     protected var firstPageAt = 0
 
-    /** What the server answers. 0 is no connection. */
+    /** What the server answers. 0 is no connection, [FakeServer.BREAKS_OFF] one that is lost in the middle. */
     @Volatile
     protected var code = 200
 
@@ -127,6 +128,10 @@ abstract class UpdatesTest {
             if (path == "friends") {
                 follows.incrementAndGet()
                 followWait?.await(10, TimeUnit.SECONDS)
+            }
+            if (path == "activities" && code == FakeServer.BREAKS_OFF) {
+                return@addInterceptor Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                    .code(200).message("").body(FakeServer.brokenOff()).build()
             }
             val body = if (path == "activities") page(url.queryParameter("skip")).toString() else "{}"
             Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
