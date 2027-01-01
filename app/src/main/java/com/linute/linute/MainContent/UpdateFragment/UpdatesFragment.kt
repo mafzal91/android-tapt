@@ -95,6 +95,7 @@ class UpdatesFragment : BaseFragment() {
         bar = root.findViewById(R.id.appbar_layout)
         wheel = root.findViewById<SwipeRefreshLayout>(R.id.updates_refresh).apply {
             setOnRefreshListener(::load)
+            isSaveEnabled = false // or it turns again after coming back, and nothing stops it
             // While the bar is away, a pull brings it back first
             setOnChildScrollUpCallback { _, _ -> list.scroll.canScrollBackward || (bar?.top ?: 0) < 0 }
             // Half of Android's own way, because only half of a pull on a Compose list counts
@@ -130,7 +131,7 @@ class UpdatesFragment : BaseFragment() {
             .subscribe { countMessages(it.hasNewMessage()) }
 
         // An empty list can also be one whose answer came after the page was left
-        if (fragmentState == FragmentState.NEEDS_UPDATING || list.all.isEmpty() || isOutdated()) {
+        if (fragmentState != FragmentState.FINISHED_UPDATING || list.all.isEmpty() || isOutdated()) {
             wheel?.run { post { isRefreshing = true } }
             load()
         }
@@ -438,6 +439,10 @@ class UpdatesFragment : BaseFragment() {
     /** One that arrives while the app is open. */
     fun addItemToRecents(update: Update) {
         if (fragmentState != FragmentState.FINISHED_UPDATING || wheel?.isRefreshing == true) return
+        if (knownUnread < 0 && list.all.isEmpty()) { // nothing has loaded yet, so this one is not the whole list
+            if (isResumed) load()
+            return
+        }
         if (knownUnread >= 0) knownUnread++
         list.addNew(update)
         isEmpty = false
