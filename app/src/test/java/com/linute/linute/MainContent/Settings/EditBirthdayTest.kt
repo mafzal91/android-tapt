@@ -29,9 +29,6 @@ class EditBirthdayTest : EditPageTest("Birthday") {
     override val noteAfter = "May 20, 1999"
     override val isTold = false
 
-    /** An old fault, kept for now. */
-    override val isKept = false
-
     override fun change() = choose(1999, 5, 20)
 
     override fun content() = picker().run { "%d-%02d-%02d".format(year, month + 1, dayOfMonth) }

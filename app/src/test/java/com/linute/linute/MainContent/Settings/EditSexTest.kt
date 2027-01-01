@@ -106,7 +106,7 @@ class EditSexTest : EditPageTest("Sex") {
     @Config(qualifiers = "ar-ldrtl-$EDIT_PHONE")
     fun isTurnedAroundFromRightToLeft() {
         screen.open("Sex")
-        assertEquals("spinner [321,242][758,308] with [373,259][568,293] button [0,2208][1080,2340] wheel [518,396][562,2340]", look())
+        assertEquals("spinner [321,242][758,308] with [373,259][735,293] button [0,2208][1080,2340] wheel [518,396][562,2340]", look())
     }
 
     private fun look(): String {

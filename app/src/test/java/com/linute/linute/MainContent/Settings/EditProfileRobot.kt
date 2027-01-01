@@ -13,7 +13,6 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.view.inspector.WindowInspector
-import android.widget.Button
 import android.widget.ListView
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -202,7 +201,6 @@ class EditProfileRobot : ExternalResource() {
     // The pages
 
     private fun button() = nodes().firstOrNull { it.words() == listOf("Save Changes") }?.place()
-        ?: views().firstOrNull { it is Button && it.isShown && it.text.toString() == "Save Changes" }?.place()
 
     fun buttonPlace() = button()!!
 
