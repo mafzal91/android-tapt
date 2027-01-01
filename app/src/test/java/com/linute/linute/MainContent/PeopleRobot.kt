@@ -62,7 +62,7 @@ class PeopleRobot(server: FakeServer, private val pictures: FakePictures) : Scre
 
     // The bar and the tabs
 
-    private fun arrow() = nodes().first { it.role() == Role.Button }
+    private fun arrow() = nodes().filter { it.role() == Role.Button }.minBy { it.place().top }
 
     fun barPlace() = arrow().place().run { Rect(0, top, main.window.decorView.width, bottom) }
 

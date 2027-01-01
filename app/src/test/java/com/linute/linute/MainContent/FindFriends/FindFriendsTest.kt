@@ -373,12 +373,14 @@ class FindFriendsTest {
     }
 
     @Test
-    fun withoutAConnectionTheWheelStaysBelowTheList() = failsToLoadMore(0, "", PeopleRobot.NO_CONNECTION)
+    fun withoutAConnectionMoreComeWithReload() = failsToLoadMore(0, "", PeopleRobot.NO_CONNECTION)
 
     @Test
-    fun afterAServerErrorTheWheelStaysBelowTheList() = failsToLoadMore(500, "{}", PeopleRobot.SERVER_ERROR)
+    fun afterAServerErrorMoreComeWithReload() = failsToLoadMore(500, "{}", PeopleRobot.SERVER_ERROR)
 
-    /** As it has always been. It asks again when the wheel comes back on the screen. */
+    @Test
+    fun afterAnUnreadableAnswerMoreComeWithReload() = failsToLoadMore(200, "{}", PeopleRobot.SERVER_ERROR)
+
     private fun failsToLoadMore(status: Int, answer: String, toast: String) {
         server.answerTo("friends/search", 200, found(1..25, next = 25, isLast = false))
         server.answerTo("college", 200, found())
@@ -387,41 +389,131 @@ class FindFriendsTest {
         robot.scrollToTheEnd()
         robot.answers()
         assertEquals(toast, robot.toast())
-        assertTrue(robot.hasSmallWheel())
-        assertEquals(emptyList<String>(), robot.words())
+        robot.scrollToTheEnd()
+        assertFalse(robot.hasSmallWheel())
         asked()
+        // It waits for the tap, also after a profile
         robot.scrollToTheTop()
-        server.answerTo("skip=25", 200, found(26))
+        robot.tap(robot.row("Jo Number 1"))
+        robot.answers()
+        robot.back()
+        robot.scrollToTheEnd()
+        robot.answers()
+        assertEquals(emptyList<String>(), asked())
+
+        val more = server.lateAnswerTo("skip=25", 200, found(26))
+        robot.tap(robot.reload()!!)
+        assertTrue(robot.hasSmallWheel())
+        assertNull(robot.reload())
+        more.countDown()
+        robot.answers()
+        assertEquals(listOf("{filters={fullName=}, limit=30, skip=25}"), asked())
+        robot.scrollToTheEnd()
+        assertEquals(people(26).single(), robot.people().last())
+        assertFalse(robot.hasSmallWheel())
+        assertNull(robot.reload())
+    }
+
+    @Test
+    fun aNewSearchNeedsNoReload() {
+        server.answerTo("friends/search", 200, found(1..25, isLast = false))
+        open()
+        server.answerTo("skip=25", 0, "")
+        robot.scrollToTheEnd()
+        robot.answers()
+        server.answerTo("fullName=An", 200, found(1..25, isLast = false))
+        server.answerTo("fullName=An}, limit=30, skip=25", 200, found(26))
+        search("An")
         robot.scrollToTheEnd()
         robot.answers()
         robot.scrollToTheEnd()
-        assertEquals(1, asked().toSet().size)
         assertEquals(people(26).single(), robot.people().last())
     }
 
     // Something goes wrong
 
     @Test
-    fun withoutAConnection() = showsTheWordsAboutFacebook(0, "", PeopleRobot.NO_CONNECTION)
+    fun withoutAConnectionReloadTriesAgain() = reloads(0, "", PeopleRobot.NO_CONNECTION)
 
     @Test
-    fun afterAServerError() = showsTheWordsAboutFacebook(500, "{}", PeopleRobot.SERVER_ERROR)
+    fun afterAServerErrorReloadTriesAgain() = reloads(500, "{}", PeopleRobot.SERVER_ERROR)
 
     @Test
-    fun afterAnUnreadableAnswer() = showsTheWordsAboutFacebook(200, "{}", PeopleRobot.SERVER_ERROR)
+    fun afterAnUnreadableAnswerReloadTriesAgain() = reloads(200, "{}", PeopleRobot.SERVER_ERROR)
 
-    /** As it has always been, also that they stay above the list after a search that works. */
-    private fun showsTheWordsAboutFacebook(status: Int, answer: String, toast: String) {
+    private fun reloads(status: Int, answer: String, toast: String) {
         server.answerTo("friends/search", status, answer)
         open()
         assertEquals(toast, robot.toast())
         assertNull(robot.wheel())
-        assertEquals(listOf("Find your Facebook friends on Tapt"), robot.words())
-        assertNull("without a button", robot.reload())
+        assertEquals(DID_NOT_LOAD, robot.words())
+        asked()
+        // It fails once more
+        robot.tap(robot.reload()!!)
+        robot.answers()
+        assertEquals(DID_NOT_LOAD, robot.words())
+        assertNull(robot.wheel())
+        assertEquals(listOf("{filters={fullName=}, skip=0}"), asked())
+
+        val late = server.lateAnswerTo("friends/search", 200, found(1..5))
+        robot.tap(robot.reload()!!)
+        assertNotNull(robot.wheel())
+        assertEquals(emptyList<String>(), robot.words())
+        late.countDown()
+        robot.answers()
+        assertEquals(people(1, 2, 3, 4, 5), robot.people())
+        assertEquals(emptyList<String>(), robot.words())
+        assertNull(robot.wheel())
+    }
+
+    @Test
+    fun theWordsGoWhenASearchWorks() {
+        server.answerTo("friends/search", 0, "")
+        open()
         server.answerTo("friends/search", 200, found(1..5))
         search("An")
         assertEquals(people(1, 2, 3, 4, 5), robot.people())
-        assertEquals(listOf("Find your Facebook friends on Tapt"), robot.words())
+        assertEquals(emptyList<String>(), robot.words())
+    }
+
+    @Test
+    fun reloadSearchesForTheWordInTheField() {
+        server.answerTo("friends/search", 0, "")
+        open()
+        search("An")
+        assertEquals(DID_NOT_LOAD, robot.words())
+        asked()
+        server.answerTo("fullName=An", 200, found(3))
+        robot.tap(robot.reload()!!)
+        robot.answers()
+        assertEquals(listOf("{filters={fullName=An}, skip=0}"), asked())
+        assertEquals(people(3), robot.people())
+    }
+
+    /** After nobody was found, so nothing else stands on the page. */
+    @Test
+    fun aSearchThatFailsAfterNobodyWasFound() {
+        server.answerTo("friends/search", 200, found())
+        open()
+        assertEquals(listOf("No results"), robot.words())
+        server.answerTo("fullName=An", 0, "")
+        search("An")
+        assertEquals(DID_NOT_LOAD, robot.words())
+    }
+
+    /** The first list is late and fails, after the search has found nobody. */
+    @Test
+    fun theFirstListThatFailsLateSaysNothingOnThePage() {
+        val late = server.lateAnswerTo("friends/search", 0, "")
+        server.answerTo("fullName=zz", 200, found())
+        robot.start()
+        robot.main.addFragmentToContainer(FindFriendsChoiceFragment.newInstance(false))
+        robot.settle()
+        robot.type("zz")
+        robot.waitFor { robot.words() == listOf("No results") }
+        late.countDown()
+        robot.answers()
+        assertEquals(listOf("No results"), robot.words())
     }
 
     /** As it has always been: the first list is asked for, but doesn't come after a search. */
@@ -439,9 +531,8 @@ class FindFriendsTest {
         assertEquals(people(3), robot.people())
     }
 
-    /** As it has always been. */
     @Test
-    fun comingBackAfterNoConnectionTheWheelTurnsForever() {
+    fun comingBackAfterNoConnectionItTriesAgain() {
         server.answerTo("friends/search", 0, "")
         open()
         robot.main.addFragmentToContainer(FindFriendsChoiceFragment.newInstance(false))
@@ -449,9 +540,17 @@ class FindFriendsTest {
         asked()
         robot.back()
         robot.answers()
-        assertEquals(emptyList<String>(), asked())
-        assertNotNull(robot.wheel())
+        assertEquals(2, asked().size)
+        assertNull(robot.wheel())
+        assertEquals(DID_NOT_LOAD, robot.words())
+        robot.main.addFragmentToContainer(FindFriendsChoiceFragment.newInstance(false))
+        robot.answers()
+        server.answerTo("friends/search", 200, found(1))
+        robot.back()
+        robot.answers()
+        assertNull(robot.wheel())
         assertEquals(emptyList<String>(), robot.words())
+        assertEquals(people(1), robot.people())
     }
 
     @Test
@@ -465,9 +564,8 @@ class FindFriendsTest {
         assertEquals(emptyList<String>(), robot.words())
     }
 
-    /** As it has always been. */
     @Test
-    fun afterASearchThatFailsTheSameWordIsNotSearchedAgain() {
+    fun afterASearchThatFailsTheSameWordCanBeSearchedAgain() {
         server.answerTo("friends/search", 200, found(1))
         server.answerTo("fullName=An", 0, "")
         open()
@@ -476,8 +574,8 @@ class FindFriendsTest {
         server.answerTo("fullName=An", 200, found(3))
         robot.tapSearchKey()
         robot.answers()
-        assertEquals(emptyList<String>(), asked())
-        assertEquals(people(1), robot.people())
+        assertEquals(listOf("{filters={fullName=An}, limit=30, skip=0}"), asked())
+        assertEquals(people(3), robot.people())
     }
 
     // The keyboard, the menu, coming and going
@@ -704,5 +802,9 @@ class FindFriendsTest {
     @Config(qualifiers = "sw800dp-w800dp-h1280dp-port-xhdpi")
     fun placesOnATablet() {
         assertEquals("[0,0][1600,128], [160,0][1536,128], [0,384][1600,544], [32,416][128,512]", places())
+    }
+
+    private companion object {
+        val DID_NOT_LOAD = listOf("Couldn't load people. Check your connection.", "Reload")
     }
 }
