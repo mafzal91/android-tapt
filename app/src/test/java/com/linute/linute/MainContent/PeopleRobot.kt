@@ -18,6 +18,15 @@ import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.appcompat.widget.Toolbar
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.unit.round
 import androidx.core.content.ContextCompat
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.fragment.app.Fragment
@@ -30,8 +39,11 @@ import com.linute.linute.API.FakeServer
 import com.linute.linute.R
 import com.linute.linute.Socket.TaptSocket
 import com.linute.linute.UtilsAndHelpers.FakePictures
+import com.linute.linute.UtilsAndHelpers.RoundImageView
 import org.junit.Assert.assertTrue
 import org.junit.rules.ExternalResource
+import org.junit.runner.Description
+import org.junit.runners.model.Statement
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
@@ -40,12 +52,19 @@ import org.robolectric.shadows.ShadowToast
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
-/** Opens a page with lists of people in the main screen, and finds, reads and taps what is on it. */
+/**
+ * Opens a page with lists of people in the main screen, and finds, reads and taps what is on it. Find
+ * Friends still has the old views, the friends list is made with Compose.
+ */
 class PeopleRobot(private val server: FakeServer, private val pictures: FakePictures) : ExternalResource() {
 
     private lateinit var controller: ActivityController<MainActivity>
     lateinit var main: MainActivity
         private set
+
+    private val compose = createEmptyComposeRule()
+
+    override fun apply(base: Statement, description: Description) = compose.apply(super.apply(base, description), description)
 
     override fun after() {
         if (::controller.isInitialized) controller.pause().stop().destroy()
@@ -110,7 +129,10 @@ class PeopleRobot(private val server: FakeServer, private val pictures: FakePict
 
     fun settle() {
         ShadowLooper.idleMainLooper(400, TimeUnit.MILLISECONDS)
+        if (isCompose()) compose.waitForIdle() // without Compose it would wait two seconds
     }
+
+    private fun isCompose() = views(main.window.decorView).any { it is ViewRootForTest }
 
     // Fingers
 
@@ -140,6 +162,7 @@ class PeopleRobot(private val server: FakeServer, private val pictures: FakePict
     private fun rest() = repeat(10) {
         ShadowLooper.idleMainLooper(60, TimeUnit.MILLISECONDS)
         draw()
+        if (isCompose()) compose.waitForIdle()
     }
 
     fun nextTab() = screen().run { swipe(right - 20, bottom - 20, left + 20, bottom - 20) }
@@ -199,36 +222,50 @@ class PeopleRobot(private val server: FakeServer, private val pictures: FakePict
         return Rect(at[0], at[1], at[0] + width, at[1] + height)
     }
 
+    // What is made with Compose
+
+    private fun nodes(): List<SemanticsNode> = views().filter { it is ViewRootForTest }
+        .flatMap { (it as ViewRootForTest).semanticsOwner.getAllSemanticsNodes(mergingEnabled = true) }
+
+    private fun SemanticsNode.place(): Rect {
+        val at = positionInWindow.round()
+        return Rect(at.x, at.y, at.x + size.width, at.y + size.height)
+    }
+
+    private fun SemanticsNode.role() = config.getOrNull(SemanticsProperties.Role)
+
+    private fun SemanticsNode.text() = config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString { it.text }
+
+    /** Not on the page beside it. */
+    private fun isInSight(place: Rect) = place.left >= 0 && place.right <= main.window.decorView.width
+
     // The bar and the tabs
 
-    private fun bar() = views().first { it is Toolbar } as Toolbar
+    private fun arrow() = nodes().first { it.role() == Role.Button }
 
-    fun barPlace() = bar().place()
+    fun barPlace() = if (isCompose()) arrow().place().run { Rect(0, top, main.window.decorView.width, bottom) } else oldBar().place()
 
-    fun title() = bar().title.toString()
+    fun title() = if (isCompose()) nodes().first { it.text().isNotEmpty() && barPlace().contains(it.place()) }.text() else oldBar().title.toString()
 
-    private fun navigation() = views(bar()).first { it is ImageView && it.isClickable }
+    fun tapNavigation() = tap(navigation())
 
-    fun tapNavigation() = tap(navigation().place())
+    private fun navigation() = if (isCompose()) arrow().place() else oldNavigation().place()
 
     /** "back", "menu" or "menu with a dot". */
     fun navigationIcon() = icon(
-        navigation().place(),
+        navigation(),
         "back" to R.drawable.ic_action_navigation_arrow_back_inverted,
         "menu" to R.drawable.ic_action_navigation_menu,
         "menu with a dot" to R.drawable.nav_icon,
     )
 
-    private fun tabs() = views().firstOrNull { it is TabLayout && it.isShown } as TabLayout?
+    private fun tabs() = nodes().filter { it.role() == Role.Tab }
 
     /** Their names, with a star at the one that is open. */
-    fun tabNames(): List<String> = tabs()?.run {
-        (0 until tabCount).map { getTabAt(it)!!.run { "$text" + if (isSelected) "*" else "" } }
-    }.orEmpty()
+    fun tabNames(): List<String> =
+        if (isCompose()) tabs().map { it.text() + if (it.config[SemanticsProperties.Selected]) "*" else "" } else oldTabNames()
 
-    fun tapTab(name: String) = tabs()!!.run {
-        tap((0 until tabCount).map { getTabAt(it)!! }.first { it.text == name }.view.place())
-    }
+    fun tapTab(name: String) = tap(if (isCompose()) tabs().first { it.text() == name }.place() else oldTab(name))
 
     // The search
 
@@ -268,60 +305,94 @@ class PeopleRobot(private val server: FakeServer, private val pictures: FakePict
 
     // The list that is open
 
-    private fun list(): View {
-        val pager = views().first { it is ViewPager }
-        return (0 until (pager as ViewPager).childCount).map { pager.getChildAt(it) }.first { it.place().left == pager.place().left }
+    private fun list() = nodes().first { SemanticsProperties.VerticalScrollAxisRange in it.config && isInSight(it.place()) }
+
+    private fun rows() = list().children.filter { it.layoutInfo.isPlaced && it.role() == null && SemanticsActions.OnClick in it.config }
+        .sortedBy { it.place().top }
+
+    /** The words of each row that is on the screen. */
+    fun people(): List<String> = if (isCompose()) rows().map { it.text() } else oldPeople()
+
+    fun row(person: String) = if (isCompose()) rows().first { it.text() == person }.place() else oldRow(person).place()
+
+    fun picture(person: String) = row(person).let { row ->
+        views().filter { it is RoundImageView }.map { it.place() }.first { row.contains(it) }
     }
 
-    private fun recycler() = views(list()).first { it is RecyclerView } as RecyclerView
+    /** "add" or "message". */
+    fun button(person: String) = icon(oldButton(person), "add" to R.drawable.add_friend, "message" to R.drawable.message_friend)
 
-    private fun rows() = (0 until recycler().childCount).map { recycler().getChildAt(it) }
+    fun tapButton(person: String) = tap(oldButton(person))
+
+    fun scrollToTheEnd() = repeat(3) { scroll(99_999) }
+
+    fun scrollToTheTop() = scroll(-99_999)
+
+    private fun scroll(y: Int) {
+        if (isCompose()) list().config[SemanticsActions.ScrollBy].action!!(0f, y.toFloat()) else recycler().scrollBy(0, y)
+        settle()
+    }
+
+    private fun wheels() = views().filter { it is ProgressBar && it.isShown }.map { it.place() }.filter(::isInSight)
+
+    private fun Rect.isSmall() = height() < 40 * main.resources.displayMetrics.density
+
+    /** The wheel below the last person. */
+    fun hasSmallWheel() = wheels().any { it.isSmall() }
+
+    /** The wheel of the whole page. */
+    fun wheel() = wheels().firstOrNull { !it.isSmall() }
+
+    /** The button below the last person. */
+    fun reload() = if (isCompose()) nodes().firstOrNull { it.text() == "Reload" }?.place() else oldReload()
+
+    private fun notes() = list().run {
+        nodes().filter { it.text().isNotEmpty() && it.place().top >= place().top && isInSight(it.place()) && it !in children }
+    }
+
+    /** What else is written on the page. */
+    fun words(): List<String> = if (isCompose()) notes().map { it.text() } else oldNotes().map { it.text.toString().trim() }
+
+    fun tapWords(text: String) =
+        tap(if (isCompose()) notes().first { it.text() == text }.place() else oldNotes().first { it.text.toString() == text }.place())
+
+    // The old views
+
+    private fun oldBar() = views().first { it is Toolbar } as Toolbar
+
+    private fun oldNavigation() = views(oldBar()).first { it is ImageView && it.isClickable }
+
+    private fun oldTabs() = views().firstOrNull { it is TabLayout && it.isShown } as TabLayout?
+
+    private fun oldTabNames(): List<String> = oldTabs()?.run {
+        (0 until tabCount).map { getTabAt(it)!!.run { "$text" + if (isSelected) "*" else "" } }
+    }.orEmpty()
+
+    private fun oldTab(name: String) = oldTabs()!!.run {
+        (0 until tabCount).map { getTabAt(it)!! }.first { it.text == name }.view.place()
+    }
+
+    private fun oldList(): View {
+        val pager = views().first { it is ViewPager } as ViewPager
+        return (0 until pager.childCount).map { pager.getChildAt(it) }.first { it.place().left == pager.place().left }
+    }
+
+    private fun recycler() = views(oldList()).first { it is RecyclerView } as RecyclerView
+
+    private fun oldRows() = (0 until recycler().childCount).map { recycler().getChildAt(it) }
         .filter { row -> views(row).any { it is TextView && it !is Button && it.isShown } }
 
     private fun words(view: View) = views(view).filter { it is TextView && it.isShown && it !is Button }.map { (it as TextView).text.toString() }
 
-    /** The words of each row that is on the screen. */
-    fun people(): List<String> = rows().map { words(it).filter(String::isNotEmpty).joinToString() }
+    private fun oldPeople(): List<String> = oldRows().map { words(it).filter(String::isNotEmpty).joinToString() }
 
-    private fun rowOf(person: String) = rows().first { words(it).first() == person }
+    private fun oldRow(person: String) = oldRows().first { words(it).first() == person }
 
-    fun row(person: String) = rowOf(person).place()
+    private fun oldButton(person: String) = views(oldRow(person)).last { it is ImageView }.place()
 
-    fun picture(person: String) = views(rowOf(person)).first { it is ImageView }.place()
+    private fun oldReload() = views(recycler()).firstOrNull { it is Button && it.isShown }?.place()
 
-    private fun buttonOf(person: String) = views(rowOf(person)).last { it is ImageView }.place()
-
-    /** "add" or "message". */
-    fun button(person: String) = icon(buttonOf(person), "add" to R.drawable.add_friend, "message" to R.drawable.message_friend)
-
-    fun tapButton(person: String) = tap(buttonOf(person))
-
-    fun scrollToTheEnd() {
-        repeat(3) {
-            recycler().scrollBy(0, 99_999)
-            settle()
-        }
-    }
-
-    fun scrollToTheTop() {
-        recycler().scrollBy(0, -99_999)
-        settle()
-    }
-
-    /** The wheel below the last person. */
-    fun hasSmallWheel() = views(recycler()).any { it is ProgressBar && it.isShown }
-
-    /** The button below the last person. */
-    fun reload() = views(recycler()).firstOrNull { it is Button && it.isShown }?.place()
-
-    /** The wheel of the whole page. */
-    fun wheel() = views(list()).firstOrNull { it is ProgressBar && it.isShown && it.parent !is RecyclerView && it !in views(recycler()) }?.place()
-
-    /** What else is written on the page. */
-    fun words(): List<String> = views(list()).filter { it !in views(recycler()) && it is TextView && it.isShown }
-        .map { (it as TextView).text.toString().trim() }
-
-    fun tapWords(text: String) = tap(views(list()).first { it is TextView && it.text.toString() == text }.place())
+    private fun oldNotes() = views(oldList()).filter { it !in views(recycler()) && it is TextView && it.isShown }.map { it as TextView }
 
     companion object {
         const val NO_CONNECTION = "Could not connect with server"

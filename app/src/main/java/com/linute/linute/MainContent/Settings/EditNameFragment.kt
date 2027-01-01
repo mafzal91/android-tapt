@@ -24,6 +24,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.linute.linute.Compose.SmallWheel
 import com.linute.linute.Compose.TaptTextField
 import com.linute.linute.Compose.TaptTheme
 import com.linute.linute.R
@@ -76,7 +77,7 @@ private fun NamePage(savedFirst: String, savedLast: String, isSaving: Boolean, o
             NameField(first, R.string.first_name_hint, firstFocus, isSaving, isFirstMissing, startsInUse = true) { isFirstMissing = false }
             NameField(last, R.string.last_name_hint, lastFocus, isSaving, isLastMissing) { isLastMissing = false }
         }
-        if (isSaving) SavingWheel(Modifier.align(Alignment.BottomCenter)) else SaveButton(::save)
+        if (isSaving) SmallWheel(Modifier.align(Alignment.BottomCenter)) else SaveButton(::save)
     }
 }
 

@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 
@@ -84,3 +85,12 @@ fun TaptToolbar(title: String, onBack: () -> Unit, elevation: Dp = 0.dp) {
 
 /** The middle, rounded as Android does it. Alignment.CenterVertically can be one pixel lower. */
 internal val CenterOfARow = Alignment.Vertical { height, space -> (space - height) / 2 }
+
+// The same for a whole page
+
+internal val CenterOfAPage = Alignment.Horizontal { size, space, _ -> (space - size) / 2 }
+
+internal val TopOfAPage = Alignment { size, space, _ -> IntOffset((space.width - size.width) / 2, 0) }
+
+internal val CenterOfAPlace =
+    Alignment { size, space, _ -> IntOffset((space.width - size.width) / 2, (space.height - size.height) / 2) }

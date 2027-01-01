@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.linute.linute.Compose.SmallWheel
 import com.linute.linute.Compose.TaptTextField
 import com.linute.linute.Compose.TaptTheme
 import com.linute.linute.Compose.plainText
@@ -97,7 +98,7 @@ private fun BioPage(savedBio: String, isSaving: Boolean, onSave: (String) -> Uni
                 style = plainText(if (isTooLong) 16.sp else 12.sp).copy(color = if (isTooLong) color else GRAY),
             )
         }
-        if (isSaving) SavingWheel(Modifier.align(Alignment.BottomCenter)) else SaveButton(::save)
+        if (isSaving) SmallWheel(Modifier.align(Alignment.BottomCenter)) else SaveButton(::save)
     }
 }
 
