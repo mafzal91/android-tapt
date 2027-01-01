@@ -343,14 +343,25 @@ class UpdatesFragmentTest {
     fun openingAPostAlsoMarksTheOthersAboutIt() {
         entries += listOf(
             entry("a", post = "p"), entry("b", "commented status", post = "p"),
-            entry("c", "friend posted status", post = "p"), entry("d"),
+            entry("c", "friend posted status", post = "p"), entry("d", "friend posted photo", post = "p"),
+            entry("e", "friend posted video", post = "p"), entry("f", "friend posted status", post = "q"), entry("g"),
         )
         open()
         row("Name a").performClick()
         settle()
         back()
-        assertEquals(listOf("Name d", "Name c"), unread())
+        assertEquals(listOf("Name g", "Name f"), unread())
         assertEquals(1, marked().size)
+    }
+
+    @Test
+    fun openingThatAFriendPostedAlsoMarksTheOthersAboutThePost() {
+        entries += listOf(entry("a", "friend posted photo", post = "p"), entry("b", "liked photo", post = "p"), entry("c"))
+        open()
+        row("Name a").performClick()
+        settle()
+        back()
+        assertEquals(listOf("Name c"), unread())
     }
 
     @Test
@@ -630,18 +641,28 @@ class UpdatesFragmentTest {
         assertEquals(listOf("RECENT", "Name c", "Name a", "OLDER", "Name b"), rows())
     }
 
-    /** The server doesn't count it, so the number doesn't change. */
+    /** The server counts a like of a comment and that a friend posted like the others. */
     @Test
-    fun openingALikedCommentKeepsTheList() {
-        entries += listOf(entry("a"), entry("b", "liked comment"))
-        open()
-        badge(1)
-        row("Name b").performClick()
-        settle()
-        badge(1)
-        back()
-        assertEquals(1, requests.count { it == "GET activities" })
-        assertEquals(listOf("Name a"), unread())
+    fun anEntryThatWasMissedIsLoadedAfterAnyKind() {
+        for (kind in listOf("liked comment", "friend posted status")) {
+            entries.clear()
+            requests.clear()
+            entries += listOf(entry("a"), entry("b", kind))
+            open()
+            badge(2)
+            row("Name b").performClick()
+            settle()
+            badge(1)
+            back()
+            assertEquals(kind, 1, requests.count { it == "GET activities" })
+            assertEquals(kind, listOf("Name a"), unread())
+
+            entries[1].put("isRead", true)
+            entries += entry("c")
+            leaveTheAppAndReturn(2)
+            assertEquals(kind, listOf("RECENT", "Name c", "Name a", "OLDER", "Name b"), rows())
+            controller.pause().stop().destroy()
+        }
     }
 
     @Test

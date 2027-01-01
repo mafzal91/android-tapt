@@ -344,9 +344,7 @@ public class UpdatesFragment extends BaseFragment {
                 activity.runOnUiThread(() -> {
                     for (Update update : loadedUpdates()) {
                         if (!update.getActionID().equals(id) && (postId == null || !update.isReadWithPost(postId))) continue;
-                        // The server doesn't count likes of comments
-                        boolean counted = !update.isRead() && update.getUpdateType() != Update.UpdateType.LIKED_COMMENT;
-                        if (counted && mKnownUnread > 0) mKnownUnread--;
+                        if (!update.isRead() && mKnownUnread > 0) mKnownUnread--;
                         update.markRead();
                     }
                     opened.markRead();
