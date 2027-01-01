@@ -23,7 +23,6 @@ import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.appcompat.app.AlertDialog;
 import android.util.Log;
-import android.view.Gravity;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
@@ -390,7 +389,7 @@ public class MainActivity extends BaseTaptActivity {
     public void replaceContainerWithFragment(final Fragment fragment) {
         //this will only run after drawer is fully closed
         //lags if we don't do this
-        if (mDrawerLayout.isDrawerOpen(Gravity.LEFT)) {
+        if (mDrawerLayout.isDrawerOpen(GravityCompat.START)) {
             mMainDrawerListener.setOnDrawerClosedRunnable(new Runnable() {
                 @Override
                 public void run() {
@@ -444,7 +443,7 @@ public class MainActivity extends BaseTaptActivity {
     @Override
     public void addFragmentToContainer(final Fragment fragment) {
         if (!mSafeForFragmentTransaction) return;
-        mDrawerLayout.closeDrawer(Gravity.LEFT);
+        mDrawerLayout.closeDrawer(GravityCompat.START);
         getSupportFragmentManager()
                 .beginTransaction()
                 .replace(R.id.mainActivity_fragment_holder, fragment)
@@ -455,7 +454,7 @@ public class MainActivity extends BaseTaptActivity {
     @Override
     public void addFragmentToContainer(final Fragment fragment, String tag) {
         if (!mSafeForFragmentTransaction) return;
-        mDrawerLayout.closeDrawer(Gravity.LEFT);
+        mDrawerLayout.closeDrawer(GravityCompat.START);
         getSupportFragmentManager()
                 .beginTransaction()
                 .replace(R.id.mainActivity_fragment_holder, fragment, tag)
@@ -466,7 +465,7 @@ public class MainActivity extends BaseTaptActivity {
     @Override
     public void addFragmentOnTop(Fragment fragment, String tag) {
         if (!mSafeForFragmentTransaction) return;
-        mDrawerLayout.closeDrawer(Gravity.LEFT);
+        mDrawerLayout.closeDrawer(GravityCompat.START);
         hideKeyboard();
         getSupportFragmentManager()
                 .beginTransaction()
