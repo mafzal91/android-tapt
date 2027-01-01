@@ -93,6 +93,11 @@ public class UpdatesFragment extends BaseFragment {
         return instance;
     }
 
+    /** The next one starts empty. */
+    public static void forgetInstance() {
+        instance = null;
+    }
+
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {

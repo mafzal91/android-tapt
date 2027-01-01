@@ -66,6 +66,11 @@ public class GlobalFragment extends BaseFragment implements GlobalChoicesAdapter
         return instance;
     }
 
+    /** The next one starts empty. */
+    public static void forgetInstance() {
+        instance = null;
+    }
+
     private static final String TAG = GlobalFragment.class.getSimpleName();
 
     private RecyclerView vRecycler;
