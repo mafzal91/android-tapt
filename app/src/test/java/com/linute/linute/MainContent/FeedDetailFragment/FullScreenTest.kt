@@ -59,7 +59,7 @@ class FullScreenTest : GlobalTest() {
     }
 
     private fun show(link: Uri, type: Int = Post.POST_TYPE_IMAGE) {
-        activity.addFragmentOnTop(ViewFullScreenFragment.newInstance(link, type, 0), "full_view")
+        activity.addFragmentOnTop(ViewFullScreenFragment.newInstance(link, type), "full_view")
         settle()
     }
 

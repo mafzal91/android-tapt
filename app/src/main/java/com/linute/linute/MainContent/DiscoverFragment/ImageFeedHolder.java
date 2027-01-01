@@ -109,8 +109,7 @@ public class ImageFeedHolder extends BasePostFeedHolder {
             activity.addFragmentOnTop(
                     ViewFullScreenFragment.newInstance(
                             Uri.parse(mPost.getType() == Post.POST_TYPE_VIDEO ? mPost.getVideoUrl() : mPost.getImage()),
-                            mPost.getType(),
-                            0
+                            mPost.getType()
                     ),
                     FULL_VIEW
             );
