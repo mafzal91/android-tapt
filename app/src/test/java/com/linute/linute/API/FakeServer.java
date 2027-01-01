@@ -81,6 +81,7 @@ public class FakeServer extends ExternalResource {
             Object[] answer = mAnswers.poll();
             if (answer == null) answer = new Object[]{200, "{}"};
             if (answer.length > 2) await((CountDownLatch) answer[2]);
+            if ((int) answer[0] == 0) throw new IOException("no connection");
             return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
                     .code((int) answer[0]).message("")
                     .body(ResponseBody.create((String) answer[1], MediaType.get("application/json"))).build();
@@ -104,7 +105,7 @@ public class FakeServer extends ExternalResource {
         return ApplicationProvider.getApplicationContext();
     }
 
-    static SharedPreferences preferences() {
+    public static SharedPreferences preferences() {
         return context().getSharedPreferences(LinuteConstants.SHARED_PREF_NAME, Context.MODE_PRIVATE);
     }
 
@@ -119,13 +120,13 @@ public class FakeServer extends ExternalResource {
         ReflectionHelpers.setStaticField(DeviceInfoSingleton.class, "mDeviceInfoSingleton", null);
     }
 
-    /** The answer to the next request that has none yet. Without one it is 200 and "{}". */
-    void answer(int status, String body) {
+    /** The answer to the next request that has none yet. Without one it is 200 and "{}". 0 is no connection. */
+    public void answer(int status, String body) {
         mAnswers.add(new Object[]{status, body});
     }
 
     /** The same, but it only arrives after the countdown. */
-    CountDownLatch lateAnswer(int status, String body) {
+    public CountDownLatch lateAnswer(int status, String body) {
         CountDownLatch arrives = new CountDownLatch(1);
         mAnswers.add(new Object[]{status, body, arrives});
         return arrives;
@@ -140,7 +141,7 @@ public class FakeServer extends ExternalResource {
     }
 
     /** Whether the app has dealt with every answer, apart from what it left for the main thread. */
-    boolean isDone() {
+    public boolean isDone() {
         return API_Methods.CLIENT.dispatcher().runningCallsCount() == 0;
     }
 
@@ -167,7 +168,7 @@ public class FakeServer extends ExternalResource {
     }
 
     /** The next request is signed and has this JSON body, with its keys in any order. */
-    void assertSent(String method, String path, String json) throws Exception {
+    public void assertSent(String method, String path, String json) throws Exception {
         assertSentAs("token", method, path, json);
     }
 
@@ -200,7 +201,7 @@ public class FakeServer extends ExternalResource {
         assertEquals(4, request.headers().size());
     }
 
-    void assertNothingMore() {
+    public void assertNothingMore() {
         assertNull(mRequests.poll());
     }
 
