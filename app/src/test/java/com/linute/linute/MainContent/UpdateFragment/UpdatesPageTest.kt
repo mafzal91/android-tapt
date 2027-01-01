@@ -209,33 +209,23 @@ class UpdatesPageTest : UpdatesTest() {
         assertEquals("Name 1", rows().last())
     }
 
-    /** As it has always been: after a lost connection it never asks again. */
     @Test
-    fun withoutAConnectionMoreNeverLoads() {
-        fill(60)
-        open()
-        code = 0
-        toTheEnd()
-        assertEquals(activity.getString(R.string.bad_connection_text), ShadowToast.getTextOfLatestToast())
-        code = 200
-        scroll(-3000)
-        toTheEnd()
-        assertEquals("Name 11", rows().last())
-        assertTrue(hasSmallWheel())
-        assertEquals(2, lists())
-    }
+    fun withoutAConnectionMoreLoadsTheNextTime() = failsToLoadMore(0, R.string.bad_connection_text)
 
     @Test
-    fun afterAnErrorMoreLoadsTheNextTime() {
+    fun afterAnErrorMoreLoadsTheNextTime() = failsToLoadMore(500, R.string.error_communicating_server)
+
+    private fun failsToLoadMore(failure: Int, text: Int) {
         fill(60)
         open()
-        code = 500
+        code = failure
         toTheEnd()
-        assertEquals(activity.getString(R.string.error_communicating_server), ShadowToast.getTextOfLatestToast())
+        assertEquals(activity.getString(text), ShadowToast.getTextOfLatestToast())
         code = 200
         scroll(-3000)
         toTheEnd()
         assertEquals("Name 1", rows().last())
+        assertFalse(hasSmallWheel())
     }
 
     /** What is unread goes to the other unread ones, above. */
