@@ -5,12 +5,8 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.widget.FrameLayout
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -20,7 +16,6 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -247,7 +242,7 @@ private fun SettingsScreen(hasAnonChat: Boolean, isStaff: Boolean, version: Stri
             RowGap()
 
             RowHeading("") // as much space as with words
-            LogOutRow { onOpen(Row.LOG_OUT) }
+            TaptRow("Log Out", { onOpen(Row.LOG_OUT) }, color = Color(0xFFCC0000))
             RowLine()
             TaptRow("About", { onOpen(Row.ABOUT) }, note = version)
             if (isStaff) {
@@ -255,17 +250,6 @@ private fun SettingsScreen(hasAnonChat: Boolean, isStaff: Boolean, version: Stri
                 TaptRow("Change College", { onOpen(Row.CHANGE_COLLEGE) })
             }
         }
-    }
-}
-
-/** Still the old row. It moves on its own. */
-@Composable
-private fun LogOutRow(onClick: () -> Unit) {
-    Box(Modifier.clickable(interactionSource = null, indication = ripple(color = Color.Black), onClick = onClick)) {
-        AndroidView(
-            { context -> ColoredPreference(context).apply { title = "Log Out" }.getView(null, FrameLayout(context)) },
-            Modifier.fillMaxWidth(),
-        )
     }
 }
 
