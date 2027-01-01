@@ -17,6 +17,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.linute.linute.Compose.CenterOfAPage
+import com.linute.linute.Compose.SmallWheel
 import com.linute.linute.Compose.TaptTheme
 import com.linute.linute.R
 
@@ -50,7 +52,7 @@ private fun SexPage(savedSex: Int, isSaving: Boolean, onSave: (Int) -> Unit) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = CenterOfAPage) {
             AndroidView({ spinner }, Modifier.padding(32.dp))
-            if (isSaving) SavingWheel(Modifier.fillMaxHeight())
+            if (isSaving) SmallWheel(Modifier.fillMaxHeight())
         }
         if (!isSaving) SaveButton { spinner.selectedItemPosition.let { if (it != savedSex) onSave(it) } }
     }

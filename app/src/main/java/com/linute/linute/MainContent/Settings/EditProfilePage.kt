@@ -11,7 +11,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
-import android.widget.ProgressBar
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
@@ -21,7 +20,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.edit
 import com.linute.linute.API.LSDKUser
 import com.linute.linute.Compose.TaptButton
@@ -116,15 +114,7 @@ abstract class EditProfilePage(private val title: String, private val isShownEls
     }
 }
 
-/** Android leaves out half a pixel, Compose would go up. */
-val CenterOfAPage = Alignment.Horizontal { size, space, _ -> (space - size) / 2 }
-
 /** At the bottom. */
 @Composable
 fun BoxScope.SaveButton(onSave: () -> Unit) =
     TaptButton("Save Changes", onSave, Modifier.align(Alignment.BottomCenter).fillMaxWidth())
-
-/** Android's own small one, instead of the button. */
-@Composable
-fun SavingWheel(modifier: Modifier = Modifier) =
-    AndroidView({ ProgressBar(it, null, android.R.attr.progressBarStyleSmall) }, modifier)
