@@ -2,6 +2,7 @@ package com.linute.linute.MainContent.Global
 
 import android.content.Context
 import android.graphics.Rect
+import android.os.Build
 import android.os.Looper
 import android.provider.Settings
 import android.view.View
@@ -86,7 +87,7 @@ abstract class GlobalTest {
     fun setUp() {
         // Or nobody hears that the wheel has come down
         ShadowView.setUseRealViewAnimations(true)
-        ShadowView.setUseRealDrawTraversals(true)
+        if (Build.VERSION.SDK_INT >= 33) ShadowView.setUseRealDrawTraversals(true)
         val context = ApplicationProvider.getApplicationContext<Context>()
         context.getSharedPreferences(LinuteConstants.SHARED_PREF_NAME, Context.MODE_PRIVATE).edit()
             .putBoolean("isLoggedIn", true)
@@ -127,7 +128,7 @@ abstract class GlobalTest {
     @After
     fun tearDown() {
         ShadowView.setUseRealViewAnimations(false)
-        ShadowView.setUseRealDrawTraversals(false)
+        if (Build.VERSION.SDK_INT >= 33) ShadowView.setUseRealDrawTraversals(false)
         waits.values.forEach { it.countDown() }
         robot.close()
         API_Methods.CLIENT.dispatcher.executorService.shutdown()
