@@ -102,11 +102,8 @@ class Update @Throws(JSONException::class) constructor(json: JSONObject) {
         isRead = true
     }
 
-    /** The server marks the updates about a post as read when it is opened, but not that a friend posted it. */
-    fun isReadWithPost(postId: String): Boolean = post?.id == postId && when (updateType) {
-        UpdateType.FRIEND_POSTED_STATUS, UpdateType.FRIEND_POSTED_PHOTO, UpdateType.FRIEND_POSTED_VIDEO -> false
-        else -> true
-    }
+    /** The server marks the updates about a post as read when it is opened. */
+    fun isReadWithPost(postId: String): Boolean = post?.id == postId
 
     // These crash for an update that is not about a post, as before. Ask hasEventInformation() first.
 
