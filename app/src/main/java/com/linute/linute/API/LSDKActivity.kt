@@ -30,6 +30,13 @@ class LSDKActivity(context: Context) {
         return API_Methods.get(arrayOf("activities"), API_Methods.getMainHeader(mToken), params, callback)
     }
 
+    fun markActivityRead(id: String, callback: Callback): Call =
+        API_Methods.post("activities/$id/read", API_Methods.getMainHeader(mToken), emptyMap(), callback)
+
+    /** Also the ones that aren't loaded yet. */
+    fun markAllActivitiesRead(callback: Callback): Call =
+        API_Methods.post("activities/read", API_Methods.getMainHeader(mToken), emptyMap(), callback)
+
     private companion object {
         val ACTIONS = listOf(
             "commented photo", "commented status", "commented video",

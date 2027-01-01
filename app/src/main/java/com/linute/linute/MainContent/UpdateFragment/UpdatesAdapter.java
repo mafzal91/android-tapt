@@ -15,6 +15,7 @@ import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.bumptech.glide.signature.ObjectKey;
 import com.linute.linute.API.API_Methods;
 import com.linute.linute.API.LSDKPeople;
+import com.linute.linute.MainContent.EventBuses.NotificationsCounterSingleton;
 import com.linute.linute.MainContent.FeedDetailFragment.FeedDetailPage;
 import com.linute.linute.MainContent.MainActivity;
 import com.linute.linute.MainContent.TaptUser.TaptUserProfileFragment;
@@ -59,6 +60,26 @@ public class UpdatesAdapter extends SectionedRecyclerViewAdapter<RecyclerView.Vi
     //load more
     private short mFooterState = LoadMoreViewHolder.STATE_LOADING;
     private LoadMoreViewHolder.OnLoadMore mOnLoadMore;
+
+    private OnRead mOnRead;
+
+    public interface OnRead {
+        /** @param postId of the post that was opened with it, or null */
+        void onOpened(Update update, String postId);
+
+        void onMarkAll();
+    }
+
+    public void setOnRead(OnRead onRead) {
+        mOnRead = onRead;
+    }
+
+    /** The server can count some that aren't loaded yet. */
+    private boolean hasUnread() {
+        if (NotificationsCounterSingleton.getInstance().hasNewActivities()) return true;
+        for (Update update : mRecentItems) if (!update.isRead()) return true;
+        return false;
+    }
 
     public UpdatesAdapter(Context context, List<Update> recentItems, List<Update> olderItems) {
         mRecentItems = recentItems;
@@ -117,6 +138,7 @@ public class UpdatesAdapter extends SectionedRecyclerViewAdapter<RecyclerView.Vi
         } else if (getSectionCount() == 2) { //both non-empty
             tHolder.setTitleText(section == 0 ? "RECENT" : "OLDER");
         }
+        tHolder.mMarkAll.setVisibility(section == 0 && hasUnread() ? View.VISIBLE : View.GONE);
     }
 
     @Override //non header views
@@ -188,10 +210,13 @@ public class UpdatesAdapter extends SectionedRecyclerViewAdapter<RecyclerView.Vi
 
     public class UpdateItemHeaderViewHolder extends RecyclerView.ViewHolder {
         private TextView mTitleText;
+        private View mMarkAll;
 
         public UpdateItemHeaderViewHolder(View itemView) {
             super(itemView);
             mTitleText = (TextView) itemView.findViewById(R.id.updateFragment_section_title);
+            mMarkAll = itemView.findViewById(R.id.updateFragment_mark_all);
+            mMarkAll.setOnClickListener(v -> mOnRead.onMarkAll());
         }
 
         public void setTitleText(String title) {
@@ -208,6 +233,7 @@ public class UpdatesAdapter extends SectionedRecyclerViewAdapter<RecyclerView.Vi
         private TextView mNameText;
         private TextView mDescriptionText;
         private TextView mTimeView;
+        private View mUnreadDot;
 
         private Update mUpdate;
 
@@ -222,6 +248,7 @@ public class UpdatesAdapter extends SectionedRecyclerViewAdapter<RecyclerView.Vi
             mNameText = (TextView) itemView.findViewById(R.id.updatesFragment_name_text);
             mDescriptionText = (TextView) itemView.findViewById(R.id.updatesFragment_description);
             mTimeView = (TextView) itemView.findViewById(R.id.time);
+            mUnreadDot = itemView.findViewById(R.id.updatesFragment_unread);
 
             //clicking name or profile image takes person to user's profile
             mProfileImage.setOnClickListener(this);
@@ -244,6 +271,7 @@ public class UpdatesAdapter extends SectionedRecyclerViewAdapter<RecyclerView.Vi
                             sendReadAsync(mUpdate.getActionID());
                             mUpdate.markViewed();
                         }
+                        mOnRead.onOpened(mUpdate, mUpdate.getPost() == null ? null : mUpdate.getPost().getId());
                     }
                 }
             });
@@ -259,7 +287,8 @@ public class UpdatesAdapter extends SectionedRecyclerViewAdapter<RecyclerView.Vi
             mDescriptionText.setText(update.getDescription());
             mTimeView.setText(Utils.getTimeAgoString(update.getActionTime()));
 
-            itemView.setBackgroundColor(update.isViewed() ? 0 : 0x2284CFDF);
+            itemView.setBackgroundColor(update.isRead() ? 0 : 0x2284CFDF);
+            mUnreadDot.setVisibility(update.isRead() ? View.GONE : View.VISIBLE);
 
             setUpPictures(update); //profile and event image
         }
@@ -310,6 +339,7 @@ public class UpdatesAdapter extends SectionedRecyclerViewAdapter<RecyclerView.Vi
                                 FeedDetailPage.newInstance(mUpdate.getPost())
                         );
                         update.markViewed();
+                        mOnRead.onOpened(update, update.getPost().getId());
                     }
                 });
 
@@ -333,6 +363,7 @@ public class UpdatesAdapter extends SectionedRecyclerViewAdapter<RecyclerView.Vi
                 ((MainActivity) mContext)
                         .addFragmentToContainer(
                                 TaptUserProfileFragment.newInstance(mUpdate.getUserFullName(), mUpdate.getUserId()));
+                mOnRead.onOpened(mUpdate, null);
             }
 
         }
@@ -373,16 +404,19 @@ public class UpdatesAdapter extends SectionedRecyclerViewAdapter<RecyclerView.Vi
                         if (mFollowed) return; //won't do anything if button pressed twice
 
                         mFollowed = true;
+                        // The list can be drawn again before the server answers
+                        final Update followed = mUpdate;
+                        followed.setFollowedBack(true);
+                        mOnRead.onOpened(mUpdate, null);
                         mEventPicture.setVisibility(View.INVISIBLE);
                         Map<String, Object> params = new HashMap<>();
                         params.put("user", mUpdate.getUserId());
 
                         new LSDKPeople(mContext).postFollow(params, new Callback() {
-                            final String temp = mUpdate.getActionID();
-
                             @Override
                             public void onFailure(Call call, IOException e) {
                                 mFollowed = false;
+                                followed.setFollowedBack(false);
 
                                 final MainActivity activity = ((MainActivity) mContext);
                                 if (activity == null) return;
@@ -391,11 +425,7 @@ public class UpdatesAdapter extends SectionedRecyclerViewAdapter<RecyclerView.Vi
                                     @Override
                                     public void run() {
                                         Utils.showBadConnectionToast(activity);
-
-                                        if (temp.equals(mUpdate.getActionID())) {
-                                            mEventPicture.setImageResource(R.drawable.follow_back);
-                                            mUpdate.setFollowedBack(false);
-                                        }
+                                        notifyDataSetChanged(); // the button is back
                                     }
                                 });
                             }
@@ -406,22 +436,17 @@ public class UpdatesAdapter extends SectionedRecyclerViewAdapter<RecyclerView.Vi
 
                                 final MainActivity activity  = (MainActivity) mContext;
                                 if (!response.isSuccessful()) { //unsuccessful, undo button change
+                                    followed.setFollowedBack(false);
                                     activity.runOnUiThread(new Runnable() {
                                         @Override
                                         public void run() {
                                             mFollowed = false;
                                             if (activity != null) {
                                                 Utils.showServerErrorToast(activity);
-
-                                                if (temp.equals(mUpdate.getActionID())) {
-                                                    mEventPicture.setImageResource(R.drawable.follow_back);
-                                                    mUpdate.setFollowedBack(false);
-                                                }
+                                                notifyDataSetChanged(); // the button is back
                                             }
                                         }
                                     });
-                                } else {
-                                    if (temp.equals(mUpdate.getActionID())) mUpdate.setFollowedBack(true);
                                 }
                             }
                         });

@@ -237,6 +237,8 @@ public class UpdateTest {
         assertTrue(update.isViewed());
         update.markViewed();
         assertFalse(update.isRead());
+        update.markRead();
+        assertTrue(update.isRead());
     }
 
     /** The names are used in a switch, one of them with a typing error. */
