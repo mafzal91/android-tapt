@@ -356,7 +356,7 @@ class UpdatesFragment : BaseFragment() {
         wheel?.isRefreshing = false
     }
 
-    /** The end of the list is on the screen. After a lost connection it never loads more, as it has always been. */
+    /** The end of the list is on the screen. What didn't load is asked for the next time. */
     private fun loadMore() {
         val context = activity ?: return
         if (!list.hasMore || wheel?.isRefreshing == true || isLoadingMore) return
@@ -365,7 +365,10 @@ class UpdatesFragment : BaseFragment() {
         // The last page is shorter
         val from = maxOf(skip, 0)
         LSDKActivity(context).getActivities(from, PAGE + minOf(skip, 0), object : Callback {
-            override fun onFailure(call: Call, e: IOException) = tell(Utils::showBadConnectionToast)
+            override fun onFailure(call: Call, e: IOException) {
+                isLoadingMore = false
+                tell(Utils::showBadConnectionToast)
+            }
 
             override fun onResponse(call: Call, response: Response) {
                 val answer = read(response)
