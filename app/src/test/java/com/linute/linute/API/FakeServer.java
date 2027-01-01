@@ -41,6 +41,9 @@ import okhttp3.Request;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
 import okio.Buffer;
+import okio.BufferedSource;
+import okio.ForwardingSource;
+import okio.Okio;
 
 /** Takes the app's requests instead of the real server, so a test can read what was sent. */
 public class FakeServer extends ExternalResource {
@@ -61,6 +64,7 @@ public class FakeServer extends ExternalResource {
 
     private final BlockingQueue<Request> mRequests = new LinkedBlockingQueue<>();
     private final BlockingQueue<Object[]> mAnswers = new LinkedBlockingQueue<>();
+    private volatile boolean mLastAnswerClosed;
     private OkHttpClient mRealClient;
     private String mRealHost;
     private String mRealVersion;
@@ -82,9 +86,17 @@ public class FakeServer extends ExternalResource {
             if (answer == null) answer = new Object[]{200, "{}"};
             if (answer.length > 2) await((CountDownLatch) answer[2]);
             if ((int) answer[0] == 0) throw new IOException("no connection");
+            mLastAnswerClosed = false;
+            Buffer body = new Buffer().writeUtf8((String) answer[1]);
+            BufferedSource source = Okio.buffer(new ForwardingSource(body) {
+                @Override
+                public void close() {
+                    mLastAnswerClosed = true;
+                }
+            });
             return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
                     .code((int) answer[0]).message("")
-                    .body(ResponseBody.create((String) answer[1], MediaType.get("application/json"))).build();
+                    .body(ResponseBody.create(source, MediaType.get("application/json"), body.size())).build();
         }).build();
 
         preferences().edit().clear().putString("userToken", "token").putString("userID", "me").commit();
@@ -143,6 +155,11 @@ public class FakeServer extends ExternalResource {
     /** Whether the app has dealt with every answer, apart from what it left for the main thread. */
     public boolean isDone() {
         return API_Methods.CLIENT.dispatcher().runningCallsCount() == 0;
+    }
+
+    /** An answer that is left open keeps its connection. */
+    public boolean isLastAnswerClosed() {
+        return mLastAnswerClosed;
     }
 
     Request next() throws InterruptedException {

@@ -14,6 +14,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.view.inspector.WindowInspector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.getOrNull
@@ -26,6 +27,7 @@ import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.round
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -144,6 +146,30 @@ class FeedbackScreenTest {
         waitFor { activity.isFinishing }
     }
 
+    /** Both reach the button before it is drawn as off. */
+    @Test
+    fun sendsOnceForTwoQuickTaps() {
+        open()
+        type("Nice")
+        val click = buttonNode.fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        scenario.onActivity {
+            click()
+            click()
+        }
+        waitFor { activity.isFinishing }
+        assertSent("Nice")
+        server.assertNothingMore()
+    }
+
+    @Test
+    fun closesTheAnswer() {
+        open()
+        type("Nice")
+        tap(button())
+        waitFor { activity.isFinishing }
+        assertTrue(server.isLastAnswerClosed())
+    }
+
     /** Nothing says that it is busy, but field and button are off, so a second tap sends nothing. */
     @Test
     fun sendsOnceWhileTheAnswerIsSlow() {
@@ -240,6 +266,18 @@ class FeedbackScreenTest {
         assertTrue(keyboard())
     }
 
+    /** TalkBack and others don't touch the screen, they ask the field to click itself. */
+    @Test
+    fun theKeyboardComesWithAClickFromTalkBack() {
+        open()
+        fieldNode.performSemanticsAction(SemanticsActions.OnClick)
+        settle()
+        assertTrue(inUse())
+        assertTrue(keyboard())
+        type("Nice")
+        assertEquals("Nice", text())
+    }
+
     @Test
     fun theKeyboardGoesWhileItSends() {
         server.lateAnswer(200, "{}").also {
@@ -292,6 +330,25 @@ class FeedbackScreenTest {
         assertTrue(redMark())
     }
 
+    @Test
+    fun staysInUseWithTheKeyboardOpen() {
+        open()
+        type("Nice")
+        recreate()
+        assertTrue(inUse())
+        assertTrue(keyboard())
+        type(" app")
+        assertEquals("Nice app", text())
+    }
+
+    @Test
+    fun staysOutOfUse() {
+        open()
+        recreate()
+        assertFalse(inUse())
+        assertFalse(keyboard())
+    }
+
     /** Oddity: the new screen doesn't know that the text is on its way, and stays. */
     @Test
     fun staysWhenItIsMadeAgainWhileSending() {
@@ -318,6 +375,8 @@ class FeedbackScreenTest {
         assertEquals("Tell us at we could do to provide the best experience for you.", hint())
         assertEquals("Send", buttonLabel())
         assertEquals("Navigate up", arrowLabel())
+        type("Nice")
+        assertEquals("TalkBack still has a name for the field", "Tell us at we could do to provide the best experience for you.", hint())
     }
 
     // Where things are, in pixels

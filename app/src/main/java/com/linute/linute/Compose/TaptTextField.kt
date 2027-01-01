@@ -1,8 +1,6 @@
 package com.linute.linute.Compose
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.absolutePadding
@@ -19,10 +17,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.autoSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -58,13 +65,20 @@ fun TaptTextField(
 ) {
     val accent = MaterialTheme.colorScheme.secondary
     val style = plainText(18.sp)
-    val interactions = remember { MutableInteractionSource() }
-    val focused by interactions.collectIsFocusedAsState()
+    // When Android makes the screen again, the field stays in use and the keyboard open. The saver
+    // keeps a copy: without it, the old screen would still change the saved value as it goes away
+    var inUse by rememberSaveable(stateSaver = autoSaver()) { mutableStateOf(false) }
+    val wasInUse = remember { inUse }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { if (wasInUse) focus.requestFocus() }
 
     CompositionLocalProvider(LocalTextSelectionColors provides TextSelectionColors(accent, accent.copy(alpha = 0.4f))) {
         BasicTextField(
             state,
-            modifier.semantics { if (error != null) error(error) },
+            modifier
+                .focusRequester(focus)
+                .onFocusChanged { inUse = it.isFocused }
+                .semantics { if (error != null) error(error) },
             enabled = enabled,
             inputTransformation = InputTransformation { onEdit() },
             textStyle = style.copy(color = if (enabled) TEXT else TEXT_DISABLED),
@@ -72,22 +86,27 @@ fun TaptTextField(
                 capitalization = KeyboardCapitalization.Sentences,
                 autoCorrectEnabled = false,
                 imeAction = ImeAction.Done,
-                showKeyboardOnFocus = false, // only with a tap
             ),
             lineLimits = TextFieldLineLimits.SingleLine,
-            interactionSource = interactions,
             cursorBrush = SolidColor(accent),
             decorator = { field ->
                 Row {
                     // As wide as there is room, so English text is on the left on a phone in Arabic
                     Box(Modifier.weight(1f), propagateMinConstraints = true) {
-                        if (state.text.isEmpty()) Text(hint, maxLines = 1, softWrap = false, style = style.copy(color = HINT))
+                        // Always there, so TalkBack has a name for the field, but only seen while it is empty
+                        Text(
+                            hint,
+                            Modifier.drawWithContent { if (state.text.isEmpty()) drawContent() },
+                            maxLines = 1,
+                            softWrap = false,
+                            style = style.copy(color = HINT),
+                        )
                         field()
                     }
                     if (error != null) {
                         Box(Modifier.align { size, space -> (space - size) / 2 }) {
                             ErrorMark()
-                            if (focused) ErrorBubble(error)
+                            if (inUse) ErrorBubble(error)
                         }
                     }
                 }
