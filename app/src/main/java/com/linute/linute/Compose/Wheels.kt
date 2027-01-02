@@ -12,8 +12,5 @@ fun SmallWheel(modifier: Modifier = Modifier) =
     AndroidView({ ProgressBar(it, null, android.R.attr.progressBarStyleSmall) }, modifier)
 
 @Composable
-fun Wheel(modifier: Modifier = Modifier) = AndroidView(::ProgressBar, modifier)
-
-@Composable
 fun LargeWheel(modifier: Modifier = Modifier) =
     AndroidView({ ProgressBar(it, null, android.R.attr.progressBarStyleLarge) }, modifier)

@@ -1,8 +1,12 @@
 package com.linute.linute.MainContent.DiscoverFragment
 
+import android.content.Context
 import android.graphics.drawable.Drawable
 import android.os.SystemClock
+import android.view.Gravity
+import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.ProgressBar
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Easing
@@ -40,6 +44,7 @@ import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -53,13 +58,15 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,7 +87,6 @@ import com.linute.linute.Compose.CenterOfAPage
 import com.linute.linute.Compose.CenterOfAPlace
 import com.linute.linute.Compose.CenterOfARow
 import com.linute.linute.Compose.Face
-import com.linute.linute.Compose.Wheel
 import com.linute.linute.Compose.plainText
 import com.linute.linute.R
 import com.linute.linute.UtilsAndHelpers.RingProgressView
@@ -95,6 +101,7 @@ import kotlin.math.cos
 
 /** What a row shows of a post, which itself doesn't tell when it changes. */
 internal data class PostLook(
+    val id: String,
     val name: String,
     val face: String,
     val time: String,
@@ -105,7 +112,7 @@ internal data class PostLook(
     val comments: Int,
 ) {
     constructor(post: Post) : this(
-        post.userName.orEmpty(), post.userImage.orEmpty(), post.postTime, post.isPrivacyChanged,
+        post.id.orEmpty(), post.userName.orEmpty(), post.userImage.orEmpty(), post.postTime, post.isPrivacyChanged,
         post.title.orEmpty(), post.numLike, post.isPostLiked, post.numOfComments,
     )
 }
@@ -114,7 +121,9 @@ internal data class PostLook(
  * @param time of showing it. The next one asks for the picture again, when it didn't load
  * @param tiny a copy to show while the real one loads
  */
-internal data class Photo(val address: String?, val size: IntSize, val tiny: String?, val time: Int)
+internal data class Photo(val address: String?, val size: IntSize, val tiny: String?, val time: Int) {
+    fun heightFor(width: Int) = (width.toFloat() * size.height / size.width).toInt()
+}
 
 /** The ring in place of the icon to share. */
 internal data class Sharing(val progress: Int, val text: String? = null, val color: Int = R.color.blue_color)
@@ -136,9 +145,9 @@ internal fun PostRow(post: PostLook, photo: Photo?, sharing: Sharing?, pictures:
         Owner(post, taps::person)
         if (photo != null) {
             Line()
-            PhotoOfAPost(photo, pictures, onDoubleTap = { if (!post.isLiked) taps.like() }, taps::wholePhoto)
+            PhotoOfAPost(post.id, photo, pictures, onDoubleTap = { if (!post.isLiked) taps.like() }, taps::wholePhoto)
         } else {
-            Words(post.words, taps::like)
+            Words(post.id, post.words, taps::like)
         }
         Buttons {
             Row(
@@ -183,8 +192,8 @@ private fun Owner(post: PostLook, onPerson: () -> Unit) {
 
 /** Two quick taps, also beside the words, change the like. As before, a third one changes it back. */
 @Composable
-private fun Words(words: String, onDoubleTap: () -> Unit) {
-    var last by remember { mutableLongStateOf(-DOUBLE_TAP) }
+private fun Words(post: String, words: String, onDoubleTap: () -> Unit) {
+    var last by remember(post) { mutableLongStateOf(-DOUBLE_TAP) }
     Box(
         Modifier.fillMaxWidth().tap {
             val now = SystemClock.uptimeMillis()
@@ -202,24 +211,21 @@ private fun Words(words: String, onDoubleTap: () -> Unit) {
 
 /** As wide as the row. Two quick taps send a red wave over it. */
 @Composable
-private fun PhotoOfAPost(photo: Photo, pictures: RequestManager, onDoubleTap: () -> Unit, onLongPress: () -> Unit) {
+private fun PhotoOfAPost(post: String, photo: Photo, pictures: RequestManager, onDoubleTap: () -> Unit, onLongPress: () -> Unit) {
     val scope = rememberCoroutineScope()
     val doubleTap by rememberUpdatedState(onDoubleTap)
     val longPress by rememberUpdatedState(onLongPress)
-    val resources = LocalResources.current
     val wave = remember { Wave() }
-    var isLoading by remember(photo) { mutableStateOf(true) }
 
     CompositionLocalProvider(LocalViewConfiguration provides PatientFinger(LocalViewConfiguration.current)) {
         Box(
             Modifier
                 .background(colorResource(R.color.seperator_color))
                 .layout { content, space ->
-                    val height = (space.maxWidth.toFloat() * photo.size.height / photo.size.width).toInt()
-                    val placed = content.measure(Constraints.fixed(space.maxWidth, height))
+                    val placed = content.measure(Constraints.fixed(space.maxWidth, photo.heightFor(space.maxWidth)))
                     layout(placed.width, placed.height) { placed.place(0, 0) }
                 }
-                .pointerInput(Unit) {
+                .pointerInput(post) { // not half on one post and half on the next
                     detectTapGestures(
                         onDoubleTap = {
                             scope.launch { wave.roll(it) }
@@ -227,26 +233,54 @@ private fun PhotoOfAPost(photo: Photo, pictures: RequestManager, onDoubleTap: ()
                         },
                         onLongPress = { longPress() },
                     )
+                }
+                .drawWithContent {
+                    drawContent()
+                    with(wave) { draw() }
                 },
-            CenterOfAPlace,
         ) {
             AndroidView(
-                factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.FIT_XY } },
+                factory = ::PhotoView,
                 modifier = Modifier.fillMaxSize(),
                 onReset = {}, // the list uses it again for another post
-                onRelease = { pictures.clear(it) },
-                update = { view ->
-                    pictures.load(photo.address)
-                        .diskCacheStrategy(DiskCacheStrategy.DATA)
-                        .dontAnimate()
-                        .placeholder(photo.tiny?.let { Utils.decodeImageBase64(it)?.toDrawable(resources) })
-                        .listener(WhenThere { isLoading = false })
-                        .into(view)
-                },
+                onRelease = { pictures.clear(it.picture) },
+                update = { it.show(photo, pictures) },
             )
-            Box(Modifier.fillMaxSize().drawBehind { with(wave) { draw() } })
-            if (isLoading) Wheel()
         }
+    }
+}
+
+/**
+ * The picture, and a wheel until it is there. A view of its own, because Glide tells the first listener
+ * again when the same picture is asked for a second time. So the listener belongs to the view, not to a post.
+ */
+private class PhotoView(context: Context) : FrameLayout(context), RequestListener<Drawable> {
+    val picture = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_XY }
+    private val wheel = ProgressBar(context)
+
+    init {
+        addView(picture, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(wheel, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+    }
+
+    fun show(photo: Photo, pictures: RequestManager) {
+        wheel.visibility = VISIBLE
+        val width = resources.displayMetrics.widthPixels
+        pictures.load(photo.address)
+            .diskCacheStrategy(DiskCacheStrategy.DATA)
+            .dontAnimate()
+            .override(width, photo.heightFor(width).coerceAtLeast(1)) // the view still has the size of the post before
+            .placeholder(photo.tiny?.let { Utils.decodeImageBase64(it)?.toDrawable(resources) })
+            .listener(this)
+            .into(picture)
+    }
+
+    /** As before, the wheel turns on. */
+    override fun onLoadFailed(e: GlideException?, model: Any?, target: Target<Drawable>, isFirstResource: Boolean) = false
+
+    override fun onResourceReady(drawable: Drawable, model: Any, target: Target<Drawable>?, source: DataSource, isFirstResource: Boolean): Boolean {
+        wheel.visibility = GONE
+        return false
     }
 }
 
@@ -277,16 +311,6 @@ private val SlowAtBothEnds = Easing { cos((it + 1) * PI).toFloat() / 2 + 0.5f }
 /** Newer phones see a long press after 400 already. */
 private class PatientFinger(other: ViewConfiguration) : ViewConfiguration by other {
     override val longPressTimeoutMillis get() = 500L
-}
-
-/** A picture that doesn't load never is. */
-private class WhenThere(private val action: () -> Unit) : RequestListener<Drawable> {
-    override fun onLoadFailed(e: GlideException?, model: Any?, target: Target<Drawable>, isFirstResource: Boolean) = false
-
-    override fun onResourceReady(picture: Drawable, model: Any, target: Target<Drawable>?, source: DataSource, isFirstResource: Boolean): Boolean {
-        action()
-        return false
-    }
 }
 
 /** What a row shows of a poll. */
@@ -334,7 +358,9 @@ private fun Choice(choice: ChoiceLook, onClick: () -> Unit) {
         val color = if (choice.isVoted && choice.item.mColor != 0) Color(choice.item.mColor) else gray
         val isEmpty = choice.item.mColor == 0
         Box(
-            Modifier.fillMaxWidth().height(32.dp).drawBehind {
+            Modifier.fillMaxWidth().height(32.dp).semantics {
+                progressBarRangeInfo = ProgressBarRangeInfo(choice.filled.toFloat(), 0f..100f)
+            }.drawBehind {
                 val corner = CornerRadius(4.dp.roundToPx().toFloat())
                 val edge = 2.dp.roundToPx().toFloat()
                 drawRoundRect(color, Offset(edge / 2, edge / 2), Size(size.width - edge, size.height - edge), corner, Stroke(edge))
