@@ -9,7 +9,8 @@
         android:id="@+id/appbar_layout"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        app:elevation="4dp">
+        app:elevation="4dp"
+        app:layout_behavior="com.linute.linute.Compose.SnappingBar">
 
         <androidx.compose.ui.platform.ComposeView
             android:id="@+id/updates_bar"
