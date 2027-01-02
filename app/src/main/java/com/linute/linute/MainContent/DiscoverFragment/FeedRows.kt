@@ -1,6 +1,5 @@
 package com.linute.linute.MainContent.DiscoverFragment
 
-import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.os.SystemClock
 import android.widget.ImageView
@@ -70,6 +69,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.graphics.drawable.toDrawable
 import com.bumptech.glide.RequestManager
 import com.bumptech.glide.load.DataSource
 import com.bumptech.glide.load.engine.DiskCacheStrategy
@@ -151,7 +151,7 @@ internal fun PostRow(post: PostLook, photo: Photo?, sharing: Sharing?, pictures:
             ) { IconAndNumber(if (post.isLiked) R.drawable.ic_fire else R.drawable.ic_fire_off, post.likes) }
             CommentsButton(
                 post.comments, taps::comments,
-                Modifier.padding(start = dimensionResource(R.dimen.half_margin), end = dimensionResource(R.dimen.activity_horizontal_margin)),
+                inside = Modifier.padding(start = dimensionResource(R.dimen.half_margin), end = dimensionResource(R.dimen.activity_horizontal_margin)),
             )
             ShareButton(sharing, taps::share)
             Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = AbsoluteAlignment.CenterRight) { Dots(taps::options) }
@@ -239,7 +239,7 @@ private fun PhotoOfAPost(photo: Photo, pictures: RequestManager, onDoubleTap: ()
                     pictures.load(photo.address)
                         .diskCacheStrategy(DiskCacheStrategy.DATA)
                         .dontAnimate()
-                        .placeholder(photo.tiny?.let { BitmapDrawable(resources, Utils.decodeImageBase64(it)) })
+                        .placeholder(photo.tiny?.let { Utils.decodeImageBase64(it)?.toDrawable(resources) })
                         .listener(WhenThere { isLoading = false })
                         .into(view)
                 },
@@ -320,7 +320,7 @@ internal fun PollRow(poll: PollLook, onVote: (PollChoiceItem) -> Unit, onComment
                 Modifier.absolutePadding(left = margin).fillMaxHeight().widthIn(min = 48.dp),
                 verticalAlignment = CenterOfARow,
             ) { IconAndNumber(R.drawable.ic_team, "${poll.votes}") }
-            CommentsButton(poll.comments, onComments, outside = Modifier.padding(start = margin))
+            CommentsButton(poll.comments, onComments, Modifier.padding(start = margin))
         }
     }
 }
@@ -383,12 +383,12 @@ private fun IconAndNumber(@DrawableRes icon: Int, number: String, tint: ColorFil
 
 /** Paler for a moment after a tap. */
 @Composable
-private fun CommentsButton(comments: Int, onClick: () -> Unit, inside: Modifier = Modifier, outside: Modifier = Modifier) {
+private fun CommentsButton(comments: Int, onClick: () -> Unit, modifier: Modifier = Modifier, inside: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     var isTapped by remember { mutableStateOf(false) }
     val gray = colorResource(R.color.inactive_grey)
     Row(
-        outside
+        modifier
             .fillMaxHeight()
             .alpha(if (isTapped) 0.5f else 1f)
             .tap {

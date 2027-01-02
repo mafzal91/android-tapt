@@ -1,12 +1,12 @@
 package com.linute.linute.MainContent.DiscoverFragment
 
-import android.net.Uri
 import android.view.ViewGroup
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.IntSize
+import androidx.core.net.toUri
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.RequestManager
 import com.linute.linute.API.API_Methods
@@ -77,7 +77,7 @@ internal class PostRowHolder(
     override fun wholePhoto() {
         if (post.type == Post.POST_TYPE_STATUS) return
         SingleVideoPlaybackManager.getInstance().stopPlayback()
-        val address = Uri.parse(if (post.type == Post.POST_TYPE_VIDEO) post.videoUrl else post.image)
+        val address = (if (post.type == Post.POST_TYPE_VIDEO) post.videoUrl else post.image).orEmpty().toUri()
         (activity as MainActivity).addFragmentOnTop(ViewFullScreenFragment.newInstance(address, post.type), ImageFeedHolder.FULL_VIEW)
         // The list doesn't move under the finger that is still down
         itemView.parent?.requestDisallowInterceptTouchEvent(true)
