@@ -279,7 +279,7 @@ abstract class GlobalTest {
     }
 
     /** With a finger, in the middle of the page. */
-    protected fun drag(y: Int) = robot.screen().run { robot.swipe(centerX(), centerY(), centerX(), centerY() + y) }
+    protected fun drag(y: Int, ms: Int = 160) = robot.screen().run { robot.swipe(centerX(), centerY(), centerX(), centerY() + y, ms) }
 
     protected fun pull() {
         drag(dp(300))

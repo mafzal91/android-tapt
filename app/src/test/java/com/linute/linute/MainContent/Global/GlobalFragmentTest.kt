@@ -443,6 +443,23 @@ class GlobalFragmentTest : GlobalTest() {
         assertTrue(isThere("Hottest"))
     }
 
+    /** As slow as 40 pixels in a second, and still moving when it lifts. It needs the density of a real phone. */
+    @Test
+    @Config(qualifiers = "w392dp-h800dp-440dpi")
+    fun aVerySlowFingerDoesNotLeaveTheBarHalfOpen() {
+        fillMany()
+        open()
+        val top = robot.screen().top
+        drag(-dp(25), ms = 1700)
+        assertEquals("less than half away", top, bar().top)
+        drag(-dp(50), ms = 3400)
+        assertEquals("more than half away", top, bar().bottom)
+        drag(dp(25), ms = 1700)
+        assertEquals("less than half back", top, bar().bottom)
+        drag(dp(50), ms = 3400)
+        assertEquals("more than half back", top, bar().top)
+    }
+
     @Test
     fun aShortListAndAnEmptyPageBringTheBarBackToo() {
         for (code in listOf(200, 0)) {

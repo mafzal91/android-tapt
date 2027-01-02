@@ -52,7 +52,7 @@ class UpdatesPageTest : UpdatesTest() {
 
     private fun toTheEnd() = repeat(3) { scroll(99_999) }
 
-    private fun drag(down: Int) = robot.screen().run { robot.swipe(centerX(), centerY(), centerX(), centerY() + down) }
+    private fun drag(down: Int, ms: Int = 160) = robot.screen().run { robot.swipe(centerX(), centerY(), centerX(), centerY() + down, ms) }
 
     private fun pull() {
         drag(dp(300))
@@ -408,6 +408,22 @@ class UpdatesPageTest : UpdatesTest() {
         drag(dp(100))
         assertEquals("before the top of the list", 0, bar().top)
         assertFalse("Name 40" in rows())
+    }
+
+    /** As slow as 40 pixels in a second, and still moving when it lifts. It needs the density of a real phone. */
+    @Test
+    @Config(qualifiers = "w392dp-h800dp-440dpi")
+    fun aVerySlowFingerDoesNotLeaveTheBarHalfOpen() {
+        fill(40)
+        open()
+        drag(-dp(25), ms = 1700)
+        assertEquals("less than half away", 0, bar().top)
+        drag(-dp(50), ms = 3400)
+        assertEquals("more than half away", -bar().height(), bar().top)
+        drag(dp(25), ms = 1700)
+        assertEquals("less than half back", -bar().height(), bar().top)
+        drag(dp(50), ms = 3400)
+        assertEquals("more than half back", 0, bar().top)
     }
 
     @Test
