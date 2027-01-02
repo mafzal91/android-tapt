@@ -75,6 +75,12 @@ abstract class GlobalTest {
     /** What was sent about posts: likes and views. */
     protected val posts: MutableList<String> = Collections.synchronizedList(mutableListOf())
 
+    /** What was sent about polls. */
+    protected val polls: MutableList<String> = Collections.synchronizedList(mutableListOf())
+
+    /** Whether the live connection is there. */
+    protected var isConnected = false
+
     @get:Rule(order = 0)
     val pictures = FakePictures()
 
@@ -118,8 +124,10 @@ abstract class GlobalTest {
         ReflectionHelpers.setField(TaptSocket.getInstance(), "mSocket", object : Socket(Manager(URI("http://tapt.test")), "/", null) {
             override fun connect() = this
             override fun disconnect() = this
+            override fun connected() = isConnected
             override fun emit(event: String, vararg args: Any?): Emitter {
                 if (":posts:" in event) posts += event.substringAfter(":posts:") + " " + args[0]
+                if (":polls:" in event) polls += event.substringAfter(":polls:") + " " + args[0]
                 return this
             }
         })
