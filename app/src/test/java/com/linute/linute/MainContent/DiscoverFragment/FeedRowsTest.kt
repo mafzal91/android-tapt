@@ -543,9 +543,9 @@ class FeedRowsTest : GlobalTest() {
             val first = robot.draw()
             settle()
             val then = robot.draw()
-            for (x in listOf(dp(8), dp(24), dp(45), first.width / 2)) for (y in bar().bottom until first.height - dp(90)) {
+            for (x in listOf(dp(8), dp(70), dp(85), first.width / 2)) for (y in bar().bottom until first.height - dp(90)) {
                 val color = first.getPixel(x, y)
-                // The place of a picture is gray until it is there, and a wheel turns in the middle
+                // The place of a picture (and a face, which is left out) is gray until it is there, and a wheel turns in the middle
                 val isLoading = then.getPixel(dp(8), y) != Color.WHITE && first.getPixel(dp(8), y) == 0xFFD3D6DB.toInt()
                 if (!isLoading) assertEquals("time $time at $x, $y", "%08X".format(then.getPixel(x, y)), "%08X".format(color))
             }
@@ -556,13 +556,16 @@ class FeedRowsTest : GlobalTest() {
     @Test
     fun aTapIsForThePostThatIsShown() {
         feed(*manyPosts())
-        list().scrollBy(0, dp(900))
-        robot.draw()
-        val likes = words().first { it.length == 3 && place(it).centerY() in bar().bottom + dp(60)..robot.screen().bottom - dp(200) }
-        robot.press(iconBefore(likes), 1)
+        list().scrollBy(0, dp(1500))
         settle()
-        val post = likes.toInt() - 100
-        assertEquals("$post", likes().single().getString("room"))
+        val likes = words().first { it.length == 3 && place(it).centerY() in bar().bottom + dp(60)..robot.screen().bottom - dp(200) }
+        val fire = iconBefore(likes)
+        list().scrollBy(0, -dp(1500))
+        settle()
+        list().scrollBy(0, dp(1500))
+        robot.press(fire, 1)
+        settle()
+        assertEquals("${likes.toInt() - 100}", likes().single().getString("room"))
         assertTrue(isThere("${likes.toInt() + 1}"))
     }
 
