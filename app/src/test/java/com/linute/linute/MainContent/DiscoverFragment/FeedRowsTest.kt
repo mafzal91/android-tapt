@@ -4,8 +4,12 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
 import android.util.Base64
+import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.recyclerview.widget.RecyclerView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.bumptech.glide.Glide
 import com.linute.linute.MainContent.FeedDetailFragment.FeedDetailPage
@@ -13,6 +17,7 @@ import com.linute.linute.MainContent.FeedDetailFragment.ViewFullScreenFragment
 import com.linute.linute.MainContent.Global.GlobalTest
 import com.linute.linute.MainContent.TaptUser.TaptUserProfileFragment
 import com.linute.linute.R
+import com.linute.linute.UtilsAndHelpers.RingProgressView
 import com.linute.linute.UtilsAndHelpers.Utils
 import org.json.JSONArray
 import org.json.JSONObject
@@ -27,8 +32,10 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
+import org.robolectric.util.ReflectionHelpers
 import java.io.ByteArrayOutputStream
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** The rows of the feed without a video: words, a picture, and a poll. In the real feed, with a pretend server. */
 @RunWith(AndroidJUnit4::class)
@@ -310,7 +317,10 @@ class FeedRowsTest : GlobalTest() {
         val icon = look()
         generateSequence { shadowOf(activity).nextStartedActivity }.count() // what the start opened
         robot.press(share(), 20)
-        robot.waitFor { !look().sameAs(icon) }
+        fun inTheRing() = with(robot) { views().filterIsInstance<RingProgressView>().firstOrNull { it.isShown } }
+            ?.let { ReflectionHelpers.getField<String?>(it, "mText") }
+        robot.waitFor { inTheRing() == "X" }
+        assertFalse(look().sameAs(icon))
         robot.waitFor { look().sameAs(icon) }
         assertNull(shadowOf(activity).peekNextStartedActivity())
     }
@@ -453,6 +463,22 @@ class FeedRowsTest : GlobalTest() {
         assertNear(50, filled("Choice 0 (1)", COLORS[0]))
     }
 
+    /** What TalkBack gets to know, in hundredths. */
+    private fun shares(): List<Int> = with(robot) {
+        views().filterIsInstance<ProgressBar>().filter { it.isShown && !it.isIndeterminate && it.width > 0 }.map { it.progress } +
+            nodes().filter { it.layoutInfo.isPlaced }.mapNotNull { it.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo) }
+                .map { ((it.current - it.range.start) * 100 / (it.range.endInclusive - it.range.start)).roundToInt() }
+    }
+
+    @Test
+    fun talkBackKnowsHowManyVotedForAChoice() {
+        isConnected = true
+        feed(poll = poll(3, 1))
+        assertEquals(listOf(0, 0), shares())
+        tap(place("Choice 1"))
+        assertEquals(listOf(60, 40), shares())
+    }
+
     @Test
     fun theCommentsOfAPoll() {
         feed(poll = poll(3, 1))
@@ -471,26 +497,102 @@ class FeedRowsTest : GlobalTest() {
         assertEquals(setOf("one"), posts.filter { it.startsWith("impressions") }.map { JSONObject(it.removePrefix("impressions ")).getJSONArray("events").getString(0) }.toSet())
     }
 
+    private fun list() = with(robot) { views().filterIsInstance<RecyclerView>().first { it.isShown && it.width > 0 } }
+
+    private fun wheels() = with(robot) { views(list()).count { it is ProgressBar && it.isShown } }
+
+    /** Each has its own number of likes, and every third one its own picture. */
+    private fun manyPosts() = (0 until 24).map {
+        if (it % 3 != 1) return@map words("$it", likes = 100 + it)
+        pictures.colors["photo$it.jpg"] = Color.rgb(255, it * 10, 0)
+        picture("$it").put("numberOfLikes", 100 + it).put("images", JSONArray().put("photo$it.jpg"))
+    }.toTypedArray()
+
     /** The rows are used again for other posts. */
     @Test
     fun everyRowHasItsOwnPost() {
-        val all = (0 until 24).map { if (it % 3 == 1) picture("$it").put("numberOfLikes", 100 + it) else words("$it", likes = 100 + it) }
-        feed(*all.toTypedArray())
-        val seen = mutableSetOf<String>()
+        feed(*manyPosts())
+        val seen = mutableSetOf<Int>()
         fun look() {
-            val words = words()
-            words.filter { it.startsWith("words of ") }.forEach { title ->
-                val likes = "${100 + title.removePrefix("words of ").toInt()}"
-                seen += title
-                val below = words.drop(words.indexOf(title) + 1).firstOrNull { it.length == 3 }
-                if (below != null) assertEquals(title, likes, below)
+            val page = robot.screen()
+            val screen = robot.draw()
+            words().filter { it.length == 3 && it.startsWith("1") }.forEach { likes ->
+                val post = likes.toInt() - 100
+                val above = place(likes).centerY() - dp(24) - dp(20) // in the picture, or beside the words
+                if (above < bar().bottom || above >= page.bottom) return@forEach
+                val color = if (post % 3 == 1) Color.rgb(255, post * 10, 0) else Color.WHITE
+                assertEquals("post $post", "%08X".format(color), "%08X".format(screen.getPixel(dp(8), above)))
+                if (post % 3 != 1) assertTrue("post $post", abs(place("words of $post").centerY() - above) < dp(20))
+                seen += post
             }
+            assertEquals(0, wheels())
         }
         repeat(40) { look(); if (!isThere(END)) drag(-dp(300)) }
         assertTrue(isThere(END))
-        assertEquals(16, seen.size)
+        assertEquals((0 until 24).toSet(), seen)
         repeat(40) { look(); if (!isThere("words of 0")) drag(dp(300)) }
         assertTrue(isThere("words of 0"))
+    }
+
+    /** In the first picture on the screen after a row was used again, before anything else can happen. */
+    @Test
+    fun aRowNeverShowsThePostBefore() {
+        feed(*manyPosts())
+        repeat(8) { time ->
+            list().scrollBy(0, if (time < 4) dp(700) else -dp(700))
+            val first = robot.draw()
+            settle()
+            val then = robot.draw()
+            for (x in listOf(dp(8), dp(70), dp(85), first.width / 2)) for (y in bar().bottom until first.height - dp(90)) {
+                val color = first.getPixel(x, y)
+                // The place of a picture (and a face, which is left out) is gray until it is there, and a wheel turns in the middle
+                val isLoading = then.getPixel(dp(8), y) != Color.WHITE && first.getPixel(dp(8), y) == 0xFFD3D6DB.toInt()
+                if (!isLoading) assertEquals("time $time at $x, $y", "%08X".format(then.getPixel(x, y)), "%08X".format(color))
+            }
+        }
+    }
+
+    /** A tap right after that, too. */
+    @Test
+    fun aTapIsForThePostThatIsShown() {
+        feed(*manyPosts())
+        list().scrollBy(0, dp(1500))
+        settle()
+        val likes = words().first { it.length == 3 && place(it).centerY() in bar().bottom + dp(60)..robot.screen().bottom - dp(200) }
+        val fire = iconBefore(likes)
+        list().scrollBy(0, -dp(1500))
+        settle()
+        list().scrollBy(0, dp(1500))
+        robot.press(fire, 1)
+        settle()
+        assertEquals("${likes.toInt() - 100}", likes().single().getString("room"))
+        assertTrue(isThere("${likes.toInt() + 1}"))
+    }
+
+    /** The same address again, as after pulling down. */
+    @Test
+    fun aPictureThatIsThereGetsNoWheelAgain() {
+        feed(picture("one"))
+        val photo = photo(dp(200))
+        robot.waitFor { color(photo) == "FFFF0000" && wheels() == 0 }
+        repeat(3) {
+            list().adapter!!.notifyDataSetChanged()
+            settle()
+            assertEquals(0, wheels())
+            assertEquals("FFFF0000", color(photo))
+        }
+    }
+
+    /** A like leaves the picture alone. */
+    @Test
+    fun aLikeDoesNotLoadThePictureAgain() {
+        feed(picture("one"))
+        robot.waitFor { color(photo(dp(200))) == "FFFF0000" }
+        val asked = pictures.asked.size
+        tap(iconBefore("31"))
+        assertEquals("on", fire("32"))
+        assertEquals(asked, pictures.asked.size)
+        assertEquals(0, wheels())
     }
 
     @Test

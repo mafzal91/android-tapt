@@ -61,18 +61,7 @@ public class FeedAdapter extends BaseFeedAdapter {
                         "", "That's all folks!");
 
             case POLL:
-                return new PollViewHolder(
-                        LayoutInflater.from(parent.getContext()).inflate(R.layout.feeddetail_poll, parent, false),
-                        //, mPostAction,
-                        mOnVote
-                );
-            case IMAGE_POST:
-                return new ImageFeedHolder(
-                        LayoutInflater.from(parent.getContext()).inflate(R.layout.feed_detail_image, parent, false),
-                        context,
-                        mRequestManager,
-                        mPostAction
-                );
+                return new PollRowHolder(parent, mOnVote);
 
             case VIDEO_POST:
                 return new VideoFeedHolder(
@@ -82,13 +71,8 @@ public class FeedAdapter extends BaseFeedAdapter {
                         mPostAction
                 );
 
-            default: //status post
-                return new StatusFeedHolder(
-                        LayoutInflater.from(parent.getContext()).inflate(R.layout.feed_detail_status, parent, false),
-                        context,
-                        mRequestManager,
-                        mPostAction
-                );
+            default: //status post, or a picture
+                return new PostRowHolder(parent, mRequestManager, mPostAction);
         }
     }
 
@@ -96,18 +80,16 @@ public class FeedAdapter extends BaseFeedAdapter {
     public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {
         boolean sendImpression = true;
 
-        if (holder instanceof PollViewHolder){
-            ((PollViewHolder) holder).bindView((Poll)mPosts.get(position));
+        if (holder instanceof PollRowHolder){
+            ((PollRowHolder) holder).bind((Poll)mPosts.get(position));
             sendImpression = false;
         }else if (holder instanceof VideoFeedHolder) {
             ((VideoFeedHolder) holder).bindModel((Post) mPosts.get(position));
-        } else if (holder instanceof ImageFeedHolder) {
-            ((ImageFeedHolder) holder).bindModel((Post) mPosts.get(position));
         } else if (holder instanceof LoadMoreViewHolder) {
             ((LoadMoreViewHolder) holder).bindView(mLoadState);
             sendImpression = false;
         } else {
-            ((StatusFeedHolder) holder).bindModel((Post) mPosts.get(position));
+            ((PostRowHolder) holder).bind((Post) mPosts.get(position));
         }
 
         if (position + 1 == mPosts.size()) {
