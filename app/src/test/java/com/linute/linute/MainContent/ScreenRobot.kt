@@ -147,6 +147,7 @@ open class ScreenRobot(private val isDone: () -> Boolean) : ExternalResource() {
         }
         touch(MotionEvent.ACTION_DOWN)
         ShadowLooper.idleMainLooper(ms, TimeUnit.MILLISECONDS)
+        if (isCompose()) compose.mainClock.advanceTimeBy(ms) // it has a clock of its own
         touch(MotionEvent.ACTION_UP)
         ShadowLooper.idleMainLooper() // a click comes after the finger
     }

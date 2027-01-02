@@ -308,9 +308,9 @@ class FeedRowsTest : GlobalTest() {
         Glide.get(activity).clearMemory()
         fun look() = share().run { Bitmap.createBitmap(robot.draw(), left, top, width(), height()) }
         val icon = look()
-        while (shadowOf(activity).nextStartedActivity != null) Unit
+        generateSequence { shadowOf(activity).nextStartedActivity }.count() // what the start opened
         robot.press(share(), 20)
-        assertFalse(look().sameAs(icon))
+        robot.waitFor { !look().sameAs(icon) }
         robot.waitFor { look().sameAs(icon) }
         assertNull(shadowOf(activity).peekNextStartedActivity())
     }
