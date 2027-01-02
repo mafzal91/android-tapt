@@ -106,7 +106,8 @@ open class ScreenRobot(private val isDone: () -> Boolean) : ExternalResource() {
     /** On the middle of this place, a moment after the last one or it would be a double tap. */
     fun tap(place: Rect) = swipe(place.centerX(), place.centerY(), place.centerX(), place.centerY())
 
-    fun swipe(fromX: Int, fromY: Int, toX: Int, toY: Int) {
+    /** @param ms how long the finger takes, in steps of one frame */
+    fun swipe(fromX: Int, fromY: Int, toX: Int, toY: Int, ms: Int = 160) {
         ShadowLooper.idleMainLooper(500, TimeUnit.MILLISECONDS)
         val down = SystemClock.uptimeMillis()
         fun touch(action: Int, part: Float) {
@@ -117,9 +118,10 @@ open class ScreenRobot(private val isDone: () -> Boolean) : ExternalResource() {
             event.recycle()
         }
         touch(MotionEvent.ACTION_DOWN, 0f)
-        if (fromX != toX || fromY != toY) for (step in 1..10) {
+        val steps = ms / 16
+        if (fromX != toX || fromY != toY) for (step in 1..steps) {
             ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS)
-            touch(MotionEvent.ACTION_MOVE, step / 10f)
+            touch(MotionEvent.ACTION_MOVE, step / steps.toFloat())
         }
         touch(MotionEvent.ACTION_UP, 1f)
         rest()
