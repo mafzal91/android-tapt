@@ -127,6 +127,31 @@ open class ScreenRobot(private val isDone: () -> Boolean) : ExternalResource() {
         rest()
     }
 
+    /** Two quick taps, or more. */
+    fun taps(place: Rect, times: Int = 2) {
+        ShadowLooper.idleMainLooper(500, TimeUnit.MILLISECONDS)
+        repeat(times) {
+            press(place, 20)
+            ShadowLooper.idleMainLooper(80, TimeUnit.MILLISECONDS)
+        }
+        rest()
+    }
+
+    /** A finger that stays there for so long. */
+    fun press(place: Rect, ms: Long) {
+        val down = SystemClock.uptimeMillis()
+        fun touch(action: Int) {
+            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, place.exactCenterX(), place.exactCenterY(), 0)
+            main.window.decorView.dispatchTouchEvent(event)
+            event.recycle()
+        }
+        touch(MotionEvent.ACTION_DOWN)
+        ShadowLooper.idleMainLooper(ms, TimeUnit.MILLISECONDS)
+        if (isCompose()) compose.mainClock.advanceTimeBy(ms) // it has a clock of its own
+        touch(MotionEvent.ACTION_UP)
+        ShadowLooper.idleMainLooper() // a click comes after the finger
+    }
+
     /** What was pushed comes to rest. Pages, lists and the menu only move on while they are drawn. */
     fun rest() = repeat(10) {
         ShadowLooper.idleMainLooper(60, TimeUnit.MILLISECONDS)
@@ -143,13 +168,17 @@ open class ScreenRobot(private val isDone: () -> Boolean) : ExternalResource() {
 
     fun color(x: Int, y: Int) = "%08X".format(draw().getPixel(x, y))
 
-    /** Which of these icons is drawn in the middle of this place, give or take a pixel. */
-    fun icon(place: Rect, vararg icons: Pair<String, Int>): String? {
+    /**
+     * Which of these icons is drawn in the middle of this place, give or take a pixel.
+     *
+     * @param size when it is not drawn as large as it is
+     */
+    fun icon(place: Rect, vararg icons: Pair<String, Int>, size: Int? = null): String? {
         val screen = draw()
         val background = screen.getPixel(place.left, place.top)
         return icons.firstOrNull { (_, id) ->
             val drawable = ContextCompat.getDrawable(main, id)!!
-            val icon = Bitmap.createBitmap(drawable.intrinsicWidth, drawable.intrinsicHeight, Bitmap.Config.ARGB_8888)
+            val icon = Bitmap.createBitmap(size ?: drawable.intrinsicWidth, size ?: drawable.intrinsicHeight, Bitmap.Config.ARGB_8888)
             icon.eraseColor(background)
             drawable.setBounds(0, 0, icon.width, icon.height)
             drawable.draw(Canvas(icon))
