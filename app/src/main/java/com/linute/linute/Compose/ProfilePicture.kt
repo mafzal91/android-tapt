@@ -30,9 +30,9 @@ fun ProfilePicture(name: String?, modifier: Modifier = Modifier) = Face(Utils.ge
 fun AnonymousPicture(name: String?, modifier: Modifier = Modifier) =
     Face(if (name.isNullOrEmpty()) R.drawable.profile_picture_placeholder else Utils.getAnonImageUrl(name), modifier)
 
-/** @param picture an address, or a picture of the app */
+/** @param picture a whole address, or a picture of the app */
 @Composable
-private fun Face(picture: Any, modifier: Modifier) {
+fun Face(picture: Any, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val pictures = remember(context) { Glide.with(context) }
     // Changes when I change my own picture
